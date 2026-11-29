@@ -5,7 +5,7 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. R3 integration, Chromium and full-suite verification recorded |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
 | Applies to | Production application; SQLite schema 11 |
 
 ## Testing and verification
@@ -69,6 +69,17 @@ test decision; backend-only changes normally do not. Changes to startup,
 migrations, workflow execution, review resume, or artifact registration should
 include the corresponding focused integration tests before the full suite.
 
+
+## Configuration preflight
+
+Validate a deployment configuration from the repository root before startup:
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.config_check validate --config path\to\config.yaml --import-checks
+```
+
+Exit code `2` means the checker found warnings only. Review those warnings
+before starting the deployment.
 
 ## Select the verification scope
 

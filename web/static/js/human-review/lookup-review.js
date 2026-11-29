@@ -1,12 +1,15 @@
 /** Manage provisional CSV lookup decisions and render their server evidence. */
 
-import { reviewPointer } from './validation.js?v=r3-lookup-1';
+import { reviewPointer } from './validation.js?v=r3-lookup-2';
+import { scrollReviewTarget } from './validation-view.js?v=r3-lookup-2';
 
 const MODES = {case_sensitive: "Case-sensitive text", case_insensitive: "Case-insensitive text", numeric: "Numeric"};
 const OUTCOMES = {matched: "Unique match", no_match: "No match", multiple_matches: "Multiple matches"};
 const ISSUES = {
     reference_changed: "The CSV changed or the original file is unavailable. Adopt the current file to check the edited inputs.",
-    reference_unavailable: "The current CSV could not be used. Ask an administrator to check the reference file, then revalidate.",
+    reference_unavailable: "The current CSV could not be opened. Ask an administrator to check access, then revalidate.",
+    reference_invalid: "The current CSV contains invalid data. Ask an administrator to check its encoding, columns, and records, then revalidate.",
+    reference_too_large: "The current CSV exceeds the lookup size limit. Ask an administrator to reduce it, then revalidate.",
     stale_lookup_selection: "The candidate evidence changed. Revalidate before choosing a record again.",
     invalid_lookup_resolution: "This record cannot supply all returned text. Revalidate and choose a complete record.",
     lookup_action_unavailable: "This lookup no longer needs that decision. Revalidate to refresh the evidence.",
@@ -20,7 +23,7 @@ export function createLookupReview(panel, state, model, revalidate) {
     const adoptions = new Map();
     const choices = new Map();
     const signatures = new Map();
-    const staleLookups = new Set();
+    const staleLookups = new Map();
     let review = null;
     let previewToken = null;
     let pending = false;
@@ -58,8 +61,9 @@ export function createLookupReview(panel, state, model, revalidate) {
         message = "";
         for (const lookup of review.lookups) {
             if (signatures.get(lookup.task_key) === signature(lookup)) continue;
-            staleLookups.add(lookup.task_key);
+            staleLookups.set(lookup.task_key, "Match inputs changed. Revalidate to see current evidence.");
             actions.delete(lookup.task_key);
+            adoptions.delete(lookup.task_key);
             choices.delete(lookup.task_key);
         }
     }
@@ -68,7 +72,7 @@ export function createLookupReview(panel, state, model, revalidate) {
         if (!active()) return {};
         return {
             lookup_actions: Object.fromEntries(actions),
-            reference_adoptions: Object.fromEntries(adoptions),
+            reference_adoptions: Object.fromEntries([...adoptions].map(([key, {reason}]) => [key, reason])),
             ...(completing ? {lookup_preview_token: previewToken} : {}),
         };
     }
@@ -79,14 +83,32 @@ export function createLookupReview(panel, state, model, revalidate) {
             message = "The lookup check returned no preview. Revalidate again.";
             return;
         }
+        let requestChanged = false;
+        const changedFiles = [];
         for (const lookup of payload.lookups) {
-            if (lookup.evaluation_token !== review.lookups.find(({task_key}) => task_key === lookup.task_key)?.evaluation_token) {
-                choices.delete(lookup.task_key);
+            const key = lookup.task_key;
+            if (lookup.evaluation_token !== review.lookups.find(({task_key}) => task_key === key)?.evaluation_token) {
+                choices.delete(key);
             }
-            if (lookup.issue) actions.delete(lookup.task_key);
+            if (lookup.issue && actions.delete(key)) requestChanged = true;
+            const adoption = adoptions.get(key);
+            if (!adoption) continue;
+            const changedFile = adoption.sourceSha256 && adoption.sourceSha256 !== lookup.source_sha256;
+            if (!lookup.adoption_proposed || changedFile) {
+                adoptions.delete(key);
+                actions.delete(key);
+                choices.delete(key);
+                requestChanged = true;
+                if (changedFile && !lookup.issue) changedFiles.push(key);
+            } else {
+                adoption.sourceSha256 = lookup.source_sha256;
+            }
         }
         recordEvidence(payload);
-        previewToken = payload.preview_token;
+        for (const key of changedFiles) {
+            staleLookups.set(key, "The CSV changed again. Revalidate before approving a replacement file.");
+        }
+        previewToken = requestChanged ? null : payload.preview_token;
     }
 
     function fail(error) {
@@ -169,7 +191,7 @@ export function createLookupReview(panel, state, model, revalidate) {
         const canSelect = editable && lookup.can_select;
         const canSkip = editable && lookup.can_skip;
         const canAdopt = editable && lookup.issue === "reference_changed";
-        const issue = stale ? "Match inputs changed. Revalidate to see current evidence." : ISSUES[lookup.issue];
+        const issue = stale ? staleLookups.get(lookup.task_key) : ISSUES[lookup.issue];
         const outcome = lookup.state === "matched" && lookup.outcome !== "matched" ? "Matched by reviewer"
             : lookup.state === "skipped" ? "Skipped" : OUTCOMES[lookup.outcome];
         return `<article class="review-lookup-card" data-lookup-index="${index}">
@@ -190,7 +212,7 @@ export function createLookupReview(panel, state, model, revalidate) {
             ${model.isComplete() && lookup.actor ? `<p>Decision by ${escape(lookup.actor)}${lookup.reason ? ` · ${escape(lookup.reason)}` : ""}</p>` : ""}
             ${action && !lookup.issue ? `<p>Proposed decision · ${escape(action.reason)}</p>
                 <button class="btn btn-ghost btn-sm" type="button" data-lookup-reset="decision" ${editable ? "" : "disabled"}>Undo lookup decision</button>` : ""}
-            ${adoption ? `<p>Proposed file adoption · ${escape(adoption)}</p>
+            ${adoption ? `<p>Proposed file adoption · ${escape(adoption.reason)}</p>
                 <button class="btn btn-ghost btn-sm" type="button" data-lookup-reset="adoption" ${editable ? "" : "disabled"}>Undo file adoption</button>` : ""}
             ${resolutionControls(canSelect, canSkip, canAdopt, choice)}
         </article>`;
@@ -242,7 +264,7 @@ export function createLookupReview(panel, state, model, revalidate) {
         choices.set(key, choice);
     });
 
-    results.addEventListener("submit", (event) => {
+    results.addEventListener("submit", async (event) => {
         event.preventDefault();
         const {card, lookup} = formContext(event.target);
         if (!lookup || pending || !canEdit() || isStale(lookup)) return;
@@ -256,7 +278,7 @@ export function createLookupReview(panel, state, model, revalidate) {
             return;
         }
         if (action === "adopt" && lookup.issue === "reference_changed") {
-            adoptions.set(key, reason);
+            adoptions.set(key, {reason, sourceSha256: null});
             actions.delete(key);
         } else if ((action === "select" && lookup.can_select) || (action === "skip" && lookup.can_skip)) {
             const selected = card.querySelector('[data-lookup-input="record"]:checked');
@@ -270,7 +292,16 @@ export function createLookupReview(panel, state, model, revalidate) {
                 ...(selected && action === "select" ? {record_number: Number(selected.value)} : {})});
         } else return;
         choices.delete(key);
-        revalidate();
+        await revalidate();
+        if (action === "adopt" && review?.lookups.find(({task_key}) => task_key === key)?.issue
+            && !staleLookups.has(key)) {
+            const notice = results.children[Number(card.dataset.lookupIndex)]?.querySelector(".review-lookup-notice");
+            if (notice) {
+                notice.tabIndex = -1;
+                scrollReviewTarget(notice);
+                notice.focus({preventScroll: true});
+            }
+        }
     });
 
     results.addEventListener("click", ({target}) => {

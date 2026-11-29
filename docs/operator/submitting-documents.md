@@ -1,21 +1,6 @@
 # Submit documents
 
-| Item | Value |
-| --- | --- |
-| Audience | Operators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Current application screens |
-
-Use the pipeline and version approved for your document type. One browser
-submission uses one pipeline for the whole batch. Submit separate batches for
-documents needing different processes; choosing a similar name just to proceed
-can produce the wrong fields, review form and output.
-
-Go to [browser upload](#upload-through-the-browser),
-[interrupted uploads](#if-transfer-is-cancelled-or-acceptance-is-uncertain), or
-[incoming folders](#use-an-incoming-folder).
+Open **Upload & Process** to send your PDFs. Choose the pipeline (processing instructions) and version your team uses for these documents. Put files that need different instructions in separate batches.
 
 ## Prepare your PDFs
 
@@ -36,21 +21,24 @@ internal files or move processing folders yourself.
 
 ## Upload through the browser
 
-1. Sign in and select **Upload & Process**.
-2. Under **1. Select a pipeline**, select the correct name and published version.
-   Expand **Pipeline details** for its description. Details do not select it;
-   check its selection control before continuing.
-3. If the required pipeline is absent, select **Refresh** once. If still missing,
+1. Sign in and click **Upload & Process**.
+2. Under **1. Select a pipeline**, choose the correct name and published version.
+   Open **Pipeline details** to read the description. Before continuing, check that the circle beside the intended pipeline is filled.
+3. If the required pipeline is absent, click **Refresh** once. If still missing,
    ask your administrator. Do not substitute an unapproved pipeline/version.
-4. Select or drag PDFs into the upload area. Keyboard users can focus the area
+4. Choose or drag PDFs into the upload area. Keyboard users can focus the area
    and press **Enter** or **Space** to choose files.
 5. Check **Selected Files**, the file count and total size. Remove unintended
    or invalid entries. If **Start processing** is unavailable, check pipeline
    selection, the file list and displayed validation messages.
-6. Select **Start processing** once. Keep the page open during transfer; the app
+6. Click **Start processing** once. Keep the page open during transfer; the app
    opens the accepted batch's processing dashboard afterward.
 7. Check the dashboard's assigned pipeline/version, filenames and statuses.
    Record the batch identifier for later lookup or support.
+
+![Choose the circle beside the pipeline your team uses. The filled circle shows your choice.](assets/choose-pipeline.png)
+
+Choose the circle beside the pipeline your team uses. The filled circle shows your choice.
 
 ### File and batch limits
 
@@ -67,17 +55,14 @@ If the app says upload capacity is full, wait briefly and retry as instructed.
 
 ## If transfer is cancelled or acceptance is uncertain
 
-The upload percentage describes transfer from your browser, not extraction,
-review or final output. **Cancel upload** stops that transfer attempt; the
-application may already have accepted the work. A lost connection has the same
-uncertainty. Do not assume that cancellation removed an accepted batch.
+The upload percentage shows how much of the file has transferred. Use the batch dashboard to follow processing. If the connection drops or you click **Cancel upload**, the app may already have received your files. Check for an existing batch first.
 
 1. Read the status and error. The app attempts to check whether the submission
    was accepted and can open that batch automatically.
 2. If a batch opens, follow it; do not start another upload just because the
    previous transfer looked interrupted. Check Reports if you need to confirm it.
 3. If the page says acceptance is unconfirmed and directs a retry, keep the same
-   browser tab and retry the same files with the same pipeline/version. Select
+   browser tab and retry the same files with the same pipeline/version. Click
    **Start processing** when available. This lets the app recognise the same
    submission attempt; changing the files/version or starting in another tab
    can create a separate submission.
@@ -87,10 +72,10 @@ uncertainty. Do not assume that cancellation removed an accepted batch.
 5. If you still cannot establish acceptance, contact the administrator with the
    time, filenames, pipeline/version and message before starting new work.
 
+Retry protection helps the app recognise the same submission attempt. Sending the same PDF as a new upload can create another batch.
+
 After a page reload, the same tab can show **Checking previous upload acceptance**
-or ask you to select the same files and pipeline again. Follow that guidance.
-The app's retry protection is for recognising a submission attempt; it is not
-a promise that every repeated upload of the same PDF will be rejected.
+or ask you to choose the same files and pipeline again. Follow that guidance.
 
 If the message says **Previous upload history was cleaned up**, ask whether
 processing again is intended. The earlier records may have been removed while
@@ -100,11 +85,11 @@ original attempt.
 ## Use an incoming folder
 
 1. Confirm the exact folder, accepted document type and expected processing
-   time with your administrator. Its pipeline/version is assigned by the Admin;
-   you do not select one from the folder.
+   time with your administrator. Its pipeline/version is assigned by your administrator;
+   you do not choose one from the folder.
 2. Follow the agreed copying procedure and place complete PDFs there. Allow
    copying to finish. Do not move or edit a file while the app is taking it in.
-3. Open **Reports**, find the new batch and select **Open processing dashboard**.
+3. Open **Reports**, find the new batch in **Recent Batches** and click its source filename.
 4. Check each document and complete any requested split or extraction review.
 5. Confirm final results and required files, just as for browser uploads.
 
@@ -122,3 +107,16 @@ folder assignments for future files. If the wrong pipeline accepted a document,
 report the batch before resubmitting so duplicate work can be accounted for.
 
 Continue with [monitoring and results](monitoring-and-results.md).
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Operators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Applies to | Current application screens |
+
+</details>

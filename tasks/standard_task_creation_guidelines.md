@@ -240,11 +240,13 @@ values before this gate. It combines business findings with confidence, schema,
 and structured/legacy flags. Blocking/inconclusive findings require review;
 nonblocking findings respect their review policy; evaluator failure blocks release.
 
-Project upstream CSV lookup values from `lookup_decisions` before evaluating the
-gate and review rules. A pending lookup stays in SQLite and the downstream gate
-owns the pause. Accepted lookup returns remain derived fields. Review acceptance
-stores their decision identities alongside the source corrections, and resume
-projects those exact decisions into `context["data"]`.
+On a worker retry, verify recorded lookup inputs against the context rebuilt
+from the pinned extraction before projecting returned values. A mismatch stops
+recovery. Project upstream CSV lookup values from `lookup_decisions` before
+evaluating the gate and review rules. A pending lookup stays in SQLite and the
+downstream gate owns the pause. Accepted lookup returns remain derived fields.
+Review acceptance stores their decision identities alongside the source
+corrections, and resume projects those exact decisions into `context["data"]`.
 
 The runner checkpoints a completed built-in `assign_nanoid` result in lookup
 pipelines so review continuation and safe worker recovery can reuse the

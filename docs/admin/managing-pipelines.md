@@ -1,19 +1,11 @@
 # Manage pipelines
 
-| Item | Value |
-| --- | --- |
-| Audience | Application administrators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup publication and export verified in synthetic Chromium acceptance |
-| Applies to | Current application screens |
-
 A **pipeline** is an ordered set of processing tasks for a document type. A
 **draft** is the editable working copy. Publishing creates a numbered version
 that cannot be edited. Each document keeps the version selected when accepted,
 even if you publish another version while it is running or awaiting review.
 
-This guide takes you from a new definition to a tested processing service.
+If this is your first setup, [follow one invoice from setup to its saved result](first-invoice.md).
 Use [Choose and configure tasks](task-guide.md) for every supported task and
 [Configure extraction](configuring-extraction.md) for method-specific decisions.
 
@@ -45,19 +37,19 @@ pipeline that references it. A form draft is not a selectable published version.
 
 ## Create and publish a pipeline
 
-1. Sign in as **admin**, select **Pipeline**, then **New**.
+1. Sign in as **admin**, click **Pipeline**, then **New**.
 2. Enter a unique **Stable pipeline key**, for example `invoice-local-review`,
    and friendly **Pipeline name**, for example `Invoices — local with review`.
    The key starts with a letter and uses lowercase words/numbers separated by
    hyphens. It cannot be renamed; the display name can.
-3. Select **Create pipeline**. Confirm the new pipeline in **Pipeline template**.
+3. Click **Create pipeline**. Confirm the new pipeline in **Pipeline template**.
    It starts inactive with an editable draft.
 4. Set **Name**, **Document type** and **Description**. Leave each field by
    pressing Tab or clicking outside, then wait for its save message. Describe
-   accepted documents and intended outputs so another Admin can select it safely.
-5. In **Editing draft**, open **Add task**, choose an available task and select
+   accepted documents and intended outputs so another administrator can choose it safely.
+5. In **Editing draft**, open **Add task**, choose an available task and click
    **Add**. Repeat for the required steps. See the worked example below.
-6. Select each draft task to open **Step Parameters**. Complete its ordinary
+6. Click each draft task to open **Step Parameters**. Complete its ordinary
    task controls. Give it a clear **Label** and keep a distinct **Key**.
    Leave implementation identifiers and advanced file-level settings to support.
 7. Use **Up** and **Down** to arrange the list. Keep **Enabled in pipeline**
@@ -66,24 +58,21 @@ pipeline that references it. A form draft is not a selectable published version.
 8. For each task, choose **If this task fails** deliberately. Start with
    **Stop the pipeline** for extraction, review and required outputs. Continue
    is suitable only when later steps still make sense after that failure.
-9. Select **Save Draft**. Confirm the saved revision. Select **Validate** and
-   inspect the findings, including warnings. Fix every blocking finding, save
-   and validate again. Any subsequent draft edit needs another save/check.
-10. Select **Diff** to inspect changes against the published base where available.
-    Select **Publish**, review the task/dependency confirmation, then
-    **Publish version**. Check the new version number and **Live pipeline**.
-11. Select **Activate for uploads** when ready for a controlled upload test, or
-    set **Availability status** to **Active** and check its save confirmation.
-    Publication and availability are separate. Activation can make it visible
-    to operators, so agree a test window; leave routine watch folders paused.
-12. On **Upload & Process**, choose this pipeline and the intended published
-    version, submit an approved sample, and follow it through Reports, review
-    and final files. Complete acceptance checks before routine intake.
+9. Follow [Release a tested version](#release-a-tested-version) to save, publish and test this draft.
 
 Task edits need **Save Draft** and publication. Name, description, document type
 and availability save separately; changing them does not publish task edits.
 **YAML Preview** shows the definition in a technical format; you do not need to
 edit it to configure supported task forms.
+
+## Release a tested version
+
+1. **Save the draft.** Use **Save Draft** for task changes. After editing the pipeline name or description, leave the field and wait for the save message.
+2. **Check the settings.** Click **Validate**. It saves pending edits before checking them. Resolve blocking findings and read the warnings.
+3. **Publish.** Use **Diff** to inspect changes against a published version when available. Click **Publish**, confirm **Publish version** and record the version number. If you changed a review form, publish and activate it first and choose its version in **Review Gate** before publishing the pipeline.
+4. **Make a controlled upload possible.** For a new pipeline, click **Activate for uploads** in the agreed test window. Keep routine watch folders paused.
+5. **Run a sample.** Choose the published version on **Upload & Process**. Check its pages, review decisions and actual files against the expected outcome.
+6. **Start routine intake.** If a watch folder is used, choose the tested version for that folder. Enable it for a controlled folder test and follow the resulting batch before releasing routine work.
 
 ## Worked example: local invoice review and export
 
@@ -141,15 +130,21 @@ to try this workflow with a disposable register and output directory.
    **Case-insensitive**. Every clause must match the same CSV record.
 3. Under **Returned text**, map the `Code` column to the new `supplier_id`
    field. Enable **Require a resolved lookup before release**. Set **No match**
-   and **Multiple matches** to **Send to review**. For task failures, select
+   and **Multiple matches** to **Send to review**. For task failures, choose
    **Stop the pipeline**.
-4. Select the exact form under **Published review form version** on the gate.
+4. Choose the exact form under **Published review form version** on the gate.
    For JSON, CSV and PDF storage, use `{supplier_id}_{id}` as the filename
    template and the approved test output location.
 5. **Save Draft**, **Validate**, **Publish**, then **Activate for uploads**.
    Upload a synthetic invoice against that version. Test a unique match and
    an ambiguous match on separate documents. Check the accepted review, the
    returned `00042` in JSON and CSV, and the document ID in the PDF filename.
+
+![Returned text mapping from Code to invoice_number showing a field-name conflict.](assets/lookup-field-conflict.png)
+
+If **Output field** shows this error, the name is already in use. In the supplier example, keep **CSV column** as `Code` and change **Output field** to the unused name `supplier_id`.
+
+Also test a supplier absent from the register and a PDF with a blank match field. Check the outcome against your **No match** choice. For a required lookup sent to review, check that the output waits for resolution. For an optional lookup set to **Continue**, check that the document can finish without a returned code. The lookup reads the register. To write approved information back to a CSV, use the [reference CSV update task](task-guide.md#configure-a-reference-csv-update).
 
 ## Verify before routine use
 
@@ -177,14 +172,14 @@ to adopt your new configuration.
 
 ## Change an existing pipeline
 
-1. Select it in **Pipeline template** and record the current published version
+1. Choose it in **Pipeline template** and record the current published version
    and watch-folder assignments. Coordinate editing with other Admins.
 2. Edit the draft. A published version remains immutable. If the change affects
-   review keys/types, publish and activate the matching form first, then select
+   review keys/types, publish and activate the matching form first, then choose
    its exact version in the gate.
 3. Save, validate, inspect Diff, publish and test new submissions. Keep the
    previous known-good version details for the rollout decision.
-4. For uploads, tell operators which pipeline/version to select. Publishing
+4. For uploads, tell operators which pipeline/version to choose. Publishing
    does not rewrite already accepted documents.
 5. For each incoming folder, explicitly
    [change its Published version](managing-watch-folders.md#change-the-assigned-version).
@@ -197,8 +192,8 @@ accepted documents or folder assignments. **Clone** creates a separate inactive
 pipeline from the latest published settings, not from your unsaved draft, and
 does not copy processing history or watch-folder assignments.
 
-For a controlled return to earlier behaviour, folders can select an available
-known-good published version. For new upload work, select the known-good version
+For a controlled return to earlier behaviour, folders can choose an available
+known-good published version. For new upload work, choose the known-good version
 where offered, or publish a new version containing the reviewed earlier settings.
 Do not archive a pipeline as a temporary rollback; archiving is permanent.
 
@@ -208,7 +203,7 @@ Do not archive a pipeline as a temporary rollback; archiving is permanent.
 models or provider credentials. Save intended draft changes before exporting.
 Record the source pipeline and revision/version context with the file.
 
-**Import** updates the selected pipeline's draft. Select the destination
+**Import** updates the selected pipeline's draft. Choose the destination
 carefully; for an independent copy create a new pipeline first. Check every
 task, exact review-form dependency, secret alias and destination after import.
 Another installation may need its own matching form published and selected,
@@ -220,14 +215,29 @@ content or advanced settings; ordinary setup uses the screen controls.
 
 | What happens | What to check |
 | --- | --- |
-| Review form absent or dependency inactive | Publish the correct form, make it Active, refresh/select its exact published version and validate again. |
+| Review form absent or dependency inactive | Publish the correct form, make it Active, refresh the list, then choose its published version and validate again. |
 | Cannot add a second extractor/split/gate | One of each is supported per pipeline. Remove the alternative or create another pipeline. |
 | Publish unavailable | Save the current draft and resolve blocking validation findings. Read the guidance if there are no changes from the published base. |
 | Model/connection fails after validation passed | Validation does not perform live inference. Check task settings and give IT the safe connection/model error. |
 | New version does not affect old work | Accepted documents retain their original versions. Test a new submission. |
 | Folder still uses the old version | Edit that folder's assignment explicitly. |
 | Output blank, wrong columns or wrong rows | Compare original extraction, form keys and nesting, completed review, then storage settings. Changing a label alone does not fix a key mismatch. |
-| Stale revision / another Admin saved | Record intended changes, refresh and reconcile the current draft before saving again. |
+| Stale revision / another administrator saved | Record intended changes, refresh and reconcile the current draft before saving again. |
 
 For permanent retirement or removal of finished history, follow
 [Archiving and retention](archiving-and-retention.md).
+
+[What each button does](README.md#what-each-button-does)
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Application administrators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup publication and export verified in synthetic Chromium acceptance |
+| Applies to | Current application screens |
+
+</details>

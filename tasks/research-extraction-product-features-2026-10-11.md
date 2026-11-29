@@ -4,7 +4,7 @@
 | --- | --- |
 | Audience | Product owners, maintainers, developers and IT support |
 | Owner | Application maintainers |
-| Status | Research assessment; R3-R8 accepted, with scan-quality checks and Azure integration at lower priority; remaining recommendations unapproved |
+| Status | Historical research. The current roadmap tracks R1–R7. The Azure integration was removed on 2026-11-27. |
 | Researched | 2026-10-11 |
 | Method | Official vendor documentation and current repository/source review |
 | Limits | No vendor trials, price comparison, accuracy benchmark, or live integration tests |
@@ -18,16 +18,12 @@ Prioritize reducing the work between a reviewed extraction and a usable record
 in the receiving system. Avoid adding features solely because another product
 has them.
 
-The [roadmap](roadmap.md) contains eight agreed items: a deployment choice between
-SQLite and PostgreSQL, mixed-document pipeline routing, CSV reference lookup
-and enrichment, dynamic review-form business validation, reliable webhook
-delivery with n8n integration, named users with role-based access, local
-scan-quality checks, and Azure Document Intelligence integration. On
-2026-10-11, the maintainer accepted CSV lookup as R3, dynamic validation as R4,
-n8n delivery as R5, named users as R6, scan-quality checks as lower-priority R7,
-and Azure integration as lower-priority R8. Remaining recommendations
-below are candidates for discussion. Suggested priorities are an assessment
-for this app, not vendor claims or delivery commitments.
+On 2026-10-11, the maintainer accepted CSV lookup as R3, dynamic validation as
+R4, n8n delivery as R5, named users as R6, and scan-quality checks as
+lower-priority R7. The October decision also accepted Azure Document
+Intelligence as R8. The [November roadmap decision](roadmap.md#research-and-future-prioritization)
+removed it after the maintainer observed improvements in LlamaCloud. The
+remaining recommendations below are research candidates.
 
 ## What comparable products document
 
@@ -179,13 +175,12 @@ justify further visualization work.
 
 ## Follow-on research: additional product features
 
-This second pass, researched on 2026-10-11, considered additional features;
-named users, scan-quality checks, and Azure integration have since been accepted
-as R6-R8. Sources are official documentation
+This second pass, researched on 2026-10-11, considered additional features.
+Named users and scan-quality checks remain on the roadmap as R6 and R7. Sources
+include official documentation
 for UiPath Document Understanding, Automation Anywhere Document Automation, Nanonets, Google
-Document AI, and Azure AI Document Intelligence. These are proposals for this
-app; only explicitly accepted R6-R8 scope is committed in the roadmap. The
-remaining proposals are candidates, and none is a claim of vendor parity.
+Document AI, and Azure AI Document Intelligence. Refer to the
+[current roadmap](roadmap.md) for delivery scope.
 
 ### Extraction evaluation and regression comparison
 
@@ -273,29 +268,26 @@ ownership and completion remain authoritative in this app.
 Azure AI Document Intelligence documents selection marks and signature detection
 in custom neural models. See [model capabilities](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/train/custom-neural?view=doc-intel-4.0.0).
 
-**Azure integration accepted as lower-priority R8.** Signed delivery orders or
+**October proposal for Azure integration.** Signed delivery orders or
 insurance forms may need selected options or signature-present results with
 page/region evidence. Existing boolean fields do not establish a dedicated
 visual detector. Signature presence does not establish signer identity or
 authenticity. Confirm provider support and evaluate marked/unmarked samples.
 Follow-up [AI feasibility research](research-scan-quality-and-visual-marks-2026-10-11.md#checkbox-and-signature-presence-detection)
 distinguishes documented provider capabilities from unverified local-model
-behavior. R8 covers optional Azure analysis, including selection marks and
-configured trained signature models; alternative local detectors remain
-research candidates.
+behavior. The proposal covered selection marks and configured trained signature
+models. The November roadmap decision removed the integration.
 
 ## Recommended discussion order
 
-Named users are now agreed as R6, with scan-quality checks and Azure integration
-accepted as lower-priority R7/R8. From the remaining follow-on research,
-extraction regression evaluation is the strongest new candidate. Existing business-duplicate proposals
+Named users and scan-quality checks are agreed as R6 and R7. From the remaining
+follow-on research, extraction regression evaluation is the strongest new
+candidate. Existing business-duplicate proposals
 remain valuable before automated delivery creates downstream records. Curated
 corrections can feed evaluation first; richer analytics, delegation, and special
 local form-mark detection follow measured operational needs.
 
-The eight agreed roadmap items now include CSV enrichment, dynamic review
-validation, reliable n8n delivery, named users, scan-quality checks, and Azure
-integration. Before scheduling R5, identify
+Before scheduling R5, identify
 the first receiving system and its acceptance contract. Broader master-data matching
 beyond CSV lookup and business-duplicate controls remain candidates according
 to that system's requirements. Add intake channels and formats only where

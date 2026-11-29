@@ -23,7 +23,7 @@ EXPECTED: dict[str, list[str]] = {
     "admin": [
         "README", "managing-pipelines", "configuring-extraction",
         "managing-review-forms", "managing-watch-folders", "accounts-and-settings",
-        "validation-and-audit", "archiving-and-retention", "task-guide",
+        "validation-and-audit", "archiving-and-retention", "task-guide", "first-invoice", "business-checks",
     ],
     "architecture": [
         "README", "runtime-and-boundaries", "workflow-and-state",
@@ -43,7 +43,7 @@ EXPECTED: dict[str, list[str]] = {
     ],
     "reference": [
         "README", "glossary", "deployment-configuration",
-        "pipeline-definition-format", "review-schema-format", "api-contracts",
+        "pipeline-definition-format", "review-schema-format", "api-contracts", "local-extraction-settings",
         "tasks/README", "tasks/llamacloud-extraction", "tasks/glm-ocr-extraction",
         "tasks/liteparse-extraction", "tasks/splitting", "tasks/review-gate",
         "tasks/storage-and-archiving", "tasks/rules-context-housekeeping",

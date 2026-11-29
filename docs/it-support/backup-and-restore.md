@@ -5,7 +5,7 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup persistence and recovery contract reviewed |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed supervised startup after restore. 2026-11-25: CSV lookup persistence and recovery contract reviewed. |
 | Applies to | Production application; SQLite schema 11 |
 
 ## Backup and Recovery
@@ -68,8 +68,12 @@ versions; restore those from a consistent database backup.
 2. Stop the app and other writers. Restore a matching database, durable files,
    references, configuration and compatible application artifact. Keep paths
    consistent or reconcile them with the registered artifact paths.
-3. Validate configuration and start through `main.py`. Check exact schema
-   acceptance and every supervised component. Schema 11 has no supported downgrade.
+3. Validate the restored configuration and start the app through the supervisor.
+   From the repository root, the default launch command is
+   `.\.venv\Scripts\python.exe main.py`. Use the restored deployment's configuration
+   when following the [startup procedure](starting-and-stopping.md). Check schema
+   acceptance and readiness for every supervised component. Schema 11 has no
+   supported downgrade.
 4. Verify both logins, representative batches, pending reviews, pinned versions,
    folder assignments and readable source/output artifacts. Inspect interrupted
    work using [incident runbooks](incident-runbooks.md).
@@ -82,7 +86,11 @@ restoration requires a compatible database backup, not merely those PDFs.
 
 ## SQLite storage and compaction
 
-Deleting rows frees pages for reuse; the database file usually keeps its size.
+History cleanup frees space inside the database for future records. Expect the
+file to stay about the same size on disk. If you need to return that space to the
+filesystem, plan a separate maintenance window with the database maintainer.
+
+**Maintainer detail.**
 `VACUUM` rebuilds it to reclaim space, can need up to twice its size in free disk
 space, and can change implicit rowids. `VACUUM INTO` creates a compact separate
 copy without replacing the original. See [SQLite VACUUM](https://www.sqlite.org/lang_vacuum.html).

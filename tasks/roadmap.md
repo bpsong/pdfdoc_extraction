@@ -4,8 +4,8 @@
 | --- | --- |
 | Audience | Product owners, maintainers, developers and IT support |
 | Owner | Application maintainers |
-| Status | Eight agreed roadmap items. R3 and R4 complete. |
-| Updated | 2026-11-25 |
+| Status | Seven agreed roadmap items. R3 and R4 complete. |
+| Updated | 2026-11-27 |
 | Basis | Maintainer direction, repository/source review and synthetic acceptance; no live provider checks |
 
 ## Business aim
@@ -18,11 +18,8 @@ are existing capabilities rather than new roadmap items.
 
 ## Agreed scope
 
-This roadmap contains exactly eight agreed items. Their numbering identifies
-them; it does not establish delivery order, release dates, or capacity promises.
-R7 and R8 have lower priority than the existing R1-R6 items. The recommended
-implementation sequence below incorporates the decision to start R4 first;
-item IDs remain stable and do not indicate implementation order.
+This roadmap tracks seven agreed items with stable identifiers. The sequence
+below records delivery priorities. R7 has lower priority than R1–R6.
 Research recommendations require a separate product decision before becoming
 additional roadmap commitments.
 
@@ -35,7 +32,6 @@ additional roadmap commitments.
 | R5 | Reliable webhook delivery with n8n task integration | Planned; detailed design required | Hand approved values to n8n for delivery to receiving systems with traceable outcomes |
 | R6 | Named users and role-based access | Planned; detailed design required | Give each person an account with appropriate permissions and attributable review/audit actions |
 | R7 | Local scan-quality checks | Planned; lower priority; detailed design required | Warn about poor page quality before costly extraction and support operator rescan/review decisions |
-| R8 | Azure Document Intelligence integration | Planned; lower priority; detailed design required | Optionally analyze documents through Azure, including checkbox states and signature-presence fields |
 
 ## Recommended implementation sequence and dependencies
 
@@ -48,7 +44,7 @@ the development notebook is ready. SQLite supports continuing the current
 application work in the meantime.
 
 The completed sequence is **R4 → R3**. The remaining product sequence is
-**R2 → R5 → R6 → R7 → R8**. R1 can proceed when the development environment is
+**R2 → R5 → R6 → R7**. R1 can proceed when the development environment is
 ready. Coordinate it with any planned rollout that requires PostgreSQL or
 expanded concurrent use. This sequence guides implementation without setting
 release dates.
@@ -59,7 +55,6 @@ release dates.
 | 2 | R5 - Reliable n8n delivery | Build payload revisions, retries, deduplication, and acknowledgements around the accepted-data lifecycle and document boundaries. |
 | 3 | R6 - Named users and roles | Expand the workflow to individual users. Verify simultaneous actions, review ownership, permissions, and audit attribution across the complete workflow, including delivery retries. |
 | 4 | R7 - Local scan-quality checks | Add input-quality checks using established warning and review conventions. |
-| 5 | R8 - Azure Document Intelligence integration | Add optional analysis through established extraction, validation, review, and output contracts. Allow time to collect representative examples and evaluate trained signature models. |
 | When the development notebook is ready | R1 - PostgreSQL alternative | Establish dual-backend persistence, migrations, and transaction guarantees. Include the R3 and R4 SQLite data and re-run their acceptance cases on the supported backends. |
 
 ### Technical dependencies versus recommended sequencing
@@ -72,8 +67,6 @@ release dates.
 | R3/R4 before R5 | Conditional on the configured workflow's release policy. Required matching and validation must finish before handoff. Basic delivery can use existing review without requiring every pipeline to use R3/R4. |
 | R2 before R5 | Recommended to settle per-child versus whole-source delivery, partial failures, and accepted revisions. Delivery is technically possible without mixed routing; existing document IDs and lineage must remain stable. |
 | Existing pipeline versioning before R2 | A functional prerequisite already implemented: named templates, immutable published versions, and explicit assignments. Routing extends that foundation. |
-| R4/R5 before R8 | Reuse validation and delivery contracts where configured. Azure analysis does not inherently require the plugins or n8n; its results can use existing review and file outputs. |
-| R7 before R8 | A priority choice, not a dependency. Neither requires the other; a pipeline that enables quality preflight runs it before analysis regardless of feature implementation dates. |
 
 ### Concurrency and the PostgreSQL tradeoff
 
@@ -495,76 +488,20 @@ Quality results remain traceable through review and retries.
 Initial scope is calibrated local heuristics. Reliable glare/cutoff detection,
 automatic image enhancement, and blocking rescan requirements need separate
 evidence and policy decisions. Quality measurements do not establish extraction
-correctness. R7 does not depend on Azure or PostgreSQL.
+correctness. R7 can proceed on SQLite using local Python libraries.
 
 Design input: [Python scan-quality feasibility](research-scan-quality-and-visual-marks-2026-10-11.md#scan-quality-checks-with-python).
-
-## R8: Azure Document Intelligence integration
-
-**Priority: lower than R1-R6.**
-
-### Outcome
-
-Offer an optional configured Azure Document Intelligence task/provider, called
-directly from Python. Map supported document fields into workflow data and
-review, including checkbox states and signature-presence results when required.
-A pipeline can retain local extraction and invoke Azure for selected analysis;
-n8n is not required for this extraction integration.
-
-### Required scope
-
-- Integrate the official Python SDK or REST API through the task/service
-  boundaries and production pipeline editor. Pin dependencies and supported
-  API versions, and validate configuration before publication where possible.
-- Configure deployment-owned endpoint/credentials and permitted model IDs.
-  Explain that selected documents are sent to Azure; document IT ownership of
-  the resource, region, quotas, metered use, connectivity, and credential setup.
-- Support a scoped initial model set: layout selection marks and configured
-  custom extraction models for required fields/signature presence. Custom
-  signature detection requires a trained model and representative evaluation;
-  the generic layout call must not be assumed to provide that capability.
-- Map semantic field keys, states, page/region evidence, and available provider
-  confidence into the shared workflow/review contract. Preserve uncertain,
-  missing, and failed outcomes; do not silently turn them into false/absent.
-- Record the selected model/API identity, analysis operation, and source artifact
-  for provenance. Bound submission/polling time, handle throttling and failures,
-  and define retry/recovery without silently duplicating submissions or charges.
-- Apply existing task approval, error, artifact, and pinned-pipeline standards.
-  Allow R4 validation to require a mark/signature and R5 to deliver accepted
-  results; keep detection distinct from business release decisions.
-- Test mapping, uncertain results, authentication failures, timeouts, throttling,
-  and retry/recovery with synthetic fixtures and mocked Azure responses. Run
-  explicitly authorized live acceptance against the configured resource and
-  labelled checkbox/signed/unsigned/ambiguous examples before release.
-
-### Acceptance and limits
-
-A configured pipeline sends a synthetic PDF to Azure and presents mapped
-checkbox results with page evidence in review. A configured trained model can
-provide evaluated signature-presence fields. Required uncertain outcomes route
-to review or failure policy; accepted values reach existing output contracts.
-Pipelines without Azure configuration retain their selected local providers.
-
-Initial scope is an optional document-analysis integration, not every Azure
-model or automatic model training. Signature presence does not verify identity,
-authenticity, or cryptographic PDF signatures. R8 does not depend on R1 or R7.
-
-Design input: [Visual-mark feasibility](research-scan-quality-and-visual-marks-2026-10-11.md#checkbox-and-signature-presence-detection).
-Integration reference: [Azure Python SDK](https://learn.microsoft.com/en-us/python/api/overview/azure/ai-documentintelligence-readme?view=azure-python).
 
 ## Research and future prioritization
 
 See [Comparable extraction products and feature assessment](research-extraction-product-features-2026-10-11.md)
-for sourced recommendations aligned with downstream data delivery. CSV lookup,
-dynamic review validation, n8n handoff, named users, scan-quality checks, and
-Azure integration are agreed as R3-R8;
-the remaining recommendations are candidates for discussion, not additional
-agreed items.
+for research behind R3–R7 and other candidates for discussion.
 
 See [Scan-quality and visual-mark feasibility](research-scan-quality-and-visual-marks-2026-10-11.md)
-for local Python options and AI checkbox/signature-presence detection. R7/R8
-are agreed at lower priority; alternative local visual-mark detectors and other
-extensions remain research candidates.
+for local Python options and earlier visual-mark research. On 2026-11-27, the
+maintainer removed the Azure Document Intelligence integration from the roadmap
+after observing improvements in LlamaCloud for the intended checkbox and
+signature-presence use cases.
 
 Before scheduling any agreed item, prepare a scoped design and implementation
 checklist, confirm prerequisites, and define measurable acceptance criteria.

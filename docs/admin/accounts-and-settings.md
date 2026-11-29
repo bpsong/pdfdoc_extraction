@@ -1,25 +1,17 @@
 # Manage passwords and application settings
 
-| Item | Value |
-| --- | --- |
-| Audience | Application administrators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Current application screens |
-
 The app has two fixed accounts, **admin** and **operator**. Their account names
-and roles cannot be changed. IT/support sets their initial passwords.
+and roles cannot be changed. IT support sets their initial passwords.
 
 ## Change a password
 
-1. Sign in as **admin** and select **Users**.
+> **Before you type:** Both account cards require your current **administrator** password in the first box. On the Operator card that box is labelled **Current Operator password**.
+
+1. Sign in as **admin** and click **Users**.
 2. Choose the account card.
 3. Enter the current **administrator** password in the first password field.
-   This is required for either account. The Operator card currently labels
-   this field **Current Operator password**, but it requires the admin password.
 4. Enter and confirm the new password.
-5. Select **Change admin password** or **Change operator password**.
+5. Click **Change admin password** or **Change operator password**.
 6. Check the confirmation. Existing sessions for the changed account are
    signed out; sign in again if you changed the admin password.
 
@@ -28,20 +20,20 @@ symbol. Ordinary English letters/numbers/symbols must total 12–72 characters;
 other characters can reach the maximum sooner. Follow the displayed rules and
 cooldown messages. The new password must differ from the current one.
 
-If you cannot sign in as admin, ask IT/support to recover access. Recovery
+If you cannot sign in as admin, ask IT support to recover access. Recovery
 replaces both account passwords, so arrange new details for operators too.
 Share passwords through your organisation's approved channel.
 
 ## Change application settings
 
 Open **Overview**, find **Non-secret Settings**, change a displayed value and
-select **Save Settings**. Check the success or error message before leaving.
+click **Save Settings**. Check the success or error message before leaving.
 Use **Pipeline**, **Review Forms** and **Watch folders** for their own settings.
 The former read-only Settings screen has been retired.
 
 The currently listed settings have different purposes:
 
-| Setting label | Admin advice |
+| Setting label | Guidance |
 | --- | --- |
 | **Application Name** | Use a clear organisation/process name. This does not rename pipeline keys or fields. |
 | **Default Page Size** | A positive list-size preference. Avoid very large values without checking usability on the deployment. |
@@ -55,9 +47,24 @@ versions. A queue/default change should be tested against the task's own
 settings before telling operators it applies to existing work.
 
 Server addresses, certificates, external connections, installation paths and
-settings absent from Overview belong with IT/support. Give them the required
+settings absent from Overview belong with IT support. Give them the required
 outcome. Keep service keys and passwords out of description fields and screenshots.
 
 For planned maintenance, ask operators to stop submitting and pause incoming
 folders. Agree with IT how to handle work already accepted. After maintenance,
 check Reports, Review Queue and folder health before resuming intake.
+
+[What each button does](README.md#what-each-button-does)
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Application administrators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Applies to | Current application screens |
+
+</details>

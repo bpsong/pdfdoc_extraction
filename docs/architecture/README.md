@@ -5,8 +5,8 @@
 | Audience | Software architects and technical leads |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 9 |
+| Last verified | 2026-10-11 — repository/source review; no live deployment check; includes the animated walkthroughs |
+| Applies to | Production application; SQLite schema 11 |
 
 Start with the [stable architecture overview](../design_architecture.md).
 These pages explain implemented boundaries, invariants and tradeoffs. For

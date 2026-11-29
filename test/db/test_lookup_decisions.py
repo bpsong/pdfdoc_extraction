@@ -16,7 +16,7 @@ from modules.db.repositories import (
     LookupKey,
 )
 from modules.db.schema_version import SCHEMA_VERSION
-from modules.services.csv_reference_lookup import LookupConfig, LookupEvaluation, evaluate_reference
+from modules.services.csv_reference_lookup import LookupConfig, LookupEvaluation, evaluate_reference, lookup_inputs
 from modules.services.lookup_decision_service import LookupConflictError, LookupDecisionService
 from modules.services.pipeline_cleanup_service import PipelineCleanupService
 from modules.services.startup_migration_service import initialize_database
@@ -80,17 +80,20 @@ def test_retry_after_restart_reuses_decision_without_reading_register(
     state: tuple[TempConfig, LookupKey, str, LookupConfig],
 ) -> None:
     config, key, extraction_id, settings = state
+    inputs = lookup_inputs(settings, {"tax": "002"})
 
     def evaluate() -> LookupEvaluation:
         return evaluate_reference(settings, {"tax": "002"})
 
     with managed_connect(config) as conn:
-        initial = LookupDecisionService(conn).record_initial(key, extraction_id, evaluate)
+        initial = LookupDecisionService(conn).record_initial(key, extraction_id, evaluate, inputs=inputs)
     Path(settings.reference_file).unlink()
     initialize_database(config)
     with managed_connect(config) as conn:
         service = LookupDecisionService(conn)
-        assert service.record_initial(key, extraction_id, evaluate) == initial
+        assert service.record_initial(key, extraction_id, evaluate, inputs=inputs) == initial
+        with pytest.raises(LookupConflictError, match="inputs changed"):
+            service.record_initial(key, extraction_id, evaluate, inputs=lookup_inputs(settings, {"tax": "001"}))
         values = {"tax": "002"}
         assert service.effective_data(key.document_id, key.pipeline_version_id, extraction_id, values) == {
             "tax": "002", "supplier_id": "00044",
@@ -110,9 +113,9 @@ def test_lookup_audit_normalizes_reviewer_identity_and_adoption_reason(
     with managed_connect(config) as conn:
         service = LookupDecisionService(conn)
         evaluation = evaluate_reference(settings, {"tax": "001"})
-        initial = service.record_initial(key, extraction_id, lambda: evaluation)
+        initial = service.record_initial(key, extraction_id, lambda: evaluation, inputs=evaluation.inputs)
         revised = service.record_reevaluation(
-            key, evaluation, expected_revision=initial.revision, actor=" operator ", adoption_reason="  ",
+            key, evaluation, expected_revision=initial.revision, actor=" operator ", adoption_reason=" Same register ",
         )
         assert (revised.actor, revised.reason) == ("operator", None)
         with pytest.raises(ValueError, match="requires a reason"):
@@ -137,12 +140,13 @@ def test_automatic_selection_rejects_inconsistent_evidence(
     with managed_connect(config) as conn:
         service = LookupDecisionService(conn)
         with pytest.raises(ValueError, match="exactly one"):
-            service.record_initial(key, extraction_id, lambda: evaluation)
+            service.record_initial(key, extraction_id, lambda: evaluation, inputs=evaluation.inputs)
         assert service.current(key) is None
         unique = evaluate_reference(settings, {"tax": "002"})
         candidate = unique.candidates[0].model_copy(update={"values": {}})
         with pytest.raises(ValueError, match="blank return cell"):
-            service.record_initial(key, extraction_id, lambda: unique.model_copy(update={"candidates": [candidate]}))
+            service.record_initial(key, extraction_id, lambda: unique.model_copy(update={"candidates": [candidate]}),
+                                   inputs=unique.inputs)
         assert service.current(key) is None
 
 
@@ -153,32 +157,44 @@ def test_effective_projection_reads_the_latest_revision_within_the_requested_ext
     with managed_connect(config) as conn:
         service = LookupDecisionService(conn)
         older = evaluate_reference(settings, {"tax": "002"})
-        service.record_initial(key, extraction_id, lambda: older)
+        service.record_initial(key, extraction_id, lambda: older, inputs=older.inputs)
         new_id = ExtractionRepository(conn).save_result(document_id=key.document_id, provider="test", data={})["id"]
-        service.record_initial(key, new_id, lambda: evaluate_reference(settings, {"tax": "001"}))
+        service.record_initial(key, new_id, lambda: evaluate_reference(settings, {"tax": "001"}),
+                               inputs=lookup_inputs(settings, {"tax": "001"}))
         assert service.effective_data(key.document_id, key.pipeline_version_id, extraction_id, {}) == {
             "supplier_id": "00044",
         }
         assert service.effective_data(key.document_id, key.pipeline_version_id, new_id, {}) == {}
 
 
+@pytest.mark.parametrize("same_inputs", [True, False])
 def test_concurrent_initial_evaluations_reuse_the_winner(
-    state: tuple[TempConfig, LookupKey, str, LookupConfig],
+    state: tuple[TempConfig, LookupKey, str, LookupConfig], same_inputs: bool,
 ) -> None:
     config, key, extraction_id, settings = state
     gate = Barrier(2, timeout=5)
 
-    def record() -> str:
+    def record(tax: str) -> str | None:
+        values = {"tax": tax}
+
         def evaluate() -> LookupEvaluation:
             gate.wait()
-            return evaluate_reference(settings, {"tax": "002"})
+            return evaluate_reference(settings, values)
 
         with managed_connect(config) as conn:
-            return LookupDecisionService(conn).record_initial(key, extraction_id, evaluate).id
+            try:
+                return LookupDecisionService(conn).record_initial(
+                    key, extraction_id, evaluate, inputs=lookup_inputs(settings, values),
+                ).id
+            except LookupConflictError:
+                return None
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        first, second = executor.submit(record), executor.submit(record)
-        assert first.result() == second.result()
+        first, second = executor.map(record, ["002", "002" if same_inputs else "001"])
+    if same_inputs:
+        assert first is not None and first == second
+    else:
+        assert (first is None) != (second is None)
     with managed_connect(config) as conn:
         assert conn.execute("SELECT COUNT(*) FROM lookup_decisions").fetchone()[0] == 1
 
@@ -190,6 +206,7 @@ def test_concurrent_selection_commits_exactly_one_revision_and_audit(
     with managed_connect(config) as conn:
         initial = LookupDecisionService(conn).record_initial(
             key, extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}),
+            inputs=lookup_inputs(settings, {"tax": "001"}),
         )
     assert initial.state == "pending"
     gate = Barrier(2, timeout=5)
@@ -228,7 +245,8 @@ def test_audit_failure_rolls_back_resolution_inside_existing_transaction(
     config, key, extraction_id, settings = state
     with managed_connect(config) as conn:
         service = LookupDecisionService(conn)
-        initial = service.record_initial(key, extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}))
+        initial = service.record_initial(key, extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}),
+                                         inputs=lookup_inputs(settings, {"tax": "001"}))
         append = AuditRepository.append_uncommitted
 
         def fail_after_audit(repo: AuditRepository, **kwargs: Any) -> None:
@@ -256,6 +274,7 @@ def test_revisions_optional_skip_and_truncated_candidate_rules(
         service = LookupDecisionService(conn)
         initial = service.record_initial(
             key, extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}, max_candidates=1),
+            inputs=lookup_inputs(settings, {"tax": "001"}),
         )
         with pytest.raises(ValueError, match="complete set"):
             service.resolve(key, expected_revision=1, record_number=1, actor="operator", reason="Confirmed")
@@ -278,7 +297,8 @@ def test_revisions_optional_skip_and_truncated_candidate_rules(
 
         optional = settings.model_copy(update={"required": False})
         optional_key = key._replace(task_key="optional")
-        service.record_initial(optional_key, extraction_id, lambda: evaluate_reference(optional, {"tax": "missing"}))
+        service.record_initial(optional_key, extraction_id, lambda: evaluate_reference(optional, {"tax": "missing"}),
+                               inputs=lookup_inputs(optional, {"tax": "missing"}))
         skipped = service.resolve(
             optional_key, expected_revision=1, record_number=None,
             actor="operator", reason="Optional value unavailable",
@@ -304,17 +324,21 @@ def test_lookup_projection_scopes_task_keys_extractions_and_children(
         )["id"]
         service = LookupDecisionService(conn)
         with pytest.raises(LookupConflictError, match="extraction"):
-            service.record_initial(key, child_extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}))
-        service.record_initial(key, extraction_id, lambda: evaluate_reference(settings, {"tax": "002"}))
+            service.record_initial(key, child_extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}),
+                                   inputs=lookup_inputs(settings, {"tax": "001"}))
+        service.record_initial(key, extraction_id, lambda: evaluate_reference(settings, {"tax": "002"}),
+                               inputs=lookup_inputs(settings, {"tax": "002"}))
         second = LookupConfig.model_validate({
             **settings.model_dump(), "returns": [{"field": "another_id", "column": "ID"}],
         })
         service.record_initial(
             key._replace(task_key="second"), extraction_id, lambda: evaluate_reference(second, {"tax": "002"}),
+            inputs=lookup_inputs(second, {"tax": "002"}),
         )
         child_key = key._replace(document_id=child["id"])
         service.record_initial(
             child_key, child_extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}),
+            inputs=lookup_inputs(settings, {"tax": "001"}),
         )
         service.resolve(child_key, expected_revision=1, record_number=1, actor="operator", reason="Confirmed")
         assert service.effective_data(key.document_id, key.pipeline_version_id, extraction_id, {}) == {
@@ -331,7 +355,8 @@ def test_retention_preview_tracks_and_deletes_all_lookup_revisions(
     config, key, extraction_id, settings = state
     with managed_connect(config) as conn:
         service = LookupDecisionService(conn)
-        service.record_initial(key, extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}))
+        service.record_initial(key, extraction_id, lambda: evaluate_reference(settings, {"tax": "001"}),
+                               inputs=lookup_inputs(settings, {"tax": "001"}))
         service.resolve(key, expected_revision=1, record_number=2, actor="operator", reason="Matched")
         document = DocumentRepository(conn).get(key.document_id)
         assert document is not None

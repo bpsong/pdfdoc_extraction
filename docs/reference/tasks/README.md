@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 9 |
+| Applies to | Production application; SQLite schema 11 |
 
 These pages describe exact task parameters, value shapes and failure contracts.
 For task selection and setup through the app, start with the

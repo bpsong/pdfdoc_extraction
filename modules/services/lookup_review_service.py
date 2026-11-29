@@ -14,6 +14,7 @@ from modules.db.connection import json_loads
 from modules.db.repositories import LookupKey, PipelineVersionRepository, TaskRunRepository
 from modules.services.csv_reference_lookup import (
     LookupConfig, LookupEvaluation, ReferenceChangedError, ReferenceDataError,
+    ReferenceSizeError, ReferenceUnavailableError,
     evaluate_reference, lookup_inputs,
 )
 from modules.services.lookup_decision_service import (
@@ -192,21 +193,30 @@ class LookupReviewService:
         issue = None
         inputs = lookup_inputs(lookup.config, values) if allow_rematch else evaluation.inputs
         if allow_rematch and (adoption is not None or inputs != evaluation.inputs):
-            returned, selected, state = {}, None, "pending"
             try:
-                evaluation = evaluate_reference(
+                refreshed = evaluate_reference(
                     lookup.config, values, config_path=self.config_path,
                     expected_sha256=evaluation.source_sha256 if adoption is None else None,
                 )
             except ReferenceChangedError:
                 issue = "reference_changed"
-            except ReferenceDataError:
+            except ReferenceUnavailableError:
                 issue = "reference_unavailable"
+            except ReferenceSizeError:
+                issue = "reference_too_large"
+            except ReferenceDataError:
+                issue = "reference_invalid"
             else:
-                state = evaluation.disposition
-                if state == "matched":
-                    selected = evaluation.candidates[0].record_number
-                    returned = evaluation.candidates[0].complete_values()
+                if refreshed != evaluation:
+                    evaluation = refreshed
+                    returned, selected, state = {}, None, evaluation.disposition
+                    if state == "matched":
+                        selected = evaluation.candidates[0].record_number
+                        returned = evaluation.candidates[0].complete_values()
+            if issue:
+                returned, selected, state = {}, None, "pending"
+            if issue or evaluation.source_sha256 == current.evaluation.source_sha256:
+                adoption = None
         token = snapshot_hash({
             "lookup": lookup.key, "decision": current.id, "review": revision,
             "inputs": [item.model_dump() for item in inputs],
@@ -236,7 +246,7 @@ class LookupReviewService:
                 raise LookupConflictError("Resolve all CSV lookups before completing review.")
             lookup = proposal.lookup
             decision = lookup.decision
-            if proposal.adoption is not None or proposal.evaluation != decision.evaluation:
+            if proposal.evaluation != decision.evaluation:
                 decision = self.decisions.record_reevaluation(
                     lookup.key, proposal.evaluation, expected_revision=decision.revision,
                     actor=actor, adoption_reason=proposal.adoption,

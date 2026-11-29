@@ -266,3 +266,31 @@ matches the Phase 6 capture byte-for-byte. The full-suite release evidence is
 .\.venv\Scripts\python.exe -m pytest -q test/integration/test_lookup_exports.py test/integration/test_lookup_review.py test/db/test_lookup_decisions.py test/db/test_migrations.py --tb=short
 git diff --check
 ```
+
+### Audit follow-up on 27 November 2026
+
+Publication accepts compatible optional scalar fields and requires each match
+field to be declared by an earlier extractor. The lookup and worker recovery
+paths verify the recorded inputs before reusing a decision for the same
+extraction. Recovery across an earlier review gate remains covered by tests.
+
+Review clears a proposed CSV adoption when match inputs or replacement bytes
+change. File-adoption audit events require a different CSV digest.
+An attempted adoption identifies invalid, oversized, and inaccessible files,
+and a rejected adoption moves focus to the diagnostic. The review requires
+another approval if the replacement changes again before completion.
+
+Focused verification passed 137 lookup, workflow, and route tests and 48
+worker, review, and documentation tests. All seven Chromium cases passed on
+the final run, including desktop and mobile editor publication and review.
+The invalid-register diagnostic was inspected on both viewports after fixing
+its visibility below the sticky header on mobile. The local captures are in
+`output/playwright/r3-audit-fixes/`. Pyright reported zero errors and warnings.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q test/standard_step/rules/test_csv_reference_lookup.py test/db/test_lookup_decisions.py test/integration/test_lookup_pipeline.py test/integration/test_lookup_review.py test/integration/test_lookup_exports.py test/integration/test_new_ui_routes.py test/visual/test_human_review_modules.py test/workflow/test_workflow_manager.py -ra --tb=short
+.\.venv\Scripts\python.exe -m pytest -q test/services/test_processing_worker.py test/integration/test_review_business_validation_api.py test/visual/test_human_review_modules.py test/tools/test_documentation_structure.py -ra --tb=short
+.\.venv\Scripts\python.exe -m pytest -q test/visual/test_lookup_editor_visual.py test/visual/test_lookup_review_visual.py test/visual/test_journey_lookup.py -ra --tb=short
+.\.venv\Scripts\python.exe -m pyright --project pyrightconfig.json --pythonpath .\.venv\Scripts\python.exe
+git diff --check
+```

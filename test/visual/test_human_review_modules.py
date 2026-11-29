@@ -135,9 +135,9 @@ def test_review_entry_uses_matching_asset_version_and_no_controller_transport() 
     entry = (MODULE_ROOT / "index.js").read_text(encoding="utf-8")
     controller = (MODULE_ROOT / "controller.js").read_text(encoding="utf-8")
     model = (MODULE_ROOT / "model.js").read_text(encoding="utf-8")
-    assert "human-review/index.js?v=r3-lookup-1" in template
-    assert 'import "./controller.js?v=r3-lookup-1"' in entry
-    assert controller.count("r3-lookup-1") == 7
+    assert "human-review/index.js?v=r3-lookup-2" in template
+    assert 'import "./controller.js?v=r3-lookup-2"' in entry
+    assert "./lookup-review.js?v=r3-lookup-2" in controller
     assert "window.DocFlow.apiGet" not in controller
     assert "window.DocFlow.apiPost" not in controller
     assert "window." not in model

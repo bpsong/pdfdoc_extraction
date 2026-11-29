@@ -9,6 +9,17 @@
 | Evidence | Screenshots in the session temp folder `uxwalk/shots`; screenshot ids match the evidence ids below |
 | Code changes | None. One new document (this file) |
 
+## Follow-up on 29 November 2026
+
+- Reports now uses the source or original filename in **Recent Batches** when
+  available, with the batch ID as a fallback. See the [Reports renderer](../../web/static/js/reports/view.js).
+- The **Review Queue** now renders one queued timestamp per row and places
+  actions beneath the document link. The clipping observation in E-05 concerned
+  the separate batch **Processing Overview**, which still has an Action column.
+  Clipping on that page needs browser verification. See the
+  [Review Queue renderer](../../web/static/js/review-queue/view.js) and
+  [Processing Overview template](../../web/templates/processing_overview.html).
+
 ## Owner corrections applied
 
 Two interpretations in the first draft were corrected by the product owner on the same

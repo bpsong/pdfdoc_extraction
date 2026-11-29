@@ -5,8 +5,8 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 9 |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed default role log filenames. 2026-11-13: offline regressions. |
+| Applies to | Production application; SQLite schema 11 |
 
 ## Representative request traces
 
@@ -102,7 +102,8 @@ task attempts separately. A saved decision does not prove dispatch completed.
 5. Check processing-job lease state and worker/runtime heartbeats.
 6. For review issues, inspect `review_items`, `review_locks`, and resume state.
 7. For output issues, inspect `document_files` and artifact registration logs.
-8. Check the role-specific log: `.supervisor`, `.web`, or `.worker`.
+8. Check the log for the affected process. The default filenames are
+   `app.supervisor.log`, `app.web.log`, and `app.worker.log`.
 
 Common first checks:
 

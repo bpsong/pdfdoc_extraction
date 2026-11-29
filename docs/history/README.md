@@ -5,7 +5,7 @@
 | Audience | All documentation readers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-11-29 — historical index and repository links reviewed |
 | Applies to | Original checkpoint or snapshot documented below |
 
 These records describe past checkpoints. Dates and test results are historical

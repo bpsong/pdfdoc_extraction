@@ -491,7 +491,7 @@ def test_review_pages_include_task_19_assets(monkeypatch) -> None:
     assert review.status_code == 200
     assert 'id="human-review-workspace"' in review.text
     assert "/static/js/pdf_viewer.js" in review.text
-    assert "/static/js/human-review/index.js?v=r3-lookup-1" in review.text
+    assert "/static/js/human-review/index.js?v=r3-lookup-2" in review.text
 
 
 def test_schema_editor_page_includes_task_17_assets(monkeypatch) -> None:

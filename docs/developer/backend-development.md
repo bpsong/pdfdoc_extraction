@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-10-30 — repository/source review; no live deployment check; isolated synthetic tests; no live provider check |
-| Applies to | Production application; SQLite schema 9 |
+| Applies to | Production application; SQLite schema 11 |
 
 ## Choose the owning layer
 

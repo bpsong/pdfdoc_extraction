@@ -25,7 +25,7 @@ from modules.services.pipeline_definition_service import (
     PipelineDefinitionService,
 )
 from modules.services.processing_lease import JobClaimLost, ProcessingLease, claim_write
-from modules.services.csv_reference_lookup import CSV_LOOKUP_TASK
+from modules.services.csv_reference_lookup import CSV_LOOKUP_TASK, lookup_inputs
 from modules.services.lookup_decision_service import LookupConflictError, merge_lookup_values
 from modules.services.lookup_pipeline_validation import active_lookup_configs
 from modules.services.lookup_review_service import LookupReviewService, lookup_nanoid
@@ -225,6 +225,8 @@ class WorkflowManager:
                 if field["extraction_result_id"] == extraction["id"]:
                     values[field["field_key"]] = json_loads(field.get("final_value_json"))
             values.update(lookup_nanoid(task_runs, document_id, executable, start_index))
+            for lookup in lookups.values():
+                lookup.decision.require_inputs(lookup_inputs(lookup.config, values))
             context = {
                 "data": merge_lookup_values(values, (lookup.decision.returned_values() for lookup in lookups.values())),
                 "extraction_result_id": extraction["id"],

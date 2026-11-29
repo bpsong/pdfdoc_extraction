@@ -5,7 +5,7 @@
 | Audience | Developers and IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. Lookup request, error and resume contracts checked in isolated integration tests |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed lookup digests and cleanup preview responses. 2026-11-25: lookup request, error and resume contracts checked in isolated integration tests. |
 | Applies to | Production application; SQLite schema 11 |
 
 ## Discovery, authentication and request safety
@@ -102,8 +102,9 @@ document state, and audit summary commit atomically before resume.
 
 Review detail and revalidation include `lookup_review` when the gate follows
 an active CSV lookup. Its `lookups` list includes each task key, decision ID and
-revision, compared inputs, current and recorded source digests, returned text,
-and bounded candidate evidence with one `match_evidence` entry per clause.
+revision, compared inputs, the current digest (`source_sha256`), the recorded
+digest (`recorded_source_sha256`), returned text, and bounded candidate evidence
+with one `match_evidence` entry per clause.
 `can_select` and `can_skip` indicate available actions. Returned fields are
 read-only and use reference provenance.
 
@@ -114,7 +115,10 @@ read-only and use reference provenance.
   is evaluated against bytes matching the recorded digest. If those bytes are
   unavailable, the preview reports `reference_changed`. To preview against
   the current register, send `reference_adoptions` as a map from task key to
-  the reviewer's reason.
+  the reviewer's reason. The preview distinguishes `reference_unavailable`,
+  `reference_invalid`, and `reference_too_large` when evaluating the proposed
+  file. A successful proposal sets `adoption_proposed` when its digest differs
+  from the recorded digest. Only a digest change produces an adoption audit event.
 - Draft saves persist `corrections`. Candidate selections and file adoptions
   are proposals until completion. Direct attempts to correct a lookup return
   field fail with `lookup_readonly_field`.
@@ -170,10 +174,12 @@ enabled state, and retirement timestamp.
 
 Cleanup `counts` uses table names: `batches`, `documents`, `processing_jobs`, `task_runs`,
 `extraction_results`, `extracted_fields`, `review_items`, `review_locks`,
-`manual_split_decisions`, `document_files`, and `upload_submissions`. Receipts
+`manual_split_decisions`, `document_files`, `lookup_decisions`, and `upload_submissions`. Receipts
 are trimmed, not deleted; the result reports them separately from `deleted`.
 `excluded` has `pending_review`, `active_work`, `recent_activity`, and
 `inconsistent_history`, each with `batches` and `documents` counts.
+The server stores the plan fingerprint with the preview. Cleanup uses `preview_id`
+to retrieve that fingerprint and compare it with a freshly calculated plan.
 
 Errors return `400` for invalid cutoff/name/input, `401` for missing/invalid
 authentication, `403` for role/CSRF denial, `404` for an unknown pipeline, and

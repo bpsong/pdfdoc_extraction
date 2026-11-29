@@ -5,8 +5,8 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 9 |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed role log rotation and web console output. 2026-11-13: offline regressions. |
+| Applies to | Production application; SQLite schema 11 |
 
 ## Distinguish liveness and readiness
 
@@ -67,12 +67,10 @@ provider, retry, and artifact failures.
 Check free disk space for the database, working files, artifacts and backups;
 check memory, provider availability/quotas, and the oldest queued/review items.
 Use [incident runbooks](incident-runbooks.md) when observations stop changing.
-Each Python role file handler rotates at 10 MiB and keeps five backups. Uvicorn
-stdout/stderr is also redirected to an append-open web log handle; those direct
-writes do not pass through the rotating handler. This is not coordinated rotation
-for every output stream. No automatic all-artifact retention policy is defined.
-Establish deployment-specific monitoring and
-maintenance with the operational owner.
+Each Python role logger rotates at 10 MiB and keeps five backups. The web
+server's direct console output is appended to the web log outside that rotating
+handler. Monitor the web log's size and arrange external log retention with the
+operational owner. Agree separately on retention for processing files and exports.
 
 Share identifiers, times, roles and safe diagnostic messages. Review logs and
 validation output before sending them: redact credentials, customer values and

@@ -11,7 +11,7 @@ from modules.base_task import BaseTask
 from modules.db.connection import managed_connect
 from modules.db.repositories import ExtractionRepository, LookupKey
 from modules.exceptions import TaskError
-from modules.services.csv_reference_lookup import LookupConfig, ReferenceDataError, evaluate_reference
+from modules.services.csv_reference_lookup import LookupConfig, ReferenceDataError, evaluate_reference, lookup_inputs
 from modules.services.lookup_decision_service import LookupConflictError, LookupDecisionService
 
 
@@ -48,7 +48,7 @@ class CsvReferenceLookupTask(BaseTask):
                 decision = LookupDecisionService(conn).record_initial(
                     key, extraction_id, lambda: evaluate_reference(
                         config, values, config_path=getattr(self.config_manager, "_config_path", None),
-                    ),
+                    ), inputs=lookup_inputs(config, values),
                 )
             if decision.state == "failed":
                 if decision.evaluation.outcome == "multiple_matches":

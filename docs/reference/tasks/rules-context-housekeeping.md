@@ -5,7 +5,7 @@
 | Audience | Developers, IT support and advanced configuration maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup source review and synthetic acceptance |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed CSV update matching, backup and write behavior. 2026-11-25: CSV lookup source review and synthetic acceptance. |
 | Applies to | Production application; SQLite schema 11 |
 
 ## CSV reference lookup
@@ -41,7 +41,8 @@ key such as `id` or `nanoid`. Match clauses take extraction fields as inputs.
 
 Return values preserve the cell text, including case, whitespace and leading
 zeros. Match input cleanup changes only the comparison keys. A missing, blank,
-or invalid input follows the no-match policy. A blank CSV key cannot match. A
+or invalid input follows the no-match policy. Optional scalar field types use
+the comparison rules for their underlying type. A blank CSV key cannot match. A
 nonblank invalid numeric key in a configured numeric column stops the task.
 
 Use comma-delimited UTF-8 with an optional BOM, exact unique nonblank headers,
@@ -156,9 +157,13 @@ For the stored draft and portable-bundle checks, see the
 - **Purpose:** Update a reference CSV file using extracted data.
 - **params:**
   - `reference_file`: string (required). Path to the CSV file to update.
-  - `update_field`: string (required). The name of the column to write the `write_value` into.
-  - `write_value`: string (required). The value to write into the `update_field` for matched rows.
-  - `backup`: boolean (optional). If `true`, creates a `.backup` file before writing (default `true`).
+  - `update_field`: string (required). The CSV header must already contain this column.
+  - `write_value`: string (optional, default `"Updated"`). The task overwrites
+    the configured column in every matched row. Set the intended value explicitly
+    if `"Updated"` would be incorrect for your register.
+  - `backup`: boolean (optional, default `true`). Before replacing the CSV,
+    the task attempts to copy it to `<reference_file>.backup`. A backup error
+    produces a warning and the update continues.
   - `csv_match`: dictionary (required). Defines the matching criteria:
     - `type`: string, must be `"column_equals_all"`.
     - `clauses`: list of 1 to 5 dictionaries, each defining a comparison:
@@ -168,12 +173,15 @@ For the stored draft and portable-bundle checks, see the
 - **Behavior:**
   - Loads the configured CSV file.
   - Updates matching rows only; it does not append new rows.
-  - Creates the configured `update_field` column at runtime if it is missing from the loaded CSV.
-  - Saves the CSV, creating a backup if enabled.
+  - Fails validation before updating the CSV if the configured `update_field`
+    is missing from its header.
+  - Replaces the CSV even when zero rows match. The result records both
+    `selected_rows` (matches) and `updated_rows` (values that changed).
 - **Notes:**
   - Use workflow field keys in `from_context` (for example, `purchase_order_number`). Use CSV `column` names to match the external reference file headers.
-  - If a comparison value is absent, no rows match; this is not itself a task
-    failure, regardless of `on_error`.
+  - A missing context field produces a warning. For numeric comparison the
+    clause matches no rows. For string or automatic comparison the missing
+    value can match an empty CSV cell. All clauses must match to select a row.
 
 **YAML configuration example:**
 

@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 9 |
+| Applies to | Production application; SQLite schema 11 |
 
 Read the [canonical standard task creation guidelines](../../tasks/standard_task_creation_guidelines.md)
 before adding or substantially changing a task. This page is an entry checklist;

@@ -1,27 +1,19 @@
 # Archive pipelines and clean processing history
 
-| Item | Value |
-| --- | --- |
-| Audience | Application administrators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. R3 lookup retention checked against persistence tests and the existing cleanup contract |
-| Applies to | Current application screens |
-
 Sign in as **admin** and open **Pipeline**. Archiving stops future use of a
 pipeline while retaining its history and files. **Clean up processing data**
 removes eligible finished history while retaining physical files. The actions
 are independent: an active, inactive or archived pipeline can have history
 cleaned up. An archived pipeline cannot be reactivated.
 
-Arrange any required backup with IT/support before cleanup. A definition export
+Arrange any required backup with IT support before cleanup. A definition export
 is not a backup of documents or history. Follow the app steps below; technical
-maintenance belongs with [IT/support](../it-support/backup-and-restore.md).
+maintenance belongs with [IT support](../it-support/backup-and-restore.md).
 
 ## Find a pipeline or change its name
 
-1. Select **Pipeline** in the left menu.
-2. At the top of the page, open the **Pipeline template** dropdown and select
+1. Click **Pipeline** in the left menu.
+2. At the top of the page, open the **Pipeline template** dropdown and choose
    the pipeline. Wait for its name and task list to finish loading.
 3. If the pipeline is missing, tick **Show archived** beneath the pipeline
    details, then look in **Pipeline template** again.
@@ -36,12 +28,12 @@ and task settings cannot be edited.
 
 ## Archive a pipeline
 
-Archiving stops new use of the pipeline and hides it from the usual list.
-**An archived pipeline cannot be reactivated.** Its existing jobs and reviews
-can still finish, and its history remains available unless you clean it up
-separately.
+> **Before archiving.** Pause any enabled watch folders linked to this pipeline. Archiving stops new use of the pipeline and hides it from the usual list.
+> **An archived pipeline cannot be reactivated.** Its existing jobs and reviews
+> can still finish, and its history remains available unless you clean it up
+> separately.
 
-1. Open **Pipeline** and select the pipeline in **Pipeline template**.
+1. Open **Pipeline** and choose the pipeline in **Pipeline template**.
 2. If you have unsaved task changes, click **Save Draft** in **Editing draft**.
    To discard only your unsaved changes instead, click **Refresh** at the top
    and accept the discard confirmation. **Reset draft to published version**
@@ -54,7 +46,7 @@ separately.
    window opens with the pipeline name, retained history, and linked watch folders.
 5. Read any red messages. If enabled watch folders are listed, click **Cancel**,
    follow [Pause linked watch folders](#pause-linked-watch-folders), then return
-   to **Pipeline**, select the same pipeline, and click **Archive pipeline** again.
+   to **Pipeline**, choose the same pipeline, and click **Archive pipeline** again.
 6. Check the pipeline name and the consequences in the window. Click
    **Archive pipeline** inside the window to confirm, or **Cancel** to leave
    the pipeline unchanged. You do not need to type its name for archiving.
@@ -62,7 +54,7 @@ separately.
    **Archived** and **Show archived** is ticked. The selected pipeline stays
    visible, but its editing controls are disabled.
 
-To find it on a later visit, open **Pipeline**, tick **Show archived**, and select
+To find it on a later visit, open **Pipeline**, tick **Show archived**, and choose
 it from **Pipeline template**. Untick **Show archived** to hide archived entries
 again. If a message says the list could not refresh after a successful archive,
 click **Refresh**; the pipeline has already been archived.
@@ -78,7 +70,7 @@ Pausing is the simplest option when you want a folder to stop sending new files
 to the pipeline. Files already accepted for processing continue. Files waiting
 in the folder stay there.
 
-1. Select **Watch folders** in the left menu.
+1. Click **Watch folders** in the left menu.
 2. In **Search folders or pipelines**, enter the pipeline name or a folder path
    shown in the archive window. Leave the status filter on **All statuses** so
    you can see both enabled and paused folders.
@@ -87,7 +79,7 @@ in the folder stay there.
 5. In **Confirm change**, read the message and click **Confirm**.
 6. Check that the row's status changes to **paused** and its action becomes
    **Resume**. Repeat for every enabled folder using this pipeline.
-7. Return to **Pipeline**, select the pipeline, and retry **Archive pipeline**.
+7. Return to **Pipeline**, choose the pipeline, and retry **Archive pipeline**.
 
 A paused folder keeps its pipeline settings, and its path remains reserved in
 DocFlow. If you want a different outcome, use these alternatives:
@@ -102,11 +94,9 @@ These actions do not delete the folder or its PDFs.
 
 ## Clean up processing data
 
-Use this action to remove old, finished processing history from the app.
-**Deletion cannot be undone in the app.** Save any information you still need
-before continuing, and arrange a backup with your IT/support team if needed.
+> **Before deleting history.** Save any records you still need and arrange a backup with IT support. Deletion is permanent. The preview shows which finished batches qualify. Files on disk stay in place.
 
-1. Select **Pipeline** in the left menu.
+1. Click **Pipeline** in the left menu.
 2. Choose the pipeline in **Pipeline template**. For an archived pipeline, tick
    **Show archived** first. Check the **Name** field to confirm your selection.
 3. Click **Clean up processing data** beneath the pipeline details.
@@ -120,6 +110,10 @@ before continuing, and arrange a backup with your IT/support team if needed.
 6. In **Confirm cleanup**, review the eligible **Batches**, **Documents**, and
    other record counts. Read **Excluded whole batches** to see what will stay.
    The app keeps a whole batch if any of its documents still needs work.
+   ![Cleanup preview with one eligible batch containing two documents, and one batch excluded for pending review or a review lock.](assets/cleanup-counts.png)
+
+   Read both counts before confirming. Here, one batch with two documents qualifies for deletion. A different batch stays because it has a pending review or review lock.
+
 7. Scroll down to the confirmation field. Type the pipeline name exactly as
    shown, including spaces and capital letters. **Delete processing data**
    becomes available only when the name matches and at least one batch qualifies.
@@ -198,4 +192,19 @@ Cleanup retains:
 Deleting history makes database space available for future work. The database
 file may stay the same size, and PDFs and exports remain on disk. There is no
 **Compact database** button in this workflow. If you need to reduce the database
-file's size, ask your IT/support team to arrange separate maintenance.
+file's size, ask your IT support team to arrange separate maintenance.
+
+[What each button does](README.md#what-each-button-does)
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Application administrators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-11-25 — repository/source review; no live deployment check. R3 lookup retention checked against persistence tests and the existing cleanup contract |
+| Applies to | Current application screens |
+
+</details>

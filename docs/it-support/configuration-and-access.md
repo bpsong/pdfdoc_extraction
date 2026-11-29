@@ -5,13 +5,17 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. Lookup path resolution checked in an isolated Windows deployment |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration selection and frontend asset ownership. 2026-11-25: lookup path resolution checked in an isolated Windows deployment. |
 | Applies to | Production application; SQLite schema 11 |
 
 ## Select the intended deployment
 
-Runtime YAML is selected by `--config-path`, then `CONFIG_PATH`, then the
-repository-root `config.yaml`. Startup validation resolves relative paths beside
+Confirm which configuration file the service uses before making changes. Check
+the startup command and service environment for overrides. The startup option
+`--config-path` takes precedence over the `CONFIG_PATH` environment variable.
+If neither is set, the app uses the repository-root `config.yaml`.
+
+Startup validation resolves relative paths beside
 that file, but intake/task consumers can use the working directory. Use absolute
 intake, upload, processing and task paths for YAML outside the repository; see
 [path resolution](../reference/deployment-configuration.md#path-resolution). Confirm
@@ -84,8 +88,9 @@ of version control. Changing it invalidates existing login sessions.
 Production login and CSRF cookies use the `Secure` attribute, so serve the
 browser-facing app over HTTPS (directly or through a trusted TLS proxy).
 Local development without a production environment flag can still use HTTP.
-Tailwind and DaisyUI are bundled locally; run `npm ci` and
-`npm run build:css` after changing frontend utility classes or package versions.
+The release artifact includes the browser styles. If a frontend dependency or
+style needs changing, hand the asset rebuild to the
+[maintainers](../developer/frontend-development.md).
 - Do not commit password hashes or secret-bearing config files to version control.
 - Rotate passwords and audit access regularly.
 

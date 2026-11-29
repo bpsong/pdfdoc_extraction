@@ -1,19 +1,6 @@
 # Choose and configure pipeline tasks
 
-| Item | Value |
-| --- | --- |
-| Audience | Application administrators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup editor controls and policies checked in synthetic Chromium acceptance |
-| Applies to | Current application screens |
-
-A task is one processing operation. This guide covers every currently approved
-built-in task, what you need to configure, and where it belongs. Use **Task
-Catalog** to check availability on your deployment, then **Pipeline** to add
-and configure tasks in a draft. A task can be approved but unavailable because
-a required software package is missing; **Importable** checks whether the app
-can load it, not whether its provider connection works.
+A task does one job, such as reading an invoice or saving a PDF copy. Open **Task Catalog** to find available tasks. **Importable** means the app can load that task. Add it to a draft in **Pipeline**, then run a sample after publication to check its connection and results.
 
 The names below are the catalog's generated labels. An existing pipeline may
 give the same task a friendlier **Label**, such as `Extract document data`.
@@ -122,7 +109,7 @@ is not a backup.
    enabling folder intake. Advanced polling/timeouts belong with IT if provider
    response times require adjustment.
 
-Splitting into different categories does not automatically select a different
+Splitting into different categories does not automatically choose a different
 extraction task for each category. This pipeline still has one extraction
 configuration. If the resulting document types need different fields, agree
 separate pipelines/intake with the process owner rather than expecting category
@@ -136,7 +123,7 @@ LlamaCloud setup. Do not put both local extractors into one pipeline to compare
 them; clone pipelines and use the same test set.
 
 Use [Manage review forms](managing-review-forms.md) for a complete form example
-and gate controls. Select an exact published form version. Local extraction's
+and gate controls. Choose an exact published form version. Local extraction's
 missing confidence sends all fields to a following gate; use document-wide
 editing when every value and row needs confirmation. Without a gate, outputs
 can be written without operator approval.
@@ -212,11 +199,13 @@ implement a full backup or automatically expire old files.
 ## Configure a CSV reference lookup
 
 Use **CSV reference lookup** to bring identifiers or labels from a register
-into the document. Select the reference file, add up to five match clauses,
+into the document. Choose the reference file, add up to five match clauses,
 and map the requested CSV columns to new text fields. Keep account codes and
 tax identifiers as text to preserve leading zeros. **Case-sensitive** is the
 default. Choose **Case-insensitive** per text clause or **Numeric** for
 decimal equality.
+
+Choose a match field from an earlier extraction step, such as the supplier name. It can be an optional field. Use a single value for each comparison. If you need both name and tax number, add a clause for each. All clauses must match the same register row. Supply a sample missing an optional input and check that the pipeline takes the **No match** action you chose.
 
 Choose **No match** and **Multiple matches** independently. **Send to review**
 requires a gate before business outputs. **Fail the task** stops the pipeline.
@@ -235,7 +224,7 @@ and a test copy first; this task modifies the file.
 
 1. Place it after review when matches must use approved extracted values.
 2. Choose **Reference CSV**. Confirm its column headings load.
-3. Select **Update field** and enter **Write value**, for example `MATCHED` and
+3. Choose **Update field** and enter **Write value**, for example `MATCHED` and
    `yes`. This is the column/value written into matching rows.
 4. Keep **Backup reference CSV before write** enabled unless IT has agreed an
    alternative. A task backup is not a deployment-wide backup.
@@ -270,7 +259,7 @@ turn a failed task into a successful one.
 
 The app normally invokes **Cleanup** automatically when a workflow reaches its
 cleanup phase. It removes eligible working PDFs and preserves registered output
-files; it is not the Admin history-cleanup action. Review pauses and split
+files; it is not the history cleanup action. Review pauses and split
 handoffs have special handling so work can continue. Do not add Cleanup early
 to reclaim space: it can remove a working PDF that later tasks need. Ask IT
 about storage pressure and retention instead.
@@ -278,3 +267,20 @@ about storage pressure and retention instead.
 For a complete setup and acceptance sequence, follow
 [Manage pipelines](managing-pipelines.md). Exact implementation parameters are
 in the [technical task reference](../reference/tasks/README.md).
+
+After changing processing settings, follow [Release a tested version](managing-pipelines.md#release-a-tested-version).
+
+[What each button does](README.md#what-each-button-does)
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Application administrators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup editor controls and policies checked in synthetic Chromium acceptance |
+| Applies to | Current application screens |
+
+</details>

@@ -14,6 +14,7 @@ from modules.services.csv_reference_lookup import (
     ReferenceUnavailableError,
     validate_reference_header,
 )
+from standard_step.extraction.structured_fields import unwrap_optional
 
 
 class LookupIssue(NamedTuple):
@@ -154,16 +155,14 @@ def lookup_order_issues(
         available = lookup_sources[key]
         for position, clause in enumerate(settings.clauses):
             path = f"tasks.{key}.params.clauses.{position}.field"
-            if clause.field in targets or (
-                clause.field not in available and (available or clause.field in source_fields)
-            ):
+            if clause.field in targets or clause.field not in available:
                 issues.append(LookupIssue(path, "Match inputs must name fields from earlier extraction.", "lookup-source-field"))
                 continue
             spec = available.get(clause.field)
             field_type = spec.get("type") if isinstance(spec, dict) else spec
             scalar_types = {"str", "string", "Any"} | ({"int", "float", "Decimal", "number", "integer"} if clause.mode == "numeric" else set())
             if (isinstance(spec, dict) and spec.get("is_table")) or (
-                isinstance(field_type, str) and field_type not in scalar_types
+                isinstance(field_type, str) and unwrap_optional(field_type.strip()) not in scalar_types
             ):
                 issues.append(LookupIssue(path, "Match input type is incompatible with its comparison mode.", "lookup-source-type"))
 

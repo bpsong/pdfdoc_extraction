@@ -4,7 +4,7 @@
 | --- | --- |
 | Audience | Product owners, maintainers, developers and IT support |
 | Owner | Application maintainers |
-| Status | Local scan-quality checks and Azure integration accepted as lower-priority R7/R8; detailed design and implementation remain pending |
+| Status | Historical research. Local scan-quality checks remain on the roadmap as R7. The Azure integration was removed on 2026-11-27. |
 | Researched | 2026-10-11 |
 | Method | Official library/provider documentation, repository inspection, installed-package inspection, and an in-memory synthetic experiment |
 | Limits | No customer documents, live AI/provider calls, model accuracy benchmark, dependency changes, or production implementation |
@@ -25,10 +25,10 @@ extraction result, not verification of signer identity or authenticity.
 
 Named users have been accepted separately as [roadmap R6](roadmap.md#r6-named-users-and-role-based-access).
 Local scan-quality checks are accepted as lower-priority
-[roadmap R7](roadmap.md#r7-local-scan-quality-checks), and optional Azure analysis
-including checkbox/signature-presence fields as lower-priority
-[roadmap R8](roadmap.md#r8-azure-document-intelligence-integration).
-Alternative local visual-mark detectors remain research candidates.
+[roadmap R7](roadmap.md#r7-local-scan-quality-checks). See the
+[November roadmap decision](roadmap.md#research-and-future-prioritization)
+for the removal of the optional Azure integration. Local visual-mark
+detectors remain research candidates.
 
 ## Current repository and environment
 
@@ -190,9 +190,9 @@ alone does not establish a visible signature or a valid digital signature.
 ## Product decision and recommendation
 
 The maintainer accepted local scan-quality checks and optional Azure Document
-Intelligence integration into the roadmap on 2026-10-11, both at lower priority
-than R1-R6. The findings below guide their detailed design; no runtime integration
-or detector has been implemented by this documentation work.
+Intelligence integration on 2026-10-11, both at lower priority than R1–R6.
+The November roadmap decision removed the Azure integration. The findings
+below record the options considered in October.
 
 Scan-quality warnings are a practical local addition if poor scans regularly
 consume operator time. PyMuPDF plus an explicitly supported OpenCV/NumPy runtime

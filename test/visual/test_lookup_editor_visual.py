@@ -67,6 +67,8 @@ def test_lookup_editor_validation_and_publication(tmp_path: Path, viewport: str,
     config = lookup_config(tmp_path)
     (tmp_path / "register.csv").write_text("Tax,Name,Code\n00123,Acme,00042\n", encoding="utf-8")
     definition = _definition(tmp_path)
+    definition["tasks"]["extract"]["params"]["fields"]["tax"]["type"] = "Optional[int]"
+    definition["tasks"]["extract"]["params"]["fields"]["supplier"]["type"] = "Optional[str]"
     definition["tasks"]["extract"]["params"]["fields"]["invoice_number"] = {"type": "str", "alias": "Invoice number"}
     _add_gate(config, definition)
     definition["pipeline"].remove("lookup")
@@ -82,6 +84,7 @@ def test_lookup_editor_validation_and_publication(tmp_path: Path, viewport: str,
         page.locator("#pipeline-template-select").select_option(template_id)
         editor = _configure_lookup(page, len(definition["pipeline"]), output_field="invoice_number")
         first = editor.get_by_role("group", name="Clause 1")
+        first.get_by_label("Comparison mode").select_option("numeric")
         second = editor.get_by_role("group", name="Clause 2")
         mapping = editor.get_by_role("group", name="Mapping 1")
         required = editor.get_by_label("Require a resolved lookup before release")
@@ -111,11 +114,13 @@ def test_lookup_editor_validation_and_publication(tmp_path: Path, viewport: str,
         expect(page.locator("#pipeline-template-select")).to_have_value(template_id)
         expect(page.locator("#pipeline-add-task-button")).to_be_enabled()
         page.locator("[data-select-step='1']").click()
-        expect(first.get_by_label("Comparison mode")).to_have_value("case_sensitive")
+        expect(first.get_by_label("Comparison mode")).to_have_value("numeric")
         expect(second.get_by_label("Comparison mode")).to_have_value("case_insensitive")
         expect(mapping.get_by_label("Output field")).to_have_value("supplier_id")
         expect(editor.get_by_label("Reference CSV")).to_have_value("register.csv")
         expect(editor.get_by_label("Multiple matches")).to_have_value("fail")
+        first.scroll_into_view_if_needed()
+        capture_lookup(page, f"optional-fields-{viewport}", directory=EVIDENCE.with_name("r3-audit-fixes"))
 
 
 def test_editor_publication_drives_operator_upload_review_and_exports(tmp_path: Path) -> None:

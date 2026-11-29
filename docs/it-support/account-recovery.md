@@ -5,8 +5,8 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 9 |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed account reset and database selection. |
+| Applies to | Production application; SQLite schema 11 |
 
 ## Account provisioning and recovery
 
@@ -36,7 +36,11 @@ Use the setup tool's reset option only when the administrator password is unavai
 .\.venv\Scripts\python.exe tools\setup_users.py --config config.yaml --reset
 ```
 
-The tool asks for new passwords and replaces the credentials for **both** fixed accounts. Run it against the same configuration file, and therefore the same `database.path`, used by the application. After the reset, test both accounts before returning the system to normal use.
+The tool asks for new passwords and replaces the credentials for **both** fixed
+accounts. Pass the configuration file used by the running application so the
+tool opens the same database. If you need to confirm the file location, check
+`database.path` in that configuration. After the reset, test both accounts before
+returning the system to normal use.
 
 
 ## Verify and hand back access

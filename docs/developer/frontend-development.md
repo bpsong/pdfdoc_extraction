@@ -5,8 +5,8 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 9 |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed release verification and deployment guide. 2026-11-13: offline regressions. |
+| Applies to | Production application; SQLite schema 11 |
 
 ## Frontend and UI architecture
 
@@ -111,8 +111,8 @@ model. The existing `window.DocFlow` shell remains the shared authenticated
 request, CSRF, and notification boundary; feature controllers own their own
 polling and transient state rather than sharing a mutable application store.
 Feature release graphs are validated and independently versioned with
-`tools.frontend_release_check`; deployment and rollback procedures are in
-`docs/frontend_deployment.md`.
+`tools.frontend_release_check`. See [deployment and rollback](../it-support/deployment-and-upgrades.md)
+for release procedures.
 
 Extraction field flags remain immutable evidence of why review was requested.
 The extraction API also exposes the latest review item's status so presentation
@@ -120,8 +120,7 @@ layers can distinguish an outstanding `required` field from one accepted by a
 completed human review. This changes display vocabulary only: SQLite review
 items and extracted-field records remain the authoritative state and history.
 
-Tailwind-generated CSS is committed. Build and release procedures are maintained
-in [frontend deployment](../it-support/deployment-and-upgrades.md).
+Tailwind-generated CSS is committed.
 
 The pipeline editor loads each selected template, draft, and base version as one
 snapshot. A request generation discards stale reads after a newer selection;

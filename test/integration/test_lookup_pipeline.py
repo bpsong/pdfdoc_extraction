@@ -163,6 +163,8 @@ def test_published_lookup_resolves_worker_file_and_exports_pinned_text(
     ("field-collision", "lookup-field-collision"),
     ("reserved-field", "lookup-invalid-parameters"),
     ("numeric-as-text", "lookup-source-type"),
+    ("optional-numeric-as-text", "lookup-source-type"),
+    ("empty-extraction-fields", "lookup-source-field"),
     ("continue-on-error", "lookup-on-error"),
     ("bad-header", "lookup-reference-invalid"),
     ("secret-path", "lookup-invalid-parameters"),
@@ -193,6 +195,10 @@ def test_publication_rejects_invalid_lookup_bindings(
         settings["returns"][0]["field"] = "id"
     elif variant == "numeric-as-text":
         definition["tasks"]["extract"]["params"]["fields"]["tax"]["type"] = "int"
+    elif variant == "optional-numeric-as-text":
+        definition["tasks"]["extract"]["params"]["fields"]["tax"]["type"] = "Optional[int]"
+    elif variant == "empty-extraction-fields":
+        definition["tasks"]["extract"]["params"]["fields"] = {}
     elif variant == "continue-on-error":
         definition["tasks"]["lookup"]["on_error"] = "continue"
     elif variant == "bad-header":
@@ -221,6 +227,28 @@ def test_publication_rejects_invalid_lookup_bindings(
         assert any(finding["code"] == code for finding in draft["findings"]), draft
         with pytest.raises(PipelineTemplateValidationError):
             service.publish(template["id"], expected_revision=1, user="admin")
+
+
+@pytest.mark.parametrize(("field_type", "mode"), [("Optional[str]", "case_sensitive"), ("Optional[int]", "numeric")])
+def test_lookup_on_optional_field_can_publish_and_omit_missing_input(
+    deployment: TempConfig, tmp_path: Path, field_type: str, mode: str,
+) -> None:
+    definition = _definition(tmp_path)
+    definition["tasks"]["extract"]["params"]["fields"]["tax"]["type"] = field_type
+    lookup = definition["tasks"]["lookup"]["params"]
+    lookup["clauses"][0]["mode"] = mode
+    lookup.update(required=False, on_no_match="continue")
+    definition["tasks"]["output"]["params"]["filename"] = "{id}"
+    (tmp_path / "register.csv").write_text("Tax,Name,Code\n00123,Acme,00042\n", encoding="utf-8")
+    version = _publish(deployment, definition)
+    case = _document(deployment, tmp_path, version)
+    with offline_invoice_workflows({"supplier": "acme"}):
+        result = run_invoice_workflow(deployment, case)
+    assert not result["error"] and result["data"] == {"supplier": "acme"}
+    with managed_connect(deployment) as conn:
+        decision = LookupDecisionService(conn).current(LookupKey(case["document"]["id"], version["id"], "lookup"))
+        assert decision is not None and decision.state == "skipped"
+        assert decision.evaluation.inputs[0].issue == "missing"
 
 
 @pytest.mark.parametrize("variant", [

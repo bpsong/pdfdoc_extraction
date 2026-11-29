@@ -6,7 +6,7 @@ import pytest
 from playwright.sync_api import Page, Response, expect
 
 from test.helpers_business_validation_workflow import write_synthetic_pdf
-from test.helpers_lookup_visual import VIEWPORTS, capture_lookup, lookup_browser, lookup_config
+from test.helpers_lookup_visual import EVIDENCE, VIEWPORTS, capture_lookup, lookup_browser, lookup_config
 from test.integration.test_lookup_review import VALUES, _pause, _publish_review
 
 
@@ -153,6 +153,25 @@ def test_lookup_review_evidence_resolution_and_completion(tmp_path: Path, viewpo
         adoption = lookup.get_by_role("button", name="Use current reference file")
         adoption.scroll_into_view_if_needed()
         capture_lookup(page, f"review-adoption-{viewport}")
+        (tmp_path / "register.csv").write_text("Wrong,Header\n", encoding="utf-8")
+        submit_action("lookup", "Use current reference file", "Check replacement register")
+        invalid = lookup.get_by_text("The current CSV contains invalid data", exact=False)
+        expect(invalid).to_be_visible()
+        expect(invalid).to_be_focused()
+        expect(invalid).to_be_in_viewport()
+        expect(lookup).not_to_contain_text("Proposed file adoption")
+        expect(complete).to_be_disabled()
+        capture_lookup(page, f"invalid-register-{viewport}", directory=EVIDENCE.with_name("r3-audit-fixes"))
+
+        (tmp_path / "register.csv").write_text("Tax,Name,Code\n00999,Acme,00056\n", encoding="utf-8")
+        _revalidate(page)
+        submit_action("lookup", "Use current reference file", "Approved replacement synthetic register")
+        expect(lookup).to_contain_text("Proposed file adoption")
+        tax.fill("00998")
+        expect(lookup).not_to_contain_text("Proposed file adoption")
+        expect(complete).to_be_disabled()
+        tax.fill("00999")
+        _revalidate(page)
         submit_action("lookup", "Use current reference file", "Approved replacement synthetic register")
         expect(lookup).to_contain_text("00056")
         submit_action("optional", "Skip lookup", "No optional billing match")
@@ -164,16 +183,21 @@ def test_lookup_review_evidence_resolution_and_completion(tmp_path: Path, viewpo
         expect(status).to_be_focused()
         expect(status).to_contain_text("Lookup evidence changed")
         expect(complete).to_be_disabled()
+        expect(lookup).not_to_contain_text("Proposed file adoption")
         _revalidate(page)
+        expect(adoption).to_be_visible()
+        expect(complete).to_be_disabled()
+        submit_action("lookup", "Use current reference file", "Approved newer synthetic register")
         expect(lookup).to_contain_text("00057")
         accept()
         open_review("corrected")
         expect(status).to_have_text("Accepted lookup evidence")
         expect(lookup).to_contain_text("Returned text · Read-only")
         expect(lookup).to_contain_text("00057")
-        expect(lookup).to_contain_text("Approved replacement synthetic register")
+        expect(lookup).to_contain_text("Approved newer synthetic register")
         expect(page.locator('[data-field-path="supplier_id"]')).to_have_count(0)
         expect(panel.get_by_role("textbox")).to_have_count(0)
         expect(page.get_by_role("button", name="Revalidate", exact=True)).to_be_hidden()
         lookup.get_by_role("heading", name="Returned text · Read-only").scroll_into_view_if_needed()
         capture_lookup(page, f"review-accepted-{viewport}")
+        capture_lookup(page, f"approved-new-revision-{viewport}", directory=EVIDENCE.with_name("r3-audit-fixes"))

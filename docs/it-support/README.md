@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 9 |
+| Applies to | Production application; SQLite schema 11 |
 
 Use these procedures to operate the Windows deployment. Application admins
 manage pipelines, forms and intake assignments through the app; coordinate

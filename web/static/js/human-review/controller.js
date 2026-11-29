@@ -1,10 +1,10 @@
-import { createHumanReviewModel } from "./model.js?v=r3-lookup-1";
-import { createHumanReviewApi } from "./api.js?v=r3-lookup-1";
-import { createHumanReviewFieldView } from "./field-view.js?v=r3-lookup-1";
-import { createHumanReviewView } from "./view.js?v=r3-lookup-1";
-import { createReviewValidation } from './validation.js?v=r3-lookup-1';
-import { createReviewValidationView } from './validation-view.js?v=r3-lookup-1';
-import { createLookupReview } from './lookup-review.js?v=r3-lookup-1';
+import { createHumanReviewModel } from "./model.js?v=r3-lookup-2";
+import { createHumanReviewApi } from "./api.js?v=r3-lookup-2";
+import { createHumanReviewFieldView } from "./field-view.js?v=r3-lookup-2";
+import { createHumanReviewView } from "./view.js?v=r3-lookup-2";
+import { createReviewValidation } from './validation.js?v=r3-lookup-2';
+import { createReviewValidationView } from './validation-view.js?v=r3-lookup-2';
+import { createLookupReview } from './lookup-review.js?v=r3-lookup-2';
 
 (function () {
     "use strict";

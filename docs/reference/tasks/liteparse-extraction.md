@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 9 |
+| Applies to | Production application; SQLite schema 11 |
 
 `standard_step.extraction.liteparse_extract.LiteParseExtractTask` is an approved
 standard task for configurable local PDF extraction. It follows the shared task

@@ -1,15 +1,7 @@
 # Manage incoming watch folders
 
-| Item | Value |
-| --- | --- |
-| Audience | Application administrators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Current application screens |
-
 A watch-folder **binding** is the saved assignment of an incoming folder to
-one published pipeline version. IT/support supplies the approved path and
+one published pipeline version. IT support supplies the approved path and
 prepares access for the computer and account running the application.
 
 ## Prepare intake
@@ -27,12 +19,12 @@ arrange separate intake paths or another supported routing process.
 
 ## Add a folder
 
-1. Sign in as **admin**, open **Watch folders**, and select **Add watch folder**.
-2. Enter **Folder path** and select **Test access**. If it fails, give IT the
+1. Sign in as **admin**, open **Watch folders**, and click **Add watch folder**.
+2. Enter **Folder path** and click **Test access**. If it fails, give IT the
    path and displayed message. A folder you can open may still be inaccessible
    to the application.
-3. Select the **Pipeline** and **Published version** for this document type.
-4. Set **Watch folder enabled** as needed and select **Save changes**.
+3. Choose the **Pipeline** and **Published version** for this document type.
+4. Set **Watch folder enabled** as needed and click **Save changes**.
 5. Check status and health. Submit one approved test PDF and find its batch in
    **Reports** to verify that both intake and processing work.
 
@@ -43,8 +35,8 @@ and actual output files before announcing routine availability.
 
 ## Change the assigned version
 
-Select **Edit**. Choose the intended pipeline/version, or **Use latest version**
-to select the newer published version. Select **Save changes** and **Confirm**
+Click **Edit**. Choose the intended pipeline/version, or **Use latest version**
+to choose the newer published version. Click **Save changes** and **Confirm**
 when asked. Test the change. Future intake uses the new assignment; documents
 already accepted keep their original one.
 
@@ -60,6 +52,10 @@ published version if available, save/confirm and test before resuming. Accepted
 documents remain on their original versions; changing a folder does not repair
 or rerun them. If an incoming PDF never appears in Reports, involve IT instead
 of repeatedly changing field definitions.
+
+![Edit watch folder showing the pipeline, published version, Use latest version button and enabled switch.](assets/folder-version.png)
+
+Check **Published version** against the version you tested. In this example, new files will use v2 once the change is saved. Files already in the queue keep their assigned version.
 
 ## Pause, disconnect or retire a folder
 
@@ -81,7 +77,7 @@ Search by folder or pipeline; use status, health and **Updates available** filte
 **Check now** checks folder access but does not submit a PDF or prove processing
 is running. **Activity** shows recent intake and links to Reports. Health that
 stays stale, inaccessible folders or PDFs that never appear in Reports need
-IT/support investigation.
+IT support investigation.
 
 | Observation | What to do |
 | --- | --- |
@@ -99,3 +95,20 @@ document content only through an approved channel.
 Before archiving a pipeline, pause or reassign all enabled folders pointing to
 it. [History cleanup](archiving-and-retention.md) can remove old batch activity
 while retaining the folder settings and health information.
+
+When changing the pipeline as well as the folder assignment, [test the new version](managing-pipelines.md#release-a-tested-version) before directing incoming files to it.
+
+[What each button does](README.md#what-each-button-does)
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Application administrators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Applies to | Current application screens |
+
+</details>

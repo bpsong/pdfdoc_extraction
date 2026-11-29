@@ -16,7 +16,7 @@ from modules.db.repositories import (
     LookupDecisionRepository,
     LookupKey,
 )
-from modules.services.csv_reference_lookup import LookupEvaluation
+from modules.services.csv_reference_lookup import LookupEvaluation, MatchInput
 
 
 class LookupConflictError(ValueError):
@@ -38,6 +38,11 @@ class LookupDecision(BaseModel):
     selected_record_number: int | None
     actor: str | None
     reason: str | None
+
+    def require_inputs(self, inputs: list[MatchInput]) -> None:
+        """Fail closed when replay would reuse evidence for different inputs."""
+        if inputs != self.evaluation.inputs:
+            raise LookupConflictError("CSV lookup inputs changed for the same extraction result.")
 
     def returned_values(self) -> dict[str, str]:
         """Project only the text cells selected by this revision."""
@@ -79,19 +84,23 @@ class LookupDecisionService:
 
     def record_initial(
         self, key: LookupKey, extraction_result_id: str,
-        evaluate: Callable[[], LookupEvaluation],
+        evaluate: Callable[[], LookupEvaluation], *, inputs: list[MatchInput],
     ) -> LookupDecision:
         """Reuse a committed decision before reading a potentially changed file."""
         with atomic_transaction(self.conn):
             self._check_source(key, extraction_result_id)
             current = self.current(key)
             if current is not None and current.extraction_result_id == extraction_result_id:
+                current.require_inputs(inputs)
                 return current
         evaluation = evaluate()
+        if evaluation.inputs != inputs:
+            raise LookupConflictError("CSV lookup inputs changed during evaluation.")
         with atomic_transaction(self.conn, immediate=True):
             self._check_source(key, extraction_result_id)
             current = self.current(key)
             if current is not None and current.extraction_result_id == extraction_result_id:
+                current.require_inputs(inputs)
                 return current
             return self._append_evaluation(key, extraction_result_id, evaluation, current)
 
@@ -141,9 +150,9 @@ class LookupDecisionService:
             if changed and adoption_reason is None:
                 raise ValueError("Adopting a different reference file requires a reason.")
             decision = self._append_evaluation(
-                key, current.extraction_result_id, evaluation, current, actor, adoption_reason,
+                key, current.extraction_result_id, evaluation, current, actor, adoption_reason if changed else None,
             )
-            self._audit(key, decision, "lookup_reference_adopted" if adoption_reason else "lookup_reevaluated")
+            self._audit(key, decision, "lookup_reference_adopted" if changed else "lookup_reevaluated")
             return decision
 
     def _append_evaluation(

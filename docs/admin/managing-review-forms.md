@@ -1,13 +1,5 @@
 # Manage review forms
 
-| Item | Value |
-| --- | --- |
-| Audience | Application administrators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-11-11 — repository/source review; no live deployment check; generic authoring, isolated desktop/mobile workflows, and synthetic gate/exports |
-| Applies to | Current application screens |
-
 A review form controls what operators see, correct and confirm after extraction.
 It defines labels, controls, required values and checks. It does not tell the
 extraction task what to read. Configure extraction separately, using the same
@@ -42,7 +34,7 @@ be used to connect individual fields.
 
 ## Create and publish a form
 
-1. Sign in as **admin**, select **Review Forms**, then **New Review Form**.
+1. Sign in as **admin**, click **Review Forms**, then **New Review Form**.
 2. Enter the **Stable key** `invoice-review` and **Review form name**
    `Invoice review`. If the key exists, choose a different key. Stable keys start
    with a letter and use lowercase letters, numbers and hyphens.
@@ -50,13 +42,13 @@ be used to connect individual fields.
    `Check the supplier, invoice reference, date, total and every line against the PDF.`
 4. Add and configure fields using the procedures below. Replace every temporary
    field key. **Find a field** and the field outline help navigate large forms.
-5. Select **Save draft**, then **Validate**. Selecting **Validate** with unsaved
-   edits saves them first. Read every finding and select a finding to reach its
+5. Click **Save draft**, then **Validate**. Selecting **Validate** with unsaved
+   edits saves them first. Read every finding and click a finding to reach its
    control. Correct errors, save and validate again.
-6. Select **Publish**. Confirm the new numbered version under **Version history
+6. Click **Publish**. Confirm the new numbered version under **Version history
    & dependencies**. The first publication creates version 1. Set **Lifecycle**
    to **Active** when ready; a form must be published before activation.
-7. Open the intended pipeline draft, select **Review Gate**, then select this
+7. Open the intended pipeline draft, choose **Review Gate**, then choose this
    exact **Published review form version**. Save, validate and publish the
    pipeline. [Configure the gate](#connect-the-form-and-configure-review-routing)
    before routine use.
@@ -68,7 +60,7 @@ does not change a published version or a document already accepted.
 
 ## Add and configure one field
 
-Select **String**, **Number**, **Boolean**, **Enum**, **Object** or **Array** to
+Click **String**, **Number**, **Boolean**, **Enum**, **Object** or **Array** to
 add a top-level field. Expand the new field's card. For a type absent from the
 toolbar, add a field and change its **Type** list.
 
@@ -77,92 +69,18 @@ toolbar, add a field and change its **Type** list.
 | **Key** | Copy the extraction key exactly, including letter case, underscores and its parent group. `invoice_number` and `Invoice_Number` are different keys. |
 | **Label** | Use recognisable wording such as `Invoice number`. Labels can change without renaming the key. |
 | **Type** | Match the kind of extracted value using the table below. |
-| **Required** | Select only when a blank must prevent completion. It also affects missing-field review routing. |
-| **Read only** | Select only when operators must not correct this value. Leave clear for ordinary extracted values. |
+| **Required** | Tick when the reviewer must enter a value to finish. It also affects missing-field review routing. |
+| **Read only** | Tick when reviewers can see this value but cannot edit it. Leave clear for ordinary extracted values. |
 | **Help** | Explain the check, for example `Use the invoice reference, not the purchase order number.` |
 | **Default** | A starting value when the form creates a value. Leave blank for facts that must come from the PDF; an invented default can disguise missing information. |
 | **Move up / Move down** | Put related checks together. Moves apply among fields at the same level. |
 | **Delete field** | Confirm removal from the draft. This does not remove the field from extraction or old published versions. |
 
-### Configure business rules
+<a id="configure-business-rules"></a>
 
-Business rules are optional. A form with no rules still supports normal field
-validation, claims, corrections, saved drafts, completion, and downstream outputs.
-It shows no Business checks panel to operators. A catalog loading failure does
-not prevent publishing a form that has no business-validation section.
+### Business checks (optional)
 
-The **Business validation** section below the fields stores multiple checks
-with the form. Published checks run at the review gate and before completion.
-Existing required/type/range checks still apply. Operators see the independent
-rule outcomes beside affected fields/rows, including expected/actual amounts,
-and can use **Revalidate** to check current unsaved edits. Changed values or rows
-mark old findings stale. Draft saving remains possible with findings; completion
-independently checks the actual submitted values and enforces blocking policy.
-
-1. Define the fields the rule will check. A repeated table needs an **Array**
-   with **Object** items. Use numeric fields for amounts, counts, and measurements.
-2. Select **Add rule**, search the approved patterns, and select one. The picker
-   explains missing prerequisites. Select fields explicitly; adding a rule does
-   not silently choose the first repeating group.
-3. Configure the operation using the table below. Field lists show your form's
-   labels and paths, so the same patterns work for shipping, insurance, invoices,
-   or other document types with compatible fields.
-4. Set **Severity**, **Enabled**, and **Require review on warning**. A blocking
-   finding always requires review and prevents completion until resolved. Under
-   **Advanced settings**, set a unique rule ID and optional plain-text mismatch
-   message. Calculation patterns also offer allowed difference and rounding.
-5. Use **Move up/down** to change display order, or **Delete** to remove a rule.
-   Disabling a rule keeps its configuration; its field bindings must remain valid.
-6. Save, validate, and publish through the normal draft/version workflow. Bind
-   that exact form version in a published pipeline before processing documents.
-
-| Pattern | Configure and example |
-| --- | --- |
-| **Compare numbers** | Choose **Apply to** document or rows, the left numeric field, operator, and a right field or constant. For rows, select the repeating group; each field operand explicitly selects document or current-row scope. Example: each package's delivered count must be less than or equal to its ordered count. |
-| **Multiply two row fields** | Select a repeating group, **First value field**, **Second value field**, and **Result field**. Example: package count × weight each = row weight; invoice quantity × unit price = line amount. |
-| **Sum rows against a field** | Select a repeating group, **Value to sum**, and document **Target field**. Example: row weights = shipment total weight; invoice line amounts = subtotal before discount and tax. |
-| **Date order** | Select earlier and later `date` fields, such as policy effective/expiry dates. **Allow same day** controls equality. Values must use `YYYY-MM-DD`. |
-| **Require fields when a condition matches** | Select a typed condition and required document fields. Example: a hazardous shipment requires a UN number; a policy with an endorsement requires its reference. |
-
-Numeric ordering (`<`, `≤`, `>`, `≥`) compares exact decimal values without
-rounding. Equality/inequality offer **Allowed difference**, default `0`; equality
-includes the boundary and inequality requires a difference beyond it. This
-comparison pattern does not convert units/currencies or calculate replacements.
-Missing, blank, or invalid inputs cannot count as a pass. Multiplication and sum
-patterns retain their separate rounding settings and default `0.01` tolerance.
-
-For a conditional requirement, choose the scalar **Condition field**, its **Condition value type**
-and **Equals value**, then select one or more **Required fields** (Ctrl/Cmd-click
-for multiple selections). For example, `has_purchase_order` equals Boolean
-True requires `purchase_order_number`. Boolean false and numeric zero count
-as supplied values. A nonmatching condition shows **Not applicable**; a missing
-condition cannot be evaluated. **Null** matches an explicitly stored null,
-not an absent key. Date/conditional rules share severity and review policy with
-the arithmetic rules. They do not use tolerance or rounding.
-
-For an enum condition, enter the choice's saved value rather than its display
-label. If the definition supplies a label without a separate value, that label
-is the saved value. The editor flags values outside the offered choices before
-saving or publishing. Portable definitions may use either `choices` or `enum`.
-
-If the catalog cannot load, existing rule JSON stays intact and **Add rule** is
-disabled. Use **Retry rule catalog**; retrying does not save or rewrite the draft.
-Unavailable validator versions remain visible for diagnosis. Ask a maintainer
-to restore the implementation before editing or publishing that configuration.
-
-For specialized checks, ask a maintainer to add an approved, versioned validator
-and its supported control metadata through the
-[developer extension process](../developer/business-validation-plugins.md).
-
-Changing a field label preserves its bindings. Renaming/deleting a key or
-changing its type can break a rule; repair the marked selection before publishing.
-The editor retains the old binding to make the problem visible. Remove the last
-rule, or use **Remove all rules**, to return to a form without business checks.
-Import/export and published versions retain the rules and their exact validator
-versions. Publishing a newer form does not change older assigned versions.
-Forms containing rules now publish using format 2. Republish rules authored
-under format 1, then select that new form version and publish the pipeline before
-processing documents. The upgrade does not modify old versions or assignments.
+For a check involving several values, such as comparing line amounts with the subtotal, follow [Add business checks to a review form](business-checks.md). You can finish a basic form using just the field settings below.
 
 ### Choose the control and its limits
 
@@ -191,7 +109,7 @@ value. Avoid separators inside individual choices.
 
 **Pattern** is an advanced text-format rule, not a plain-language instruction.
 If your organisation needs one, obtain a tested rule from support, enter an
-**Example value** and select **Test pattern**. Test both acceptable and rejected
+**Example value** and click **Test pattern**. Test both acceptable and rejected
 examples, then **Validate**. Avoid enforcing a pattern learned from one PDF
 when other suppliers use different reference formats.
 
@@ -219,10 +137,10 @@ does not create evidence that is absent from the PDF.
 ### Group related values
 
 1. Add **Object**, set **Key** to `customer` and **Label** to `Billed customer`.
-2. Inside the object select **Add Field**. Set the child's **Key** to `name`,
+2. Inside the object click **Add Field**. Set the child's **Key** to `name`,
    **Label** to `Customer name` and **Type** to `string`.
-3. Select **Add Field** inside the same object again. Set **Key** to `address`,
-   **Label** to `Customer address`, **Type** to `string`, and select **Multiline**.
+3. Click **Add Field** inside the same object again. Set **Key** to `address`,
+   **Label** to `Customer address`, **Type** to `string`, and tick **Multiline**.
 4. Add help describing which party to check; a billed customer and a delivery
    recipient may differ. Make each child required only if appropriate.
 
@@ -263,22 +181,22 @@ The **Review Gate** task decides when processing pauses for an operator.
 The review form decides what the operator can enter. Put the gate after
 extraction and before exports or reference-file updates that need approved values.
 
-1. In **Pipeline**, select the intended draft and its **Review Gate** task.
+1. In **Pipeline**, choose the intended draft and its **Review Gate** task.
 2. Choose the exact **Published review form version**. Check the form name and
    version number; publishing another form version does not update this choice.
 3. Set the controls below. Start local extraction with **Entire document** and
    editable fields. Use **Always require review** during initial acceptance
    testing so that you can inspect the whole form on every test PDF.
-4. Select **Save Draft**, **Validate**, then **Publish**. Test using the newly
+4. Click **Save Draft**, **Validate**, then **Publish**. Test using the newly
    published pipeline. Watch folders need their version assignment updated too.
 
 | Gate control | What it means and how to choose it |
 | --- | --- |
 | **Confidence threshold** | Results below this score need review. The main control is a percentage: start at 80% if suitable, then evaluate actual correction rates. A score is not a guarantee of accuracy. |
-| **Field threshold overrides** | Use **Add**, select a field and enter its threshold. These override the document-type and default thresholds. Override inputs use `0`–`1`: `0.95` means 95%. |
+| **Field threshold overrides** | Use **Add**, choose a field and enter its threshold. These override the document-type and default thresholds. Override inputs use `0`–`1`: `0.95` means 95%. |
 | **Document-type thresholds** | Enter the exact document type and a `0`–`1` threshold. Used only when the field has no field override. |
 | **Review split confidence levels** | Pause when the preceding cloud split reports a selected high/medium/low level. A split that already failed cannot reach this gate. |
-| **Reviewer editing scope** | **Entire document** permits document-wide checking; **Low-confidence fields** focuses review on flagged fields. Select the scope deliberately, independently of routing rules. |
+| **Reviewer editing scope** | **Entire document** permits document-wide checking; **Low-confidence fields** focuses review on flagged fields. Choose the scope deliberately, independently of routing rules. |
 | **Review when confidence is missing** | Keep enabled when an unscored value should be checked. |
 | **Review missing required fields** | Keep enabled when absent form-required values should send the document to review. Required values still block completion when blank. |
 | **Always require review** | Pauses every document, even when scores and required fields otherwise pass. Useful for acceptance testing or a mandatory human check. |
@@ -293,7 +211,7 @@ Without a gate, the pipeline can export local output without a human check.
 
 ## Change and test a form
 
-Select the form in the left panel and check its identity, **Draft revision** and
+Choose the form in the left panel and check its identity, **Draft revision** and
 **Latest version**. An asterisk indicates unsaved changes. Consult **Version
 history & dependencies** before changing keys, types, choices or lifecycle.
 
@@ -305,7 +223,7 @@ history & dependencies** before changing keys, types, choices or lifecycle.
 | Required or Read only | Operators can finish valid documents and correct legitimate errors. |
 | New or removed field | Extraction, output and business process agree on whether it exists. |
 
-Save, validate and publish the form, select its new exact version in each
+Save, validate and publish the form, choose its new exact version in each
 affected pipeline, then publish those pipelines and update watch folders as
 needed. Existing documents retain their original pipeline/form versions.
 
@@ -325,14 +243,14 @@ anything. To create a separate form, use **New Review Form** and import there.
 There is no Duplicate button. The **Canonical draft preview** is a display aid;
 use Export for a portable file. Imports must be at most 1 MiB.
 
-| Symptom | Admin action |
+| Symptom | What to do |
 | --- | --- |
 | Field blank or absent | Check the document's pinned pipeline version, the gate's chosen form, exact keys and parent grouping. Adding a form field does not add extraction. |
 | Date blank | Check the extracted representation is `YYYY-MM-DD`; configure supported extraction normalization or ask support. |
 | Operator cannot correct a field | Check **Read only**, **Reviewer editing scope** and **Allow editing high-confidence fields**. |
 | Cannot complete a valid document | Check missing required values, number/text limits, choices and dates. Remove only constraints that your business process does not require. |
 | Save draft unavailable | Check missing title, empty/duplicate keys or contradictory minimum and maximum values. Read the editor's findings. |
-| New form version not appearing | Publish the form, select that exact version in the pipeline, publish the pipeline and use it for new intake. |
+| New form version not appearing | Publish the form, choose that exact version in the pipeline, publish the pipeline and use it for new intake. |
 | Stale revision / another admin saved | Record your intended edits, reload the current draft and coordinate changes before reapplying them. |
 | A finding names `line_items[].unit_price` | Open `line_items`, then the `unit_price` child. The brackets mean a value in a repeating row. |
 
@@ -351,3 +269,20 @@ import an exported definition if you need a replacement.
 
 For file-level rules used by support, see the
 [schema-format reference](../reference/review-schema-format.md).
+
+After changing processing settings, follow [Release a tested version](managing-pipelines.md#release-a-tested-version).
+
+[What each button does](README.md#what-each-button-does)
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Application administrators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-11-11 — repository/source review; no live deployment check; generic authoring, isolated desktop/mobile workflows, and synthetic gate/exports |
+| Applies to | Current application screens |
+
+</details>

@@ -5,7 +5,7 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup recovery scenarios verified in synthetic workflows |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed recorded CSV digest and lookup recovery. 2026-11-25: CSV lookup recovery scenarios verified in synthetic workflows. |
 | Applies to | Production application; SQLite schema 11 |
 
 ## Establish scope and preserve evidence
@@ -72,15 +72,18 @@ See the exact [recovery boundary](../reference/tasks/splitting.md).
    duplicates. A valid optional miss can use the configured continuation policy
    or the review action **Skip lookup** when offered.
 3. If the original file is unavailable for rematching, locate its approved
-   backup and compare the SHA-256 to `recorded_source_sha256` in the
-   [authenticated review detail](../reference/api-contracts.md#csv-lookup-on-extraction-reviews).
+   backup and verify it matches the register originally read for that review.
+   The authenticated review detail API provides the recorded register digest
+   as `recorded_source_sha256`. See the
+   [lookup review contract](../reference/api-contracts.md#csv-lookup-on-extraction-reviews).
    On Windows, `Get-FileHash -LiteralPath <approved-csv-path> -Algorithm SHA256`
    verifies the recovered file. Coordinate any restore to the pinned path with
    the register owner because it can change results for new documents. When the
    replacement is approved instead, the reviewer uses **Use current reference
    file** with a reason and checks the new result before **Complete Review**.
-4. If the file changes again during review, revalidate and check the new
-   evidence before completion. Recorded choices for unchanged inputs and
+4. If the file changes again during review, revalidate, approve the current
+   replacement when prompted, and check the new evidence before completion.
+   Recorded choices for unchanged inputs and
    completed lookup decisions can use their persisted evidence. If a completed
    review did not continue, confirm document state and registered outputs,
    then use the [document resume contract](../reference/api-contracts.md#csv-lookup-on-extraction-reviews).

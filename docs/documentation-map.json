@@ -23,8 +23,18 @@
       "audience": "Application administrators"
     },
     {
+      "path": "admin/business-checks.md",
+      "title": "Add business checks to a review form",
+      "audience": "Application administrators"
+    },
+    {
       "path": "admin/configuring-extraction.md",
       "title": "Configure document extraction",
+      "audience": "Application administrators"
+    },
+    {
+      "path": "admin/first-invoice.md",
+      "title": "Set up your first invoice pipeline",
       "audience": "Application administrators"
     },
     {
@@ -255,7 +265,7 @@
     {
       "path": "it-support/config-check-troubleshooting.md",
       "title": "Troubleshoot configuration validation",
-      "audience": "IT support and maintainers"
+      "audience": "IT support"
     },
     {
       "path": "it-support/configuration-and-access.md",
@@ -371,6 +381,11 @@
       "path": "reference/glossary.md",
       "title": "Shared terminology",
       "audience": "All documentation readers"
+    },
+    {
+      "path": "reference/local-extraction-settings.md",
+      "title": "Local extraction limits and tuning",
+      "audience": "Application administrators and IT support"
     },
     {
       "path": "reference/pipeline-definition-format.md",
@@ -2072,5 +2087,5 @@
       }
     ]
   },
-  "last_verified": "2026-11-13"
+  "last_verified": "2026-11-29"
 }

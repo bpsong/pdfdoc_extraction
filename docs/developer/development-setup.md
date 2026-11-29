@@ -5,8 +5,8 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 9 |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight. 2026-11-13: offline regressions. |
+| Applies to | Production application; SQLite schema 11 |
 
 Work from the repository root in PowerShell. Python 3.13 and the repository
 virtual environment are the supported baseline. Runtime application packages
@@ -45,7 +45,9 @@ the [deployment reference](../reference/deployment-configuration.md). Prepare
 watch/upload roots before startup. Set initial accounts using the
 [account provisioning procedure](../it-support/account-recovery.md).
 Use synthetic PDFs and a separate database; tests must not depend on your
-active config or customer documents.
+active config or customer documents. Run the
+[configuration preflight](testing-and-verification.md#configuration-preflight)
+before starting the isolated deployment.
 
 ```powershell
 .\.venv\Scripts\python.exe main.py --config-path path\to\local-config.yaml

@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-11-11 — repository/source review; no live deployment check; generic descriptors, test-only plugin rendering/evaluation, and synthetic regressions |
-| Applies to | Production application; SQLite schema 9; format-2 rule forms |
+| Applies to | Production application; SQLite schema 11; format-2 rule forms |
 
 Business validators check a snapshot and produce findings. Keep orchestration,
 persistence, claims, and resume in their existing services. The registry is an

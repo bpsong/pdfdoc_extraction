@@ -1,16 +1,6 @@
 # Configure document extraction
 
-| Item | Value |
-| --- | --- |
-| Audience | Application administrators |
-| Owner | Application maintainers |
-| Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Current application screens |
-
-Extraction reads information from a PDF into named fields. The Admin decides
-which facts matter, how to describe them, and which method suits the documents.
-IT/support prepares provider connections, local models and machine capacity.
+Extraction means reading facts from a PDF, such as a supplier name or an invoice total. Decide with your process owner which facts you need. IT support can tell you which reading methods are ready to use.
 Configure extraction under **Pipeline**, then add a matching review form and
 output steps. Changing the review form alone does not change extraction.
 
@@ -67,11 +57,11 @@ pipeline, including cloud splitting, before promising local-only processing.
 
 ## Define the fields
 
-1. Open **Pipeline**, select the pipeline draft and its extraction task.
-2. Under **Extraction fields**, select **Add field** and expand its card.
+1. Open **Pipeline**, choose the pipeline draft and its extraction task.
+2. Under **Extraction fields**, click **Add field** and expand its card.
 3. Replace the temporary **Field key** with a stable name such as
    `invoice_number`. Use the same spelling, case and grouping in the review form.
-4. Set **Alias** to a recognisable name and select **Type** using the table below.
+4. Set **Alias** to a recognisable name and choose **Type** using the table below.
    An alias does not replace the field key. Output aliases also depend on each
    storage task's configuration; inspect a real export.
 5. Set **Required field** only when extraction must return that field. This
@@ -81,7 +71,7 @@ pipeline, including cloud splitting, before promising local-only processing.
 6. Write **Extraction guidance** describing the printed label, the value's role,
    boundaries and exceptions. Add **Document instructions** for rules shared by
    fields, such as `Transcribe printed values. Do not calculate missing totals.`
-7. Configure structured fields and provider settings below. Select **Save Draft**,
+7. Configure structured fields and provider settings below. Click **Save Draft**,
    **Validate**, then publish only after resolving blocking findings.
 
 | Extraction Type | Choose it for | Matching review control |
@@ -136,14 +126,14 @@ These are example choices, not built-in invoice behaviour.
 | `customer` | Billed customer | Object with defined fields | Read the name and address from the same Bill To block. |
 | `line_items` | Invoice lines | List of objects | Read every actual item row across pages. Exclude repeated headings and totals. |
 
-For `customer`, select **Edit object properties**, use **Add field** for `name`
-and `address`, choose **Text**, enter aliases and clear guidance, then select
+For `customer`, click **Edit object properties**, use **Add field** for `name`
+and `address`, choose **Text**, enter aliases and clear guidance, then click
 **Done**. The child keys are `name` and `address`, not `customer.name`.
 
-For `line_items`, select **Edit row schema**, then **Add field** for
+For `line_items`, click **Edit row schema**, then **Add field** for
 `line_number` (Text), `description` (Text), `quantity` (Number) and `unit_price`
 (Number). Add guidance for wrapped descriptions, continuations and printed
-line numbers. Select **Done**. Leave line number optional when it is absent on
+line numbers. Click **Done**. Leave line number optional when it is absent on
 valid documents. Set other required fields according to your document policy;
 do not force the model to invent a value that is missing.
 
@@ -152,7 +142,7 @@ need **Save Draft**, validation and publication for the whole pipeline.
 
 ## Configure LiteParse + Ollama
 
-Add **Lite Parse Extract** and select it. Use the values prepared by IT/support;
+Add **Lite Parse Extract** and choose it. Use the values prepared by IT support;
 the app does not install or start the model service.
 
 | Screen control | How to configure it |
@@ -165,23 +155,11 @@ the app does not install or start the model service.
 | **PDF render DPI** | Starts at 300; permitted 72–600. Higher resolution can help small print but increases processing and memory. Test any change. |
 | **Document instructions / Extraction fields** | Configure the business meaning using the procedures above. |
 
-**Local runtime settings** starts with **Context length** 32768, **Prediction
-length** 4096, **Timeout (seconds)** 600 and **Parsed input character limit**
-60000. Context is the model's allowance for instructions, evidence and response;
-prediction is the maximum response size. Prediction must be smaller than context.
-These are allowances, not promises that a machine can run that size.
-
-If the input is too large, the task fails clearly rather than silently removing
-evidence. First check whether page selection is appropriate or GLM-OCR is a
-better fit. If output is incomplete, reducing requested business fields or
-increasing prediction allowance may help, but retain every required row/value
-and arrange memory checks with IT. Increasing all limits can cause much slower
-processing or memory failures. Model memory is released between requests; the
-next document can include model-loading time.
+Keep the initial processing limits for your first sample. If processing runs out of time or space, see [Local extraction limits and tuning](../reference/local-extraction-settings.md).
 
 ## Configure GLM-OCR
 
-Add **Glm Ocr Extract**, select it, and configure these controls:
+Add **Glm Ocr Extract**, choose it, and configure these controls:
 
 | Screen control | How to configure it |
 | --- | --- |
@@ -195,12 +173,7 @@ Add **Glm Ocr Extract**, select it, and configure these controls:
 Newly added tasks default to Complete document. Older definitions that omit
 the setting use Page merge; inspect the selected value when cloning/importing.
 
-**Local runtime settings** starts at DPI 216, context length 8192, prediction
-length 2048 and request timeout 300 seconds. **Resolver runtime settings**
-starts at image max dimension 1280, context 18000, prediction 10000 and two
-attempts. These are separate stages: changing OCR prediction does not change
-the resolver's response allowance. Work with IT on capacity/timeouts; a timeout
-is not an expected end-to-end completion time for the whole PDF.
+Keep the initial processing limits for your first sample. If processing runs out of time or space, see [Local extraction limits and tuning](../reference/local-extraction-settings.md).
 
 Keep a known-good sample set before changing prompt style, object grouping,
 field order or runtime allowances. Change one thing at a time, compare every
@@ -236,7 +209,7 @@ IDs or connection/timeouts; ask the document owner about what facts to extract.
 Put **Review Gate** after extraction, choose the exact published form and use
 [the gate settings](managing-review-forms.md#connect-the-form-and-configure-review-routing).
 LiteParse and GLM-OCR have no numeric confidence; their unscored output makes
-every configured field reviewable at a following gate. Select **Entire document**
+every configured field reviewable at a following gate. Choose **Entire document**
 when operators must check all values and line-item cells. Lowering a threshold
 does not turn these methods into confidence-scored extraction.
 
@@ -265,7 +238,7 @@ an old document's retry keeps its pinned version. Do not treat the previous
 [LiteParse validation](../history/validation/liteparse-pipeline-2026-10-04.md)
 as a promise for your document types or hardware.
 
-| Problem | First Admin check / next action |
+| Problem | First check / next action |
 | --- | --- |
 | Wrong party or address | Clarify the printed label and stopping boundary; group related fields; test adjacent blocks. |
 | Missing rows | Check selected pages, table guidance, output limits and repeated-row behaviour. Compare extraction and export separately. |
@@ -275,3 +248,20 @@ as a promise for your document types or hardware.
 | Connection or installed-model error | Give IT the task, model name, pipeline version and safe error message; changing labels will not fix the connection. |
 
 Detailed implementation limits are in the [task reference](../reference/tasks/README.md).
+
+After changing processing settings, follow [Release a tested version](managing-pipelines.md#release-a-tested-version).
+
+[What each button does](README.md#what-each-button-does)
+
+<details>
+<summary>About this page</summary>
+
+| Item | Value |
+| --- | --- |
+| Audience | Application administrators |
+| Owner | Application maintainers |
+| Status | Current |
+| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Applies to | Current application screens |
+
+</details>

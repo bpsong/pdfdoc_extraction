@@ -5,7 +5,7 @@
 | Audience | Operators, administrators, architects, developers and IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
+| Last verified | 2026-11-29 — documentation index and repository links reviewed |
 | Applies to | Production application; SQLite schema 11 |
 
 Choose the reading path that matches your work. **Operator** and **admin** are
@@ -61,8 +61,9 @@ Significant architectural decisions include rationale and supersession links.
 Historical evidence retains its original date, scope and assessed revision.
 
 The [documentation map](documentation-map.json) inventories current pages,
-original-source destinations and compatibility links. Verify navigation and
-archive integrity from the repository root:
+original-source destinations and compatibility links. Its `date` records the
+original reorganisation. Its `last_verified` records the latest inventory
+check. Verify navigation and archive integrity from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v test\tools\test_documentation_structure.py

@@ -2,39 +2,42 @@
 
 | Item | Value |
 | --- | --- |
-| Audience | IT support and maintainers |
+| Audience | IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. Lookup validation checked against a synthetic deployment and exported bundle |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed validation modes, exit codes and task diagnostics. 2026-11-25: lookup validation checked against a synthetic deployment and exported bundle. |
 | Applies to | Production application; SQLite schema 11 |
 
-| Item | Value |
-| --- | --- |
-| Purpose | Operator troubleshooting for the `tools.config_check` CLI |
-| Verified against | `config-check` 0.1.0 |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Maintainer | Config-check maintainers; refresh when CLI options or finding behavior changes |
-
-This guide helps identify the validation mode, interpret findings, and choose a
-repair path. Command examples use the repository virtual environment from the
-repository root. Symptom blocks are representative excerpts; exact messages
-vary by validation path. For automation, use the returned JSON fields rather
-than matching prose.
+Run the configuration check against the deployment you are supporting. Use the
+symptom table to identify what to check and who can resolve the finding.
 
 ## Contents
 
-- [Stored configuration and database findings](#stored-configuration-and-database-findings)
-- [Portable definitions](#portable-definition-findings)
+- [Run the check and escalate](#run-the-check-and-escalate)
+- [Choose the right validation mode](#choose-the-right-validation-world)
 - [Fast symptom lookup](#fast-symptom-lookup)
-- [Common validation problems](#missing-directories-or-files)
-- [Task configuration problems](#missing-extraction-credentials)
-- [LiteParse local extraction](#liteparse-local-provider-configuration-errors)
-- [CSV lookup findings](#csv-lookup-findings)
-- [Rules task validation](#rules-task-validation-errors)
-- [Optional analyses](#performance-analysis-issues)
-- [Still stuck](#still-stuck)
+- [Maintainer appendix](#maintainer-appendix)
+- [Advanced diagnostic commands](#still-stuck)
 
-### Choose the right validation world
+## Run the check and escalate
+
+From the repository root in PowerShell, use the same YAML file the service uses:
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.config_check validate --config path\to\config.yaml --import-checks
+```
+
+Exit code 0 means the check passed, 1 means it found errors, and 2 means it found
+warnings only. Check the paths and service-account permissions named in the
+report. Route stored pipeline and form settings to the application admin.
+Send missing or unapproved task modules, import failures, and database
+compatibility findings to maintainers. Include the finding code, affected
+pipeline or task, and the validation options. Redact credentials and customer
+data before sharing output.
+
+<a id="choose-the-right-validation-world"></a>
+
+## Choose what to validate
 
 - **Deployment YAML:** `validate` checks runtime settings and, when configured,
   opens SQLite read-only to inspect active stored pipelines and watch bindings.
@@ -45,11 +48,6 @@ than matching prose.
   or exported pipeline bundle. Use `--kind pipeline` for file content whose
   serialized `kind` is `pipeline-bundle`. These names serve different contracts.
 
-The curated core finding catalog is maintained in
-[`ERROR_CODES.md`](../../tools/config_check/examples/ERROR_CODES.md). In JSON,
-`code`, `severity`, `path`, and `message` are authoritative; this guide lists
-common codes for navigation rather than duplicating the catalog.
-
 ## Fast symptom lookup
 
 | Symptom | Finding code | See |
@@ -58,6 +56,7 @@ common codes for navigation rather than duplicating the catalog.
 | Selected stored key/version is absent | `stored-pipeline-not-found`, `stored-review-schema-not-found`, `stored-selector-invalid` | [Stored configuration](#stored-configuration-and-database-findings) |
 | Configured directory is missing | `path-missing-dir` | [Missing directories](#missing-directories-or-files) |
 | Required watch-folder path is missing | `watch-folder-missing-dir` | [Watch folder](#watch-folder-not-prepared) |
+| A task is unapproved | `pipeline-task-not-approved` | [Hand off to a maintainer](#unapproved-pipeline-task) |
 | Module or class cannot be imported | `task-import-module-not-found`, `task-import-class-not-found` | [Import failures](#import-failures) |
 | Rules task has invalid clauses or context paths | `rules-duplicate-clause`, `rules-context-path-invalid`, `rules-field-not-found` | [Rules validation](#rules-task-validation-errors) |
 | CSV lookup has an unavailable register or invalid binding | `lookup-reference-unavailable`, `lookup-reference-invalid`, `lookup-source-field` | [CSV lookup findings](#csv-lookup-findings) |
@@ -67,7 +66,14 @@ Some runtime YAML path findings currently have no stable finding code. Use the
 reported `path` and `message` fields to identify those; do not infer a code from
 the wording.
 
-## Stored Configuration And Database Findings
+## Maintainer appendix
+
+Use the finding details below when investigating a support handoff. The
+[core finding catalog](../../tools/config_check/examples/ERROR_CODES.md) defines
+the stable codes. Diagnostic examples are representative. For automation, use
+the JSON finding fields after parsing the report.
+
+### Stored Configuration And Database Findings
 
 The default `validate` command reads `database.path` in read-only mode and
 checks active published pipeline versions plus watch-folder bindings. It never
@@ -122,7 +128,7 @@ The referenced alias must exist under deployment-owned `pipeline_secrets`.
 Config-check accepts the reference object without requiring or exposing the
 resolved value.
 
-## Portable Definition Findings
+### Portable Definition Findings
 
 Portable files are not active configuration: import updates a draft only, and
 an explicit publish is still required. Validate an app-generated export with
@@ -134,7 +140,7 @@ of the exact key/version/hash. No import, migration or publication occurs.
 Stable keys and version metadata are portable; local database UUIDs and resolved
 secret values are not. `--kind review-schema` checks a form file separately.
 
-## Missing Directories Or Files
+### Missing Directories Or Files
 
 **Symptom**
 ```
@@ -148,7 +154,7 @@ secret values are not. `--kind review-schema` checks a form file separately.
   only to deliberately override filesystem validation; it never redirects the
   SQLite database selected by `database.path` beside the YAML file.
 
-## Watch Folder Not Prepared
+### Watch Folder Not Prepared
 
 **Symptom**
 ```
@@ -163,7 +169,7 @@ secret values are not. `--kind review-schema` checks a form file separately.
   separately, because each binding selects one exact published pipeline
   version.
 
-## YAML Parse Errors
+### YAML Parse Errors
 
 **Symptom**
 ```
@@ -175,7 +181,7 @@ secret values are not. `--kind review-schema` checks a form file separately.
 - Verify indentation is two spaces and that all quoted strings are terminated.
 - For large files, validate subsets by commenting blocks with `#` until the offending section is isolated.
 
-## Unknown Keys In Strict Mode
+### Unknown Keys In Strict Mode
 
 **Symptom**
 ```
@@ -189,26 +195,29 @@ secret values are not. `--kind review-schema` checks a form file separately.
   blockers; review them instead of assuming the configuration was fully
   recognized. Add `--strict` when unknown keys should fail validation.
 
-## Import Failures
+### Import Failures
 
 **Symptom**
 ```
 [ERROR] tasks.store_json.module: Unable to import module 'custom.invalid.module'
 ```
 
-**Fixes**
-- Confirm the package is installed in the repository environment (`.\.venv\Scripts\python.exe -m pip show package-name`).
-- Add the project root to `PYTHONPATH` or install the module in editable mode.
-- Verify the class name matches the exported symbol inside the module.
+**Support handoff.** Send the task name and import finding to the maintainer.
 
-## Unapproved Pipeline Task
+**Maintainer checks.** Verify that the approved module is installed or on the
+import path of the deployed repository environment and exports the configured
+task class.
+
+### Unapproved Pipeline Task
 
 **Symptom**
 ```
 [ERROR] tasks.customer_validation: Pipeline task 'customer_validation' uses unapproved task class custom_step.customer_validation.CustomerValidationTask.
 ```
 
-**Fixes**
+**Support handoff.** Ask a maintainer to verify the approved task and release.
+
+**Maintainer checks.**
 - Use a built-in `standard_step.*` task class, or deploy the customer task under the `custom_step.` package.
 - Add the exact custom module/class pair to deployment YAML under `custom_steps.registry`.
 
@@ -221,7 +230,7 @@ custom_steps:
       class: CustomerValidationTask
 ```
 
-## Pipeline Cardinality Or Ordering Errors (Stored/Portable Definitions)
+### Pipeline Cardinality Or Ordering Errors (Stored/Portable Definitions)
 
 These pipeline business-rule findings come from pipeline draft/version
 validation. They are not produced by basic deployment YAML validation. Use the
@@ -253,7 +262,7 @@ these ordering and cardinality rules.
 Multiple extraction tasks violate the one-extraction cardinality rule and are
 a blocking pipeline validation error, not just a performance warning.
 
-## Duplicate Pipeline Task Type Warnings
+### Duplicate Pipeline Task Type Warnings
 
 **Symptom**
 ```
@@ -265,7 +274,7 @@ a blocking pipeline validation error, not just a performance warning.
 - If it is accidental, remove the duplicate pipeline entry or consolidate the two task configurations.
 - For singleton types (extract, split, review gate), duplicates are blocking errors rather than warnings.
 
-## Missing Extraction Credentials
+### Missing Extraction Credentials
 
 **Symptom**
 ```
@@ -289,7 +298,7 @@ a blocking pipeline validation error, not just a performance warning.
 - If you provide `configuration_id`, it must be a non-empty string from the LlamaCloud UI.
 - `agent_id` is legacy and is not required for new Extract v2 configuration.
 
-## Multiple Table Extraction Fields
+### Multiple Table Extraction Fields
 
 **Symptom**
 ```
@@ -304,7 +313,7 @@ a blocking pipeline validation error, not just a performance warning.
   validation. A rejected publish creates no immutable SQLite version and
   leaves the editable draft unchanged.
 
-## GLM-OCR Local Provider Configuration Errors
+### GLM-OCR Local Provider Configuration Errors
 
 **Common findings**
 
@@ -343,12 +352,13 @@ check Ollama and application logs, available memory, and the configured timeout.
 The application does not start Ollama automatically and does not fabricate
 confidence when GLM returns none.
 
-## LiteParse Local Provider Configuration Errors
+### LiteParse Local Provider Configuration Errors
 
-The approved pair is `standard_step.extraction.liteparse_extract` /
-`LiteParseExtractTask`. Add **Lite Parse Extract** in the visual pipeline editor;
-its fields and runtime settings belong to the published pipeline, not new
-`tasks` blocks in deployment YAML.
+Select **Lite Parse Extract** in the visual pipeline editor. Configure its fields
+and provider settings in the pipeline draft and publish the version when ready.
+
+**Maintainer detail.** The approved pair is `standard_step.extraction.liteparse_extract` /
+`LiteParseExtractTask`. The deployment YAML does not define this step.
 
 | Finding | Fix |
 |---|---|
@@ -374,7 +384,7 @@ local Ollama logs and ensure any smaller context still fits complete evidence.
 guarantee. See [the task guide](../reference/tasks/liteparse-extraction.md) for setup, defaults,
 failure handling and diagnostic citation behavior.
 
-## Structured Object Extraction Fields
+### Structured Object Extraction Fields
 
 **Symptoms**
 ```
@@ -390,7 +400,7 @@ failure handling and diagnostic citation behavior.
 - Use a `List[Any]` table field with `item_fields` when the extracted value is a list of objects rather than one object.
 - Configure the review schema separately with `type: object` and matching child keys under `properties`.
 
-## Local Drive Storage Requirements
+### Local Drive Storage Requirements
 
 **Symptom**
 ```
@@ -405,7 +415,7 @@ failure handling and diagnostic citation behavior.
 - Provide a filename template (for example `{supplier_name}.pdf`) so each processed document is uniquely named.
 - Confirm the service account can write to the directory; the validator checks only for configuration shape, not permissions.
 
-## Nested Storage Overrides
+### Nested Storage Overrides
 
 **Symptom**
 ```
@@ -420,7 +430,7 @@ failure handling and diagnostic citation behavior.
 - Define overrides as a mapping, e.g. `storage: { data_dir: ./alt-output, filename: {id}.json }`.
 - If overrides are unnecessary, drop the `storage` block entirely and keep the legacy top-level `data_dir` and `filename` parameters.
 
-## CSV lookup findings
+### CSV lookup findings
 
 | Finding or symptom | What to check |
 | --- | --- |
@@ -435,7 +445,7 @@ files from the machine running it. For a stored draft or exported bundle, use
 the [supplier-lookup validation commands](../../tools/config_check/README.md#validate-a-supplier-lookup).
 For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lookup-is-blocking-release).
 
-## Rules Task Required Configuration
+### Rules Task Required Configuration
 
 **Symptom**
 ```
@@ -449,15 +459,16 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - Confirm `tasks.<name>.module` points at `standard_step.rules.update_reference` (or a compatible custom implementation).
 - Provide required strings:
   - `reference_file`: path to the CSV file being updated.
-  - `update_field`: the column that will be rewritten.
+  - `update_field`: the exact name of an existing CSV column to update.
 - Ensure `csv_match` is a mapping with `type: column_equals_all` and a
   `clauses` list containing 1-5 mappings. Detailed clause, column, context,
   and CSV findings are in [Rules task validation](#rules-task-validation-errors).
 - Optional parameters must have correct types when provided:
   - `write_value`: string value to write to matched rows (optional, defaults to "Updated").
-  - `backup`: boolean flag to create .backup files (optional, defaults to true).
+  - `backup`: defaults to true. If the task logs a backup warning, check the
+    register before retrying because the update can still succeed.
 
-## Deprecated Task Slug
+### Deprecated Task Slug
 
 **Symptom**
 ```
@@ -468,7 +479,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - Remove `task_slug` from the task's `params` mapping.
 - Keep the desired task identity as the key referenced by the top-level `pipeline` list. No replacement parameter is required.
 
-## Housekeeping Task Configuration Errors
+### Housekeeping Task Configuration Errors
 
 **Symptom**
 ```
@@ -482,12 +493,14 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - The `processing_dir` parameter is optional but when provided must be:
   - A non-empty string value.
   - A valid directory path where temporary processing files are cleaned up. Workflow state is stored in SQLite, not status files.
-- Do not add the built-in cleanup task to `tasks` or `pipeline`. `WorkflowLoader`
-  runs it automatically and records the reserved `cleanup_task` task run.
+- The app runs housekeeping automatically. Remove any explicit built-in
+  cleanup step from the configured pipeline.
+- **Maintainer detail.** `WorkflowLoader` records the automatic run under the
+  reserved `cleanup_task` key.
 - If not provided, the task defaults to using `'processing'` as the directory name.
 - Ensure the directory exists and the service account has read/write permissions.
 
-## Split Task Configuration Errors
+### Split Task Configuration Errors
 
 **Symptom**
 ```
@@ -518,7 +531,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   split task has no downstream child work. Add downstream tasks or remove the
   split if fan-out is not needed.
 
-## Review Gate Configuration Errors
+### Review Gate Configuration Errors
 
 **Symptoms**
 ```
@@ -539,7 +552,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   directory, import and publish it, and replace the file reference before
   publishing the pipeline.
 
-## Web Server Configuration Errors
+### Web Server Configuration Errors
 
 **Symptoms**
 ```
@@ -558,7 +571,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - `port: 443` for HTTPS (requires admin privileges on Windows)
   - Avoid ports below 1024 unless running with administrator privileges
 
-## Watch Folder Configuration Errors
+### Watch Folder Configuration Errors
 
 **Symptoms**
 ```
@@ -578,7 +591,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - `processing_dir: "temp_processing"` for custom directory
   - Ensure the directory name is not empty or just whitespace
 
-## Enhanced Import Validation Errors
+### Enhanced Import Validation Errors
 
 **Symptoms** (when using `--import-checks` flag)
 ```
@@ -602,9 +615,9 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Example: `os.path.join` is a function, not a class
   - Use actual task classes like `ExtractPdfTask`, not utility functions
 
-## Rules Task Validation Errors
+### Rules Task Validation Errors
 
-### CSV File Issues
+#### CSV File Issues
 
 **Symptoms**
 ```
@@ -632,7 +645,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Add proper column headers to the first row of the CSV file
   - Example: `supplier_name,invoice_number,total_amount,status`
 
-### Column Reference Issues
+#### Column Reference Issues
 
 **Symptoms**
 ```
@@ -648,7 +661,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Add missing columns to CSV file if needed
   - Use `Get-Content "file.csv" | Select-Object -First 1` to view actual headers
 
-### Clause Configuration Issues
+#### Clause Configuration Issues
 
 **Symptoms**
 ```
@@ -658,9 +671,10 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 ```
 
 **Fixes**
-- The CLI currently renders low-priority rule diagnostics as `[WARNING]`, even
-  when the finding code's internal diagnostic metadata says `info`. The summary
-  therefore reports `0 info messages`; treat these as advisory where appropriate.
+- Treat a repeated context value as advisory when the same value is
+  intentionally used in multiple comparisons. Check for unintended reuse.
+- **Maintainer detail.** The CLI displays `rules-context-reuse` as a warning
+  even though the diagnostic metadata classifies it as informational.
 - **Duplicate clauses (`rules-duplicate-clause`)**:
   - Remove exact duplicate clauses with identical column and from_context values
   - Make clauses unique by using different columns or contexts
@@ -675,7 +689,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Review if this matches your business requirements
   - Consider using different context values if clauses should be independent
 
-### Context Path Issues
+#### Context Path Issues
 
 **Symptoms**
 ```
@@ -699,7 +713,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Add missing fields to extraction task if needed
   - Use `--check-files` flag for comprehensive field validation
 
-### Semantic Validation Issues
+#### Semantic Validation Issues
 
 **Symptoms**
 ```
@@ -718,7 +732,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Check field names follow your extraction naming conventions
   - May be intentional for custom fields, but worth double-checking
 
-### Runtime File Validation Issues (--check-files flag)
+#### Runtime File Validation Issues (--check-files flag)
 
 **Symptoms**
 ```
@@ -740,7 +754,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Ensure path points to a file, not a directory
   - Check for typos in file path that might point to directory instead
 
-### Pandas Dependency Issues
+#### Pandas Dependency Issues
 
 **Symptoms**
 ```
@@ -754,7 +768,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   - Verify pandas is available in the current Python environment
   - Check that the correct Python environment is being used
 
-## Token Or Dependency Issues
+### Token Or Dependency Issues
 
 **Symptoms**
 ```
@@ -769,14 +783,16 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   extracted values. Archive PDF can precede extraction/splitting when preserving
   the complete incoming bundle; it does not use extracted filename tokens.
 - Schedule a metadata-producing extraction task, such as `extract_document_data`, ahead of metadata storage tasks that expect extraction field metadata.
-- Insert `standard_step.context.assign_nanoid.AssignNanoidTask` before referencing
-  `{nanoid}`. Existing workflow identity tokens such as `{id}` do not need it.
+- Add [Assign Nanoid](../reference/tasks/rules-context-housekeeping.md#assign-nanoid-standard_stepcontext)
+  before the first step that uses `{nanoid}`. The built-in `{id}` token is already
+  available.
+- **Maintainer detail.** The task class is `standard_step.context.assign_nanoid.AssignNanoidTask`.
 - Expose table columns that need to appear in filenames as scalar extraction fields, or adjust the filename template to avoid table tokens.
 - Create the missing extraction field (preferably scalar) or remove the unknown placeholder if the value is not needed.
 
-## Performance Analysis Issues
+### Performance Analysis Issues
 
-### Excessive Extraction Fields
+#### Excessive Extraction Fields
 
 **Symptoms**
 ```
@@ -791,7 +807,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - **Prioritize fields**: Keep only essential fields for core functionality
 - **Use selective extraction**: Extract only fields needed for immediate processing
 
-### Complex Context Paths
+#### Complex Context Paths
 
 **Symptoms**
 ```
@@ -804,7 +820,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - **Use workflow field keys**: Keep `from_context` references pointed at normalized workflow fields, and avoid unnecessary nested structures.
 - **Review necessity**: Ensure deeply nested paths are necessary for the business requirements
 
-### Pipeline Performance Issues
+#### Pipeline Performance Issues
 
 **Symptoms**
 ```
@@ -817,9 +833,9 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - **Parallel processing**: Consider if some tasks can be parallelized (requires code changes)
 - **Remove redundancy**: Eliminate duplicate or unnecessary processing steps
 
-## Security Analysis Issues
+### Security Analysis Issues
 
-### Path Traversal Vulnerabilities
+#### Path Traversal Vulnerabilities
 
 **Symptoms**
 ```
@@ -835,7 +851,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   account has only the access it needs. The security analysis is heuristic; a
   finding alone does not establish exploitability.
 
-### Suspicious System Paths
+#### Suspicious System Paths
 
 **Symptoms**
 ```
@@ -851,7 +867,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - **Verify permissions**: Ensure proper access controls if system directories are required
 - **Document justification**: If system directories are necessary, document why and ensure security measures
 
-### Command Injection Risks
+#### Command Injection Risks
 
 **Symptoms**
 ```
@@ -863,7 +879,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   to a shell. Confirm the resolved path is intended and prefer a path without
   suspicious separators if they are not required by the deployment.
 
-### Environment Variable Risks
+#### Environment Variable Risks
 
 **Symptoms**
 ```
@@ -876,7 +892,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
   is intended, and use an explicit path if the warning is not useful in your
   deployment.
 
-### Unsafe Directory Locations
+#### Unsafe Directory Locations
 
 **Symptoms**
 ```
@@ -891,7 +907,7 @@ For a held review, follow the [CSV recovery runbook](incident-runbooks.md#csv-lo
 - **Set proper permissions**: Ensure directories have appropriate access controls
 - **Avoid temporary directories**: Don't use system temporary directories for persistent data
 
-## Still Stuck?
+### Still Stuck?
 
 Run the validator in verbose mode to see detailed logging:
 ```

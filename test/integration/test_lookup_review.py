@@ -17,6 +17,7 @@ from modules.db.repositories import (
     AuditRepository, DocumentRepository, ExtractionRepository, LookupKey,
     ProcessingJobRepository, ReviewRepository, TaskRunRepository,
 )
+from modules.services.csv_reference_lookup import DEFAULT_MAX_BYTES
 from modules.services.lookup_decision_service import LookupDecisionService
 from modules.services.processing_lease import JobClaimLost
 from modules.services.processing_worker import ProcessingWorker
@@ -213,6 +214,17 @@ def test_corrected_input_and_explicit_file_adoption_require_fresh_preview(
         assert preview["lookups"][0]["returned_values"] == {"supplier_id": "00042"}
 
         reference = tmp_path / "register.csv"
+        for bad_csv, issue in ((b"Bad,Header\n", "reference_invalid"),
+                               (b"X" * (DEFAULT_MAX_BYTES + 1), "reference_too_large")):
+            reference.write_bytes(bad_csv)
+            held = client.post(url + "/revalidate", json=request).json()["lookup_review"]
+            assert held["lookups"][0]["issue"] == "reference_changed"
+            tried = client.post(url + "/revalidate", json={
+                **request, "reference_adoptions": {"lookup": "Approved replacement register"},
+            }).json()["lookup_review"]
+            assert tried["blocked"] and tried["lookups"][0]["issue"] == issue
+            assert not tried["lookups"][0]["adoption_proposed"]
+
         reference.write_text("Tax,Name,Code\n00123,Acme,00055\n", encoding="utf-8")
         response = client.post(url + "/revalidate", json=request)
         assert response.json()["lookup_review"]["lookups"][0]["issue"] == "reference_changed"
@@ -240,6 +252,32 @@ def test_corrected_input_and_explicit_file_adoption_require_fresh_preview(
         extraction = ExtractionRepository(conn).get_latest_result(document_id)
         assert extraction is not None and json_loads(extraction["data_json"])["tax"] == "wrong"
         assert {field["field_key"] for field in ExtractionRepository(conn).get_fields(document_id)} == {"tax", "supplier"}
+
+
+def test_restored_csv_reevaluation_records_no_file_adoption(config: TempConfig, tmp_path: Path) -> None:
+    version = _publish_review(config, tmp_path, register="Tax,Name,Code\n00123,Acme,00042\n")
+    document_id, review_id = _pause(config, tmp_path, version, {**VALUES, "tax": "wrong"})
+    reference = tmp_path / "register.csv"
+    original = reference.read_bytes()
+    with managed_connect(config) as conn:
+        service = ReviewService(conn, config)
+        service.claim(review_id, "operator")
+        detail = service.get_detail(review_id)
+        assert detail is not None
+        request = {"expected_revision": detail["review_revision"], "reference_adoptions": {"lookup": "Approved replacement"}}
+        corrections = {"tax": "00123"}
+        reference.write_bytes(original.replace(b"00042", b"00055"))
+        proposed = service.revalidate(review_id, "operator", corrections, **request)["lookup_review"]
+        assert proposed["lookups"][0]["adoption_proposed"]
+        reference.write_bytes(original)
+        restored = service.revalidate(review_id, "operator", corrections, **request)["lookup_review"]
+        evidence = restored["lookups"][0]
+        assert not evidence["adoption_proposed"] and evidence["source_sha256"] == evidence["recorded_source_sha256"]
+        assert evidence["returned_values"] == {"supplier_id": "00042"}
+        service.complete(review_id, "operator", corrections, lookup_preview_token=restored["preview_token"],
+                         trigger_resume=False, **request)
+        events = AuditRepository(conn).list_for_document(document_id)
+        assert [entry["event_type"] for entry in events if entry["event_type"].startswith("lookup_")] == ["lookup_reevaluated"]
 
 
 def test_truncated_candidates_and_changed_inputs_cannot_reuse_old_selection(
@@ -386,19 +424,19 @@ def test_gate_before_lookup_uses_accepted_input_on_resume(config: TempConfig, tm
     assert json.loads(outputs[0].read_text(encoding="utf-8"))["nanoid"] == nanoid
 
 
-@pytest.mark.parametrize("crash_stage", ["early_gate", "lookup", "output", "unverified_output"])
+@pytest.mark.parametrize("crash_stage", ["early_gate", "lookup", "output", "unverified_output", "changed_inputs"])
 def test_worker_recovery_preserves_early_review_and_never_replays_started_export(
     config: TempConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, crash_stage: str,
 ) -> None:
     version = _publish_review(
         config, tmp_path, register="Tax,Name,Code\n00123,Acme,00042\n",
-        gate_before_lookup=True, always_review=crash_stage == "early_gate", nanoid=True,
+        gate_before_lookup=crash_stage != "changed_inputs", always_review=crash_stage == "early_gate", nanoid=True,
     )
     case = _document(config, tmp_path, version)
     document_id = case["document"]["id"]
     implementation = {
         "early_gate": ReviewGateTask, "lookup": CsvReferenceLookupTask,
-        "output": StoreMetadataAsJson, "unverified_output": StoreMetadataAsJson,
+        "output": StoreMetadataAsJson, "unverified_output": StoreMetadataAsJson, "changed_inputs": ReviewGateTask,
     }[crash_stage]
     original = implementation.run
 
@@ -421,19 +459,22 @@ def test_worker_recovery_preserves_early_review_and_never_replays_started_export
                     if item["file_type"] == "export_json"
                 )
                 Path(artifact["file_path"]).write_text("{}", encoding="utf-8")
+            if crash_stage == "changed_inputs":
+                ExtractionRepository(conn).apply_corrections(document_id, {"tax": "different"})
         (tmp_path / "register.csv").unlink()
         assert ProcessingWorker(config, worker_id="restarted").run_once()
     assert len(calls) == 1
     with managed_connect(config) as conn:
         job = ProcessingJobRepository(conn).get_for_document(document_id)
         assert job is not None
-        assert job["status"] == ("failed" if crash_stage == "unverified_output" else "completed")
+        blocked = crash_stage in {"unverified_output", "changed_inputs"}
+        assert job["status"] == ("failed" if blocked else "completed")
         item = ReviewRepository(conn).find_latest_for_document(document_id)
         assert bool(item) == (crash_stage == "early_gate")
         if item:
             assert item["status"] == "pending"
     outputs = list((tmp_path / "exports").glob("*.json"))
-    assert len(outputs) == (0 if crash_stage == "early_gate" else 1)
+    assert len(outputs) == (0 if crash_stage in {"early_gate", "changed_inputs"} else 1)
     if crash_stage == "unverified_output":
         assert outputs[0].read_text(encoding="utf-8") == "{}"
     elif outputs:

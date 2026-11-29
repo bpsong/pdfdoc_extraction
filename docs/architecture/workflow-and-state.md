@@ -5,7 +5,7 @@
 | Audience | Software architects and technical leads |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. Lookup, review and resume boundaries checked in synthetic workflows |
+| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed intake states, terminal task runs and resume ownership. 2026-11-25: lookup, review and resume boundaries checked in synthetic workflows. |
 | Applies to | Production application; SQLite schema 11 |
 
 ## Ingestion and workflow execution
@@ -92,7 +92,11 @@ batches aggregate outcomes from leaf documents.
 ```mermaid
 stateDiagram-v2
     [*] --> pending
+    [*] --> received
+    [*] --> queued: browser, watch folder, or split child
     pending --> processing
+    received --> processing
+    queued --> processing: worker starts the document
     processing --> completed
     processing --> failed
     processing --> review_required
@@ -104,9 +108,14 @@ stateDiagram-v2
     resuming --> completed
     resuming --> failed
     resuming --> review_required: downstream review gate
+    cancelled --> [*]
 ```
 
-Task runs use `running`, `completed`, `paused`, and `failed`. Context values
+`received` is a recognized intake status. Current browser and watch-folder
+intake create documents as `queued`. Cleanup treats `cancelled` as terminal.
+
+Task runs use `running`, `completed`, `paused`, `failed`, and `cancelled`.
+Cleanup also recognizes `skipped` as terminal. Context values
 such as `pipeline_state: paused` and `pipeline_state: fan_out` are execution
 signals, not database entities.
 
@@ -145,7 +154,7 @@ State transition ownership is split as follows:
 | `review_required` → `in_review` | `ReviewService` claim transaction |
 | Review edits, release, and completion | `ReviewService` |
 | `review_completed` → `resuming` | `ResumeManager` acquisition transaction |
-| Resumed downstream execution | `WorkflowManager` and `WorkflowLoader` |
+| Resumed downstream execution | `ResumeManager` loads and invokes the continuation through `WorkflowLoader`. `WorkflowManager` dispatches child workflows when the continuation splits the document. |
 | Root/batch aggregate state | `FanInService` |
 
 Do not infer workflow state from a status file, Prefect state, or a UI label.
