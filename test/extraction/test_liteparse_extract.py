@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -54,7 +55,7 @@ def _parsed() -> Any:
     word = SimpleNamespace(text="Synthetic text", x=10.0, y=20.0,
                            width=100.0, height=12.0, words=[])
     page = SimpleNamespace(page_num=1, width=600, height=800,
-                           text="Synthetic source", text_items=[word])
+                           text="Synthetic source", text_items=[word], complexity=None)
     return SimpleNamespace(pages=[page], total_pages=1, page_errors=[])
 
 
@@ -85,10 +86,33 @@ def _adapter(monkeypatch: pytest.MonkeyPatch, payload: dict | None = None,
     {"dpi": 10}, {"num_ctx": True}, {"num_predict": 32768},
     {"timeout_seconds": float("nan")}, {"ocr_enabled": "true"},
     {"target_pages": "0"}, {"target_pages": "3-1"}, {"target_pages": "all"},
+    {"ocr_backend": "auto"}, {"ocr_backend": None}, {"ocr_backend": []},
 ])
 def test_invalid_runtime_options_fail_without_network(options: dict) -> None:
     with pytest.raises(ValueError):
         validate_liteparse_options(options)
+
+
+@pytest.mark.parametrize(("language", "is_text"), [("", True), ("  ", True), (None, False),
+                                                 (123, False), (["eng"], False)])
+@pytest.mark.parametrize("options", [{}, {"ocr_backend": "ocria-nano"}, {"ocr_enabled": False}])
+def test_ocr_language_type_and_backend_requirements(
+    language: Any, is_text: bool, options: dict[str, Any],
+) -> None:
+    local: dict[str, Any] = {
+        "module": "standard_step.extraction.liteparse_extract", "class": "LiteParseExtractTask",
+        "params": {**options, "ocr_language": language, "fields": FIELDS},
+    }
+    definition = {"pipeline": ["local"], "tasks": {"local": local}}
+    errors = validate_parameters(definition).errors
+    if is_text and options:
+        assert validate_liteparse_options(local["params"])["ocr_language"] == ""
+        assert errors == []
+    else:
+        message = "when using Tesseract OCR" if is_text else "ocr_language must be text"
+        with pytest.raises(ValueError, match=message):
+            validate_liteparse_options(local["params"])
+        assert [error.code for error in errors] == ["param-liteparse-invalid-options"]
 
 
 def test_nullable_typed_schema_preserves_generic_objects_lists_and_table() -> None:
@@ -155,6 +179,180 @@ def test_real_local_parser_reads_native_pdf_with_timeout(tmp_path: Path) -> None
     assert parsed.pages[0].text_items
     with pytest.raises(LiteParseExtractionError, match="exceed"):
         LiteParseOllamaAdapter(target_pages="3")._parse(pdf)
+
+
+@pytest.mark.parametrize(("params", "backend", "checks_nano"), [
+    ({}, "tesseract", False),
+    ({"ocr_backend": "ocria-nano"}, "ocria-nano", True),
+    ({"ocr_backend": "ocria-nano", "ocr_enabled": False}, "tesseract", False),
+])
+def test_parser_selects_backend_explicitly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    params: dict[str, Any], backend: str, checks_nano: bool,
+) -> None:
+    import liteparse
+    from liteparse import models
+    from unittest.mock import MagicMock
+
+    local_models = MagicMock(return_value=[
+        SimpleNamespace(name="ocria-nano", version="1.0.0", complete=True),
+    ])
+    parser = MagicMock()
+    parser.return_value.__enter__.return_value.parse.return_value = _parsed()
+    monkeypatch.setattr(models, "list", local_models)
+    monkeypatch.setattr(liteparse, "LiteParse", parser)
+
+    LiteParseOllamaAdapter(ocr_language="eng+fra", **params)._parse(tmp_path / "sample.pdf")
+
+    assert local_models.call_count == int(checks_nano)
+    assert parser.call_args.kwargs["ocr_backend"] == backend
+    assert parser.call_args.kwargs["ocr_enabled"] == params.get("ocr_enabled", True)
+    expected_language = "eng+fra" if backend == "tesseract" and params.get("ocr_enabled", True) else None
+    assert parser.call_args.kwargs["ocr_language"] == expected_language
+    assert parser.call_args.kwargs["include_complexity"] is checks_nano
+    assert parser.call_args.kwargs["ocr_server_url"] is None
+    assert parser.call_args.kwargs["parse_timeout"] == DEFAULTS["timeout_seconds"]
+
+
+@pytest.mark.parametrize(("version", "complete"), [("1.0.0", False), ("2.0.0", True)])
+def test_task_reports_unavailable_nano_without_falling_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str, complete: bool,
+) -> None:
+    import liteparse
+    from liteparse import models
+    from unittest.mock import MagicMock
+
+    pdf = tmp_path / "sample.pdf"
+    pdf.write_bytes(b"synthetic")
+    parser = MagicMock()
+    monkeypatch.setattr(liteparse, "LiteParse", parser)
+    monkeypatch.setattr(models, "list", lambda: [
+        SimpleNamespace(name="ocria-nano", version=version, complete=complete),
+    ])
+    task = LiteParseExtractTask(TempConfig(tmp_path / "test.sqlite3"),
+                               ocr_backend="ocria-nano", fields=FIELDS)
+    context = {"file_path": str(pdf)}
+    with pytest.raises(TaskError, match=r"lit models pull ocria-nano@1\.0\.0"):
+        task.run(context)
+    assert "missing or incomplete" in context["error"]
+    parser.assert_not_called()
+
+
+@pytest.mark.parametrize(("failed_parse", "message"), [
+    (TimeoutError("private details"), "parser timeout"),
+    (RuntimeError("private native runtime details"), "ONNX Runtime"),
+    (SimpleNamespace(pages=[], total_pages=1, page_errors=[object()]), "parse every selected page"),
+])
+def test_one_nano_adapter_parse_surfaces_a_safe_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_parse: Any, message: str,
+) -> None:
+    import liteparse
+    from unittest.mock import MagicMock
+
+    parser = MagicMock()
+    parse = parser.return_value.__enter__.return_value.parse
+    if isinstance(failed_parse, Exception):
+        parse.side_effect = failed_parse
+    else:
+        parse.return_value = failed_parse
+    monkeypatch.setattr(liteparse, "LiteParse", parser)
+    adapter = LiteParseOllamaAdapter(ocr_backend="ocria-nano")
+    monkeypatch.setattr(adapter, "_check_nano_model", lambda: None)
+
+    pdf = tmp_path / "sample.pdf"
+    with pytest.raises(LiteParseExtractionError, match=message) as error:
+        adapter._parse(pdf)
+    assert "private" not in str(error.value)
+    parser.assert_called_once()
+    parse.assert_called_once_with(pdf)
+
+
+@pytest.mark.skipif(
+    os.getenv("DOCFLOW_TEST_NANO_OCR") != "1",
+    reason="Set DOCFLOW_TEST_NANO_OCR=1 with the pinned Nano package installed",
+)
+def test_real_nano_ocr_reads_scan_and_returns_pdf_point_word_boxes(tmp_path: Path) -> None:
+    import fitz
+
+    pdf = tmp_path / "nano-scan.pdf"
+    expected = "synthetic manifest 0427"
+    with fitz.open() as native, fitz.open() as scan:
+        source = native.new_page()
+        source.insert_text((72, 100), expected, fontsize=24)
+        page = scan.new_page(width=source.rect.width, height=source.rect.height)
+        page.insert_image(page.rect, pixmap=source.get_pixmap(dpi=200, alpha=False))
+        embedded_text = page.get_text("text")
+        assert isinstance(embedded_text, str) and not embedded_text.strip()
+        scan.save(pdf)
+
+    result = LiteParseOllamaAdapter(ocr_backend="ocria-nano")._parse(pdf)
+    page, = result.pages
+    assert (page.page_num, page.width, page.height) == (1, 595, 842)
+    assert " ".join(page.text.casefold().split()) == expected
+    words = [word for item in page.text_items for word in item.words]
+    assert [word.text.casefold() for word in words] == expected.split()
+    assert 65 <= words[0].x <= 80
+    for word in words:
+        assert 0 <= word.x < word.x + word.width <= page.width
+        assert 65 <= word.y < word.y + word.height <= 115
+
+
+def test_nano_rejects_unreadable_scan_and_keeps_blank_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import fitz
+    import liteparse
+    from liteparse.parser import LiteParse
+
+    pdf = tmp_path / "mixed.pdf"
+    with fitz.open() as scan, fitz.open() as mixed:
+        source = scan.new_page()
+        source.insert_text((72, 100), "Synthetic manifest 0427", fontsize=24)
+        cover = mixed.new_page()
+        cover.insert_text((72, 100), "Synthetic cover")
+        sideways = mixed.new_page()
+        sideways.insert_image(sideways.rect, pixmap=source.get_pixmap())
+        sideways.set_rotation(90)
+        mixed.new_page()  # A blank page in the same source PDF is legitimate.
+        mixed.save(pdf)
+
+    def parse_without_ocr(**kwargs: Any) -> LiteParse:
+        # Use real page classification while simulating Nano returning no words.
+        return LiteParse(**{**kwargs, "ocr_enabled": False})
+
+    monkeypatch.setattr(liteparse, "LiteParse", parse_without_ocr)
+    monkeypatch.setattr(LiteParseOllamaAdapter, "_check_nano_model", staticmethod(lambda: None))
+    submitted_pages: list[dict[str, Any]] = []
+
+    def request(adapter: LiteParseOllamaAdapter, route: str, payload: dict | None = None) -> dict:
+        if route == "/api/tags":
+            return {"models": [{"name": adapter.options["model"], "details": {"format": "gguf"}}]}
+        assert payload is not None
+        submitted_pages.extend(json.loads(payload["messages"][1]["content"])["pages"])
+        content = json.dumps({"reference": _cited("cover", ["p1_e1"])})
+        return {"done": True, "done_reason": "stop", "message": {"content": content}}
+
+    monkeypatch.setattr(LiteParseOllamaAdapter, "_request", request)
+    fields = {"reference": FIELDS["reference"]}
+    for target_pages in ("", "2"):
+        task = LiteParseExtractTask(
+            TempConfig(tmp_path / "test.sqlite3"), ocr_backend="ocria-nano",
+            target_pages=target_pages, fields=fields,
+        )
+        context = {"file_path": str(pdf)}
+        with pytest.raises(TaskError, match="no usable text on image-bearing page 2"):
+            task.run(context)
+        assert "image-bearing page 2" in context["error"]
+        assert submitted_pages == []
+
+    adapter = LiteParseOllamaAdapter(ocr_backend="ocria-nano", target_pages="1,3")
+    result = adapter.extract(pdf, fields)
+    assert result.metadata["selected_pages"] == [1, 3]
+    assert submitted_pages[1]["elements"] == []
+    cover_box = result.sources["reference"]["word_boxes"][0]
+    assert cover_box["page"] == 1
+    x0, y0, x1, y1 = cover_box["bbox"]
+    assert 72 <= x0 < x1 < 200 and 80 < y0 < y1 < 110
 
 
 @pytest.mark.parametrize("number", [float("nan"), float("inf"), float("-inf")])
@@ -243,6 +441,12 @@ def test_runtime_and_config_checker_allow_local_fields_without_api_key() -> None
         "class": "LiteParseExtractTask", "params": {"fields": FIELDS},
     }}, "pipeline": ["local"]}
     assert validate_parameters(definition).errors == []
+    definition["tasks"]["local"]["params"]["ocr_backend"] = "ocria-nano"
+    assert validate_parameters(definition).errors == []
+    definition["tasks"]["local"]["params"]["ocr_backend"] = "auto"
+    assert any(e.code == "param-liteparse-invalid-options"
+               for e in validate_parameters(definition).errors)
+    definition["tasks"]["local"]["params"]["ocr_backend"] = "ocria-nano"
     definition["tasks"]["local"]["params"]["ollama_host"] = "http://remote"
     assert any(e.code == "param-liteparse-invalid-options"
                for e in validate_parameters(definition).errors)

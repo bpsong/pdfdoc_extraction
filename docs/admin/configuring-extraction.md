@@ -150,12 +150,21 @@ the app does not install or start the model service.
 | **Ollama host** | Use the supplied local address, normally `http://127.0.0.1:11434`. LiteParse permits only the local computer; remote addresses and embedded credentials are rejected. |
 | **Model** | Enter the exact installed local model name. The editor starts with `qwen3.5:9b-q4_K_M`; ask IT to confirm it is installed and appropriate. Cloud-backed models are rejected. |
 | **Enable local OCR** | Keep enabled for scans or mixed PDFs. OCR means reading text from page images. Disable only when all accepted PDFs have usable embedded text and testing supports this. |
-| **OCR language** | `eng` for English; for example `eng+chi_sim` for English and simplified Chinese only when IT has installed both language packages. |
+| **OCR backend** | Newly added LiteParse steps select **OCRia-nano**. IT must install the Nano model on the processing worker. Existing definitions without a backend display **Tesseract**. |
+| **OCR language** | Appears when local OCR and Tesseract are selected. The dropdown offers English (default), Chinese (Simplified), Malay, Tamil, and English paired with each of the other three. Use **Other / custom** for other installed codes or combinations. IT must install the language data for every selected code on the processing worker. Nano selects the script automatically. |
 | **Selected pages** | Empty means all pages. `1-3,5` selects pages 1, 2, 3 and 5. Exclude pages only if they contain none of the required facts or item rows. |
 | **PDF render DPI** | Starts at 300; permitted 72–600. Higher resolution can help small print but increases processing and memory. Test any change. |
 | **Document instructions / Extraction fields** | Configure the business meaning using the procedures above. |
 
 Keep the initial processing limits for your first sample. If processing runs out of time or space, see [Local extraction limits and tuning](../reference/local-extraction-settings.md).
+
+To switch an existing pipeline, select **OCRia-nano** in its draft, save,
+validate and publish a new version. Uploads and watch folders use their
+selected published version. Use a separate pilot template if you need to
+control its upload availability independently during rollback.
+[Tesseract language packs](../it-support/installation-and-provider-setup.md#tesseract-language-packs) ·
+[Nano worker setup](../it-support/installation-and-provider-setup.md#ocria-nano-model) ·
+[Workspace pilot and rollback](../it-support/deployment-and-upgrades.md#workspace-liteparse-invoice-pilot)
 
 ## Configure GLM-OCR
 

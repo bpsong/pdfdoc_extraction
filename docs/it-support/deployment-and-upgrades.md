@@ -29,6 +29,16 @@ This app's default topology is one local supervised deployment sharing SQLite.
 Release planning must preserve its single worker/migration ownership; a staged
 rollout does not establish multi-host database or worker support.
 
+### Check browser assets before reopening intake
+
+In staging, sign in and open the changed screen in a fresh browser session.
+Check the browser network log for missing scripts or styles and the console for
+module-loading errors. On the processing dashboard, watch successive status
+requests while a synthetic batch runs. Each poll should finish before the next
+one starts. Repeat the screen check after deploying the matching templates and
+assets. Keep the previous artifact and its release values available through
+verification.
+
 ## Pipeline archive and cleanup release
 
 The server requires schema **11**. After starting the supervisor, check that both
@@ -68,7 +78,7 @@ values to the server, templates, and committed assets in the release artifact.
 
 | Asset | Cache query value |
 | --- | --- |
-| Pipeline entry, controller and feature imports | `r3-lookup-1` |
+| Pipeline entry, controller and feature imports | `liteparse-backend-3` |
 | Human Review entry and local module imports | `r3-lookup-2` |
 | Upload entry and feature imports, including purged-receipt recovery | `pipeline-cleanup-1` |
 | Shared `app.css` | `r3-lookup-1` |
@@ -86,6 +96,57 @@ npm run build:css
 
 Maintainers also run the full pytest suite before promotion. See the
 [verification record](../../tasks/archive/tasks-pipeline-archive-cleanup.md).
+
+## Pilot and roll back LiteParse OCR
+
+Record the exact Tesseract publication used for new uploads and the exact
+version bound to the pilot watch folder. Provision Nano and verify both OCR
+engines under the worker account before enabling the pilot. Copy the
+representative pipeline into a pilot template and publish it with
+`ocr_backend: ocria-nano`, the qualified model and token settings, and its
+review gate. A separate template lets you control upload availability for
+the pilot independently of the known-good template.
+[Worker setup](installation-and-provider-setup.md#liteparse-with-ollama)
+
+1. Submit a document through **Upload & Process** against the exact Nano
+   publication. Verify the recorded backend, review routing and outputs.
+2. Rebind one watch folder to the Nano publication and test a new arrival.
+   Record its version, extracted invoice data after review, and exported files.
+3. To roll back, restore the watch binding to the recorded Tesseract
+   publication. Restore operator upload access to the known-good template and
+   remove the pilot template from operator upload selection.
+4. Verify one new upload and one new watch arrival use Tesseract. Complete an
+   already accepted Nano review and verify that its corrected output still
+   uses the Nano publication. Keep the backend-aware runtime and both OCR
+   installations available while pinned work can run or resume.
+
+An OCR error calls for checking the scan and worker model installation.
+An Ollama token-limit failure calls for checking the selected pages and
+qualified output budget. Check those failure categories separately while
+comparing processing time and review corrections.
+[LiteParse troubleshooting](../reference/tasks/liteparse-extraction.md#troubleshooting)
+
+### Workspace LiteParse invoice pilot
+
+The workspace pilot uses **LiteParse Invoice Review JSON v2**
+(`liteparse-invoice-review-json`). Its dedicated `watch_fts_liteparse_nano`
+folder is under the repository root and is enabled on that exact version.
+The shared FTS GLM-OCR intake has its own binding.
+
+| Item | Workspace setting |
+| --- | --- |
+| OCR | OCRia-nano 1.0.0 through LiteParse 2.21.4, at 300 DPI |
+| Ollama | Local `qwen3.5:9b-q4_K_M`, 32,768 context and 4,096 output tokens |
+| Review and output | Required Human Review, then JSON in `data/liteparse_invoice_json` |
+| Watch-folder rollback | Pause the dedicated folder, select **LiteParse Invoice Review JSON v1** (Tesseract), save, resume, and verify with a controlled scan |
+| Browser-upload rollback | If v1 is unavailable in **Upload & Process**, save and validate a draft with the v1 settings and publish it as a new version before directing operators to it |
+
+The live smoke test on 2026-12-02 used a single synthetic raster invoice.
+The watcher assigned v2, Nano extracted all five header values, and Human
+Review corrected the quantity and unit price. The registered JSON contained
+both corrections. The pilot continues with reviewed invoices. Compare row
+corrections, budget failures and elapsed time before expanding intake.
+[Qualification and smoke-test record](../../tasks/design-liteparse-nano-migration.md#phase-5--roll-out-and-retain-a-working-rollback)
 
 ### Verify retained files after restart
 

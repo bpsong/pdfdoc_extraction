@@ -18,6 +18,12 @@ and arrange memory checks with IT. Increasing all limits can cause much slower
 processing or memory failures. Model memory is released between requests; the
 next document can include model-loading time.
 
+The workspace Nano invoice pilot keeps the 4,096-token default. At a matched
+32,768-token context, one dense invoice hit the output limit with both OCR
+backends. Both backends completed both dense diagnostic invoices at 8,192
+output tokens. Qualify a higher prediction limit on the deployment's worker
+before publishing it. [Pilot settings](../it-support/deployment-and-upgrades.md#workspace-liteparse-invoice-pilot)
+
 ## GLM-OCR
 
 **Local runtime settings** starts at DPI 216, context length 8192, prediction

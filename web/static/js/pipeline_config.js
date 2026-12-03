@@ -7,14 +7,14 @@ import {
     summaryText,
     taskKind,
     withoutHousekeeping,
-} from "./pipeline-config/model.js?v=r3-lookup-1";
-import { deleteParam, getParam, setParam } from "./pipeline-config/parameters.js?v=r3-lookup-1";
-import { createPipelineApi } from "./pipeline-config/api.js?v=r3-lookup-1";
-import { buildPipelineYamlPreview } from "./pipeline-config/preview.js?v=r3-lookup-1";
-import { createPipelineWorkspaceView } from "./pipeline-config/workspace-view.js?v=r3-lookup-1";
-import { createPipelineTaskEditors } from "./pipeline-config/task-editors.js?v=r3-lookup-1";
-import { createPipelineResourceBrowser } from "./pipeline-config/resource-browser.js?v=r3-lookup-1";
-import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=r3-lookup-1";
+} from "./pipeline-config/model.js?v=liteparse-backend-3";
+import { deleteParam, getParam, setParam } from "./pipeline-config/parameters.js?v=liteparse-backend-3";
+import { createPipelineApi } from "./pipeline-config/api.js?v=liteparse-backend-3";
+import { buildPipelineYamlPreview } from "./pipeline-config/preview.js?v=liteparse-backend-3";
+import { createPipelineWorkspaceView } from "./pipeline-config/workspace-view.js?v=liteparse-backend-3";
+import { createPipelineTaskEditors } from "./pipeline-config/task-editors.js?v=liteparse-backend-3";
+import { createPipelineResourceBrowser } from "./pipeline-config/resource-browser.js?v=liteparse-backend-3";
+import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=liteparse-backend-3";
 
 (function () {
     "use strict";
@@ -624,7 +624,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=r3-loo
             LlamaCloudSplitTask: { enabled: true, api_key: "", allow_uncategorized: "include", split_dir: "processing/split", fail_on_confidence_levels: ["low"], fail_on_unknown_category: true, allowed_categories: [], poll_interval_seconds: 1, timeout_seconds: 7200, categories: [{ name: "invoice", description: "A single invoice document." }] },
             ExtractPdfTask: { api_key: "", tier: "agentic", extraction_target: "per_doc", confidence_scores: true, poll_interval_seconds: 2, timeout_seconds: 1800, fields: {} },
             GlmOcrExtractTask: { ollama_host: "http://127.0.0.1:11434", model: "glm-ocr:latest", document_instructions: "", prompt_style: "detailed", resolution_mode: "document", resolver_model: "qwen3.5:9b-q4_K_M", resolver_max_dimension: 1280, resolver_num_ctx: 18000, resolver_num_predict: 10000, resolver_max_attempts: 2, dpi: 216, num_ctx: 8192, num_predict: 2048, timeout_seconds: 300, fields: {} },
-            LiteParseExtractTask: { ollama_host: "http://127.0.0.1:11434", model: "qwen3.5:9b-q4_K_M", document_instructions: "", ocr_enabled: true, ocr_language: "eng", target_pages: "", dpi: 300, num_ctx: 32768, num_predict: 4096, timeout_seconds: 600, max_input_characters: 60000, fields: {} },
+            LiteParseExtractTask: { ollama_host: "http://127.0.0.1:11434", model: "qwen3.5:9b-q4_K_M", document_instructions: "", ocr_enabled: true, ocr_backend: "ocria-nano", ocr_language: "eng", target_pages: "", dpi: 300, num_ctx: 32768, num_predict: 4096, timeout_seconds: 600, max_input_characters: 60000, fields: {} },
             AssignNanoidTask: { length: 10 },
             StoreMetadataAsCsv: { data_dir: "data", filename: "{id}" },
             StoreMetadataAsJson: { data_dir: "data", filename: "{id}" },
@@ -1509,7 +1509,8 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=r3-loo
 
     workspace.addEventListener("input", (event) => {
         const liveParamField = event.target.closest("textarea[data-param-path], input[data-param-path]:not([type]), input[type='text'][data-param-path]");
-        if (liveParamField) {
+        // Apply a custom OCR language on change so typing a preset prefix keeps the input open.
+        if (liveParamField && liveParamField.dataset.paramType !== "ocr-language-custom") {
             updateParamControl(liveParamField);
             return;
         }

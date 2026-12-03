@@ -238,6 +238,11 @@
       "audience": "Readers investigating historical evidence"
     },
     {
+      "path": "history/validation/expanded-local-invoice-comparison-2026-10-04.md",
+      "title": "Expanded local invoice comparison",
+      "audience": "Readers investigating historical evidence"
+    },
+    {
       "path": "history/validation/liteparse-pipeline-2026-10-04.md",
       "title": "LiteParse pipeline validation: 2026-10-04",
       "audience": "Readers investigating historical evidence"
@@ -971,7 +976,7 @@
       {
         "id": "progressive-rollout",
         "target": "it-support/deployment-and-upgrades.md",
-        "fragment": ""
+        "fragment": "check-browser-assets-before-reopening-intake"
       },
       {
         "id": "rollback",
@@ -993,12 +998,12 @@
       {
         "id": "visual-setup",
         "target": "admin/configuring-extraction.md",
-        "fragment": ""
+        "fragment": "configure-liteparse--ollama"
       },
       {
         "id": "generic-parameter-example",
-        "target": "admin/configuring-extraction.md",
-        "fragment": ""
+        "target": "reference/tasks/liteparse-extraction.md",
+        "fragment": "manifest-extraction-example"
       },
       {
         "id": "review-and-source-evidence",
@@ -1172,8 +1177,8 @@
       },
       {
         "id": "optional-technical-reference-for-itsupport",
-        "target": "admin/archiving-and-retention.md",
-        "fragment": ""
+        "target": "it-support/backup-and-restore.md",
+        "fragment": "sqlite-storage-and-compaction"
       },
       {
         "id": "sqlite-storage-and-compaction",
@@ -1187,8 +1192,8 @@
       },
       {
         "id": "upgrade-and-verification",
-        "target": "admin/archiving-and-retention.md",
-        "fragment": ""
+        "target": "it-support/deployment-and-upgrades.md",
+        "fragment": "pipeline-archive-and-cleanup-release"
       }
     ],
     "review_schema_admin_guide.md": [
@@ -1205,52 +1210,52 @@
       {
         "id": "what-a-review-schema-controls",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "plan-the-form-before-opening-the-editor"
       },
       {
         "id": "before-you-begin",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "plan-the-form-before-opening-the-editor"
       },
       {
         "id": "authoring-use-the-review-form-editor",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "create-and-publish-a-form"
       },
       {
         "id": "open-the-editor",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "create-and-publish-a-form"
       },
       {
         "id": "create-a-schema",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "create-and-publish-a-form"
       },
       {
         "id": "edit-an-existing-schema",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "change-and-test-a-form"
       },
       {
         "id": "add-and-configure-a-field",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "add-and-configure-one-field"
       },
       {
         "id": "choose-the-right-field-type",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "choose-the-control-and-its-limits"
       },
       {
         "id": "add-grouped-or-repeating-fields",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "field-controls-and-repeating-groups"
       },
       {
         "id": "validate-save-publish-import-export-and-change-lifecycle",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "validation-lifecycle-and-unsaved-work"
       },
       {
         "id": "import-export-and-legacy-migration",
@@ -1305,22 +1310,22 @@
       {
         "id": "connect-the-schema-to-the-review-gate",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "connect-the-form-and-configure-review-routing"
       },
       {
         "id": "test-the-operators-form",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "change-and-test-a-form"
       },
       {
         "id": "safely-change-an-existing-schema",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "change-and-test-a-form"
       },
       {
         "id": "troubleshooting",
         "target": "admin/managing-review-forms.md",
-        "fragment": ""
+        "fragment": "import-export-and-troubleshooting"
       },
       {
         "id": "advanced-behavior",
@@ -1376,7 +1381,7 @@
       },
       {
         "id": "43-configuration-management",
-        "target": "it-support/README.md",
+        "target": "reference/deployment-configuration.md",
         "fragment": ""
       },
       {
@@ -1391,7 +1396,7 @@
       },
       {
         "id": "433-pipeline-configuration",
-        "target": "it-support/README.md",
+        "target": "reference/pipeline-definition-format.md",
         "fragment": ""
       },
       {
@@ -1421,18 +1426,18 @@
       },
       {
         "id": "451-database-initialization",
-        "target": "architecture/persistence-and-artifacts.md",
+        "target": "developer/database-migrations.md",
         "fragment": ""
       },
       {
         "id": "452-what-sqlite-stores",
         "target": "architecture/persistence-and-artifacts.md",
-        "fragment": ""
+        "fragment": "persistence-and-artifacts"
       },
       {
         "id": "453-filesystem-artifact-boundaries",
         "target": "architecture/persistence-and-artifacts.md",
-        "fragment": ""
+        "fragment": "animated-artifact-storage-lifecycle"
       },
       {
         "id": "456-backup-and-recovery",
@@ -1451,7 +1456,7 @@
       },
       {
         "id": "48-task-system-standard-steps-and-parameters",
-        "target": "it-support/README.md",
+        "target": "reference/tasks/README.md",
         "fragment": ""
       },
       {
@@ -1591,8 +1596,8 @@
       },
       {
         "id": "410-example-workflows",
-        "target": "reference/pipeline-definition-format.md",
-        "fragment": ""
+        "target": "admin/managing-pipelines.md",
+        "fragment": "worked-example-local-invoice-review-and-export"
       },
       {
         "id": "411-housekeeping-and-the-processing-folder",
@@ -1611,8 +1616,8 @@
       },
       {
         "id": "example-configuration-files",
-        "target": "it-support/README.md",
-        "fragment": ""
+        "target": "reference/deployment-configuration.md",
+        "fragment": "high-level-structure"
       }
     ],
     "user_guide.md": [
@@ -1623,7 +1628,7 @@
       },
       {
         "id": "table-of-contents",
-        "target": "operator/README.md",
+        "target": "README.md",
         "fragment": ""
       },
       {
@@ -1648,22 +1653,22 @@
       },
       {
         "id": "2-system-architecture--data-flow",
-        "target": "operator/README.md",
-        "fragment": ""
+        "target": "architecture/workflow-and-state.md",
+        "fragment": "ingestion-and-workflow-execution"
       },
       {
         "id": "components",
-        "target": "operator/README.md",
+        "target": "architecture/runtime-and-boundaries.md",
         "fragment": ""
       },
       {
         "id": "data-flow-diagram",
-        "target": "operator/README.md",
-        "fragment": ""
+        "target": "architecture/workflow-and-state.md",
+        "fragment": "ingestion-and-workflow-execution"
       },
       {
         "id": "what-happens-to-your-document",
-        "target": "operator/README.md",
+        "target": "operator/monitoring-and-results.md",
         "fragment": ""
       },
       {
@@ -1674,22 +1679,22 @@
       {
         "id": "31-using-the-watch-folder",
         "target": "operator/submitting-documents.md",
-        "fragment": ""
+        "fragment": "use-an-incoming-folder"
       },
       {
         "id": "32-using-the-web-interface",
         "target": "operator/submitting-documents.md",
-        "fragment": ""
+        "fragment": "upload-through-the-browser"
       },
       {
         "id": "compact-upload-steps",
         "target": "operator/submitting-documents.md",
-        "fragment": ""
+        "fragment": "upload-through-the-browser"
       },
       {
         "id": "finding-failures-from-a-batch",
-        "target": "operator/submitting-documents.md",
-        "fragment": ""
+        "target": "operator/troubleshooting.md",
+        "fragment": "investigate-a-failed-document"
       },
       {
         "id": "33-operator-workflows-in-the-unified-app",
@@ -1708,23 +1713,23 @@
       },
       {
         "id": "review-gate-example",
-        "target": "operator/README.md",
+        "target": "admin/first-invoice.md",
         "fragment": ""
       },
       {
         "id": "schema-based-review-migration",
-        "target": "operator/README.md",
-        "fragment": ""
+        "target": "reference/review-schema-format.md",
+        "fragment": "legacy-schema_file-migration"
       },
       {
         "id": "split-results",
         "target": "operator/monitoring-and-results.md",
-        "fragment": ""
+        "fragment": "check-documents-created-by-splitting"
       },
       {
         "id": "failures",
         "target": "operator/troubleshooting.md",
-        "fragment": ""
+        "fragment": "investigate-a-failed-document"
       },
       {
         "id": "4-administrator-guide",
@@ -1733,37 +1738,37 @@
       },
       {
         "id": "41-starting-and-stopping-services",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "it-support/starting-and-stopping.md",
+        "fragment": "starting-and-stopping-services"
       },
       {
         "id": "42-required-folders-and-permissions",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/deployment-configuration.md",
+        "fragment": "required-folders-and-permissions"
       },
       {
         "id": "421-pre-existing-vs-auto-created-folders-consolidated",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/deployment-configuration.md",
+        "fragment": "pre-existing-vs-auto-created-folders-consolidated"
       },
       {
         "id": "43-configuration-management",
-        "target": "admin/managing-pipelines.md",
+        "target": "reference/deployment-configuration.md",
         "fragment": ""
       },
       {
         "id": "431-high-level-structure",
-        "target": "admin/managing-pipelines.md",
-        "fragment": ""
+        "target": "reference/deployment-configuration.md",
+        "fragment": "high-level-structure"
       },
       {
         "id": "432-global-sections",
-        "target": "admin/managing-pipelines.md",
-        "fragment": ""
+        "target": "reference/deployment-configuration.md",
+        "fragment": "global-sections"
       },
       {
         "id": "433-pipeline-configuration",
-        "target": "admin/managing-pipelines.md",
+        "target": "reference/pipeline-definition-format.md",
         "fragment": ""
       },
       {
@@ -1773,18 +1778,18 @@
       },
       {
         "id": "first-time-account-setup",
-        "target": "admin/accounts-and-settings.md",
-        "fragment": ""
+        "target": "it-support/account-recovery.md",
+        "fragment": "first-time-account-setup"
       },
       {
         "id": "change-a-password-normally",
         "target": "admin/accounts-and-settings.md",
-        "fragment": ""
+        "fragment": "change-a-password"
       },
       {
         "id": "recover-access-when-the-administrator-cannot-sign-in",
-        "target": "admin/accounts-and-settings.md",
-        "fragment": ""
+        "target": "it-support/account-recovery.md",
+        "fragment": "recover-access-when-the-administrator-cannot-sign-in"
       },
       {
         "id": "password-and-login-rules",
@@ -1793,32 +1798,32 @@
       },
       {
         "id": "production-web-hardening",
-        "target": "admin/accounts-and-settings.md",
-        "fragment": ""
+        "target": "it-support/configuration-and-access.md",
+        "fragment": "production-web-hardening"
       },
       {
         "id": "45-database-state-and-artifact-storage",
-        "target": "admin/README.md",
+        "target": "architecture/persistence-and-artifacts.md",
         "fragment": ""
       },
       {
         "id": "451-database-initialization",
-        "target": "admin/README.md",
+        "target": "developer/database-migrations.md",
         "fragment": ""
       },
       {
         "id": "452-what-sqlite-stores",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "architecture/persistence-and-artifacts.md",
+        "fragment": "persistence-and-artifacts"
       },
       {
         "id": "453-filesystem-artifact-boundaries",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "architecture/persistence-and-artifacts.md",
+        "fragment": "animated-artifact-storage-lifecycle"
       },
       {
         "id": "454-operator-and-administrator-state-views",
-        "target": "admin/README.md",
+        "target": "operator/monitoring-and-results.md",
         "fragment": ""
       },
       {
@@ -1828,157 +1833,157 @@
       },
       {
         "id": "create-and-publish-a-pipeline-visually",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "admin/managing-pipelines.md",
+        "fragment": "create-and-publish-a-pipeline"
       },
       {
         "id": "create-and-publish-a-review-form-visually",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "admin/managing-review-forms.md",
+        "fragment": "create-and-publish-a-form"
       },
       {
         "id": "add-a-watch-folder-binding-visually",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "admin/managing-watch-folders.md",
+        "fragment": "add-a-folder"
       },
       {
         "id": "use-overview-task-catalog-and-validation",
-        "target": "admin/README.md",
+        "target": "admin/validation-and-audit.md",
         "fragment": ""
       },
       {
         "id": "administrator-audit-history",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "admin/validation-and-audit.md",
+        "fragment": "inspect-administrative-changes"
       },
       {
         "id": "456-backup-and-recovery",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "it-support/backup-and-restore.md",
+        "fragment": "backup-and-recovery"
       },
       {
         "id": "46-log-files-and-troubleshooting",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "it-support/monitoring-and-logs.md",
+        "fragment": "log-files-and-troubleshooting"
       },
       {
         "id": "47-graceful-shutdown-and-error-recovery",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "it-support/starting-and-stopping.md",
+        "fragment": "graceful-shutdown-and-error-recovery"
       },
       {
         "id": "48-task-system-standard-steps-and-parameters",
-        "target": "admin/README.md",
+        "target": "reference/tasks/README.md",
         "fragment": ""
       },
       {
         "id": "481-extraction",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/llamacloud-extraction.md",
+        "fragment": "extraction"
       },
       {
         "id": "glm-ocr-extraction-local-ollama",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/glm-ocr-extraction.md",
+        "fragment": "glm-ocr-extraction-local-ollama"
       },
       {
         "id": "liteparse-extraction-local-ollama",
-        "target": "admin/README.md",
+        "target": "reference/tasks/liteparse-extraction.md",
         "fragment": ""
       },
       {
         "id": "482-splitllamacloud_split",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/splitting.md",
+        "fragment": "splitllamacloud_split"
       },
       {
         "id": "483-storagestore_metadata_as_csv",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/storage-and-archiving.md",
+        "fragment": "storagestore_metadata_as_csv"
       },
       {
         "id": "484-storagestore_metadata_as_json",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/storage-and-archiving.md",
+        "fragment": "storagestore_metadata_as_json"
       },
       {
         "id": "485-storagestore_file_to_localdrive",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/storage-and-archiving.md",
+        "fragment": "storagestore_file_to_localdrive"
       },
       {
         "id": "486-archiverarchive_pdf",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/storage-and-archiving.md",
+        "fragment": "archiverarchive_pdf"
       },
       {
         "id": "487-rulesupdate_reference",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/rules-context-housekeeping.md",
+        "fragment": "rulesupdate_reference"
       },
       {
         "id": "488-reviewreview_gate",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/review-gate.md",
+        "fragment": "reviewreview_gate"
       },
       {
         "id": "489-assign-nanoid-standard_stepcontext",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/rules-context-housekeeping.md",
+        "fragment": "assign-nanoid-standard_stepcontext"
       },
       {
         "id": "4810-housekeepingcleanup",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/rules-context-housekeeping.md",
+        "fragment": "housekeepingcleanup"
       },
       {
         "id": "4811-validation-and-failure-behavior",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/rules-context-housekeeping.md",
+        "fragment": "validation-and-failure-behavior"
       },
       {
         "id": "49-llamacloud-extract-v2-structured-data-support",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/llamacloud-extraction.md",
+        "fragment": "llamacloud-extract-v2-structured-data-support"
       },
       {
         "id": "491-flat-objects",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/llamacloud-extraction.md",
+        "fragment": "flat-objects"
       },
       {
         "id": "492-scalar-lists",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/llamacloud-extraction.md",
+        "fragment": "scalar-lists"
       },
       {
         "id": "493-arrays-of-objects",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/llamacloud-extraction.md",
+        "fragment": "arrays-of-objects"
       },
       {
         "id": "494-migration-guide",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/llamacloud-extraction.md",
+        "fragment": "migration-guide"
       },
       {
         "id": "495-current-limitations",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/llamacloud-extraction.md",
+        "fragment": "current-limitations"
       },
       {
         "id": "410-example-workflows",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "admin/managing-pipelines.md",
+        "fragment": "worked-example-local-invoice-review-and-export"
       },
       {
         "id": "411-housekeeping-and-the-processing-folder",
-        "target": "admin/README.md",
-        "fragment": ""
+        "target": "reference/tasks/rules-context-housekeeping.md",
+        "fragment": "housekeeping-and-the-processing-folder"
       },
       {
         "id": "412-config-check-validation-tool",
-        "target": "admin/README.md",
+        "target": "it-support/config-check-troubleshooting.md",
         "fragment": ""
       },
       {
@@ -1988,7 +1993,7 @@
       },
       {
         "id": "6-appendix",
-        "target": "operator/README.md",
+        "target": "reference/README.md",
         "fragment": ""
       },
       {
@@ -1998,17 +2003,17 @@
       },
       {
         "id": "technical-page-reference",
-        "target": "operator/README.md",
+        "target": "reference/api-contracts.md",
         "fragment": ""
       },
       {
         "id": "example-configuration-files",
-        "target": "operator/README.md",
-        "fragment": ""
+        "target": "reference/deployment-configuration.md",
+        "fragment": "high-level-structure"
       },
       {
         "id": "further-documentation",
-        "target": "operator/README.md",
+        "target": "README.md",
         "fragment": ""
       }
     ],
@@ -2025,8 +2030,8 @@
       },
       {
         "id": "pipeline-archiving-and-history-cleanup",
-        "target": "admin/managing-watch-folders.md",
-        "fragment": ""
+        "target": "admin/archiving-and-retention.md",
+        "fragment": "pause-linked-watch-folders"
       },
       {
         "id": "persistence-and-revisions",

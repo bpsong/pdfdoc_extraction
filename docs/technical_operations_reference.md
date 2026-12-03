@@ -38,7 +38,7 @@ is preserved unchanged for historical reference.
 
 <a id="43-configuration-management"></a>
 
-[4.3. Configuration Management](it-support/README.md)
+[4.3. Configuration Management](reference/deployment-configuration.md)
 
 <a id="431-high-level-structure"></a>
 
@@ -50,7 +50,7 @@ is preserved unchanged for historical reference.
 
 <a id="433-pipeline-configuration"></a>
 
-[4.3.3. Pipeline Configuration](it-support/README.md)
+[4.3.3. Pipeline Configuration](reference/pipeline-definition-format.md)
 
 <a id="account-provisioning-and-recovery"></a>
 
@@ -74,15 +74,15 @@ is preserved unchanged for historical reference.
 
 <a id="451-database-initialization"></a>
 
-[4.5.1. Database Initialization](architecture/persistence-and-artifacts.md)
+[4.5.1. Database Initialization](developer/database-migrations.md)
 
 <a id="452-what-sqlite-stores"></a>
 
-[4.5.2. What SQLite Stores](architecture/persistence-and-artifacts.md)
+[4.5.2. What SQLite Stores](architecture/persistence-and-artifacts.md#persistence-and-artifacts)
 
 <a id="453-filesystem-artifact-boundaries"></a>
 
-[4.5.3. Filesystem Artifact Boundaries](architecture/persistence-and-artifacts.md)
+[4.5.3. Filesystem Artifact Boundaries](architecture/persistence-and-artifacts.md#animated-artifact-storage-lifecycle)
 
 <a id="456-backup-and-recovery"></a>
 
@@ -98,7 +98,7 @@ is preserved unchanged for historical reference.
 
 <a id="48-task-system-standard-steps-and-parameters"></a>
 
-[4.8. Task System: Standard Steps and Parameters](it-support/README.md)
+[4.8. Task System: Standard Steps and Parameters](reference/tasks/README.md)
 
 <a id="481-extraction"></a>
 
@@ -210,7 +210,7 @@ is preserved unchanged for historical reference.
 
 <a id="410-example-workflows"></a>
 
-[4.10. Example Workflows](reference/pipeline-definition-format.md)
+[4.10. Example Workflows](admin/managing-pipelines.md#worked-example-local-invoice-review-and-export)
 
 <a id="411-housekeeping-and-the-processing-folder"></a>
 
@@ -226,4 +226,4 @@ is preserved unchanged for historical reference.
 
 <a id="example-configuration-files"></a>
 
-[Example Configuration Files](it-support/README.md)
+[Example Configuration Files](reference/deployment-configuration.md#high-level-structure)

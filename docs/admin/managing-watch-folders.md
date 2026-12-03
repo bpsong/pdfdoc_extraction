@@ -33,6 +33,11 @@ you are ready for the controlled folder test. Enable/resume it in the agreed
 window and check the resulting confirmation. Follow the sample through review
 and actual output files before announcing routine availability.
 
+For the workspace Nano pilot, search for **watch_fts_liteparse_nano**.
+The enabled binding uses **LiteParse Invoice Review JSON v2**. Its rollback
+target is **v1**, which uses Tesseract. Confirm **Published version** before
+saving any edit. [Workspace pilot and rollback](../it-support/deployment-and-upgrades.md#workspace-liteparse-invoice-pilot)
+
 ## Change the assigned version
 
 Click **Edit**. Choose the intended pipeline/version, or **Use latest version**

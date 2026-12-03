@@ -26,43 +26,43 @@ is preserved unchanged for historical reference.
 
 <a id="what-a-review-schema-controls"></a>
 
-[What a Review Schema Controls](admin/managing-review-forms.md)
+[What a Review Schema Controls](admin/managing-review-forms.md#plan-the-form-before-opening-the-editor)
 
 <a id="before-you-begin"></a>
 
-[Before You Begin](admin/managing-review-forms.md)
+[Before You Begin](admin/managing-review-forms.md#plan-the-form-before-opening-the-editor)
 
 <a id="authoring-use-the-review-form-editor"></a>
 
-[Authoring: Use the Review Form Editor](admin/managing-review-forms.md)
+[Authoring: Use the Review Form Editor](admin/managing-review-forms.md#create-and-publish-a-form)
 
 <a id="open-the-editor"></a>
 
-[Open the editor](admin/managing-review-forms.md)
+[Open the editor](admin/managing-review-forms.md#create-and-publish-a-form)
 
 <a id="create-a-schema"></a>
 
-[Create a schema](admin/managing-review-forms.md)
+[Create a schema](admin/managing-review-forms.md#create-and-publish-a-form)
 
 <a id="edit-an-existing-schema"></a>
 
-[Edit an existing schema](admin/managing-review-forms.md)
+[Edit an existing schema](admin/managing-review-forms.md#change-and-test-a-form)
 
 <a id="add-and-configure-a-field"></a>
 
-[Add and configure a field](admin/managing-review-forms.md)
+[Add and configure a field](admin/managing-review-forms.md#add-and-configure-one-field)
 
 <a id="choose-the-right-field-type"></a>
 
-[Choose the right field type](admin/managing-review-forms.md)
+[Choose the right field type](admin/managing-review-forms.md#choose-the-control-and-its-limits)
 
 <a id="add-grouped-or-repeating-fields"></a>
 
-[Add grouped or repeating fields](admin/managing-review-forms.md)
+[Add grouped or repeating fields](admin/managing-review-forms.md#field-controls-and-repeating-groups)
 
 <a id="validate-save-publish-import-export-and-change-lifecycle"></a>
 
-[Validate, save, publish, import, export, and change lifecycle](admin/managing-review-forms.md)
+[Validate, save, publish, import, export, and change lifecycle](admin/managing-review-forms.md#validation-lifecycle-and-unsaved-work)
 
 <a id="import-export-and-legacy-migration"></a>
 
@@ -106,19 +106,19 @@ is preserved unchanged for historical reference.
 
 <a id="connect-the-schema-to-the-review-gate"></a>
 
-[Connect the Schema to the Review Gate](admin/managing-review-forms.md)
+[Connect the Schema to the Review Gate](admin/managing-review-forms.md#connect-the-form-and-configure-review-routing)
 
 <a id="test-the-operators-form"></a>
 
-[Test the Operator's Form](admin/managing-review-forms.md)
+[Test the Operator's Form](admin/managing-review-forms.md#change-and-test-a-form)
 
 <a id="safely-change-an-existing-schema"></a>
 
-[Safely Change an Existing Schema](admin/managing-review-forms.md)
+[Safely Change an Existing Schema](admin/managing-review-forms.md#change-and-test-a-form)
 
 <a id="troubleshooting"></a>
 
-[Troubleshooting](admin/managing-review-forms.md)
+[Troubleshooting](admin/managing-review-forms.md#import-export-and-troubleshooting)
 
 <a id="advanced-behavior"></a>
 

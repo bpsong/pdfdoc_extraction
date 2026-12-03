@@ -362,7 +362,7 @@ and provider settings in the pipeline draft and publish the version when ready.
 
 | Finding | Fix |
 |---|---|
-| `param-liteparse-invalid-options` | Use a credential-free HTTP loopback host, a non-empty model/language, boolean OCR, valid one-based page ranges, DPI 72–600, positive limits and a finite positive timeout. Keep `num_predict` below `num_ctx`. Remove API credentials and remote OCR options. |
+| `param-liteparse-invalid-options` | Use a credential-free HTTP loopback host, a non-empty model, boolean OCR and an OCR backend of `tesseract` or `ocria-nano`. If supplied, the language must be text. Enabled Tesseract OCR requires a non-empty language. Use valid one-based page ranges, DPI 72–600, positive limits and a finite positive timeout. Keep `num_predict` below `num_ctx`. Remove API credentials and remote OCR options. |
 | `param-liteparse-invalid-fields` | Configure 1–100 top-level fields using typed scalars, primitive lists, flat objects and at most one table. Give objects `object_fields` and tables `item_fields` containing supported primitive children. |
 
 LiteParse reuses the shared field constraint validator. Choices, date normalizers
@@ -375,7 +375,20 @@ Passing configuration validation does not prove that OCR or inference will run.
 Check local Ollama separately with `ollama list`; the selected model must be a
 downloaded local GGUF, normally `qwen3.5:9b-q4_K_M`. Cloud-backed tags are rejected
 at execution before text is submitted. Install the pinned Python requirements
-and ensure local OCR has the selected language data. No cloud API key is needed.
+and provision Tesseract language data or the pinned Nano package under the
+worker account. [Worker setup](installation-and-provider-setup.md#liteparse-with-ollama)
+
+If Tesseract produces poor or missing text after a language change, confirm
+every code in the published selection with `tesseract --list-langs` under the
+worker account. Check all component codes for bilingual and custom settings.
+[Language-pack checklist](installation-and-provider-setup.md#tesseract-language-packs)
+
+For a healthy Nano watch folder with a failed document, check **Failures** for
+the task message. A missing model package calls for provisioning under the
+worker account. An image-bearing page with no usable text calls for checking
+its scan orientation and quality. Incomplete/token-limited Ollama output calls
+for checking the selected pages and the published output allowance.
+[Workspace pilot and rollback](deployment-and-upgrades.md#workspace-liteparse-invoice-pilot)
 
 At execution, oversize input, incomplete output and parse/OCR failures stop the
 task without truncation. HTTP 500 can indicate insufficient model memory; check

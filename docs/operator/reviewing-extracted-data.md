@@ -125,6 +125,12 @@ needs review under a 90% rule. GLM-OCR and LiteParse supply no numeric score;
 their values still need checking. Do not treat **Missing confidence** as zero
 accuracy or as a reason to skip the item.
 
+For the LiteParse invoice pilot, compare the quantity, unit of measure,
+unit price and line total against the same row in the PDF. The live smoke
+test found a quantity that matched the printed unit price and a blank
+unit price even though the invoice header and line total were correct.
+Correct both values before completing review.
+
 ## Save progress, complete or hand over
 
 Configured date checks compare calendar dates, for example that a due date is

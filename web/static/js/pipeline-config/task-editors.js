@@ -943,8 +943,39 @@ export function createPipelineTaskEditors(context) {
         `;
     }
 
+    function tesseractLanguageControls(language) {
+        const path = ["ocr_language"];
+        const choices = [
+            { value: "eng", label: "English (default)" },
+            { value: "chi_sim", label: "Chinese (Simplified)" },
+            { value: "msa", label: "Malay" },
+            { value: "tam", label: "Tamil" },
+            { value: "eng+chi_sim", label: "English + Chinese (Simplified)" },
+            { value: "eng+msa", label: "English + Malay" },
+            { value: "eng+tam", label: "English + Tamil" },
+            { value: "", label: "Other / custom" },
+        ];
+        const preset = choices.some(({ value }) => value && value === language);
+        return selectControl("OCR language", path, preset ? language : "", choices,
+            "The processing worker needs the language data for your selection.")
+            + (preset ? "" : textControl("Custom language codes", path,
+                typeof language === "string" ? language : "",
+                { paramType: "ocr-language-custom", hint: "Join installed codes with +, for example eng+chi_tra." }));
+    }
+
     function liteParseExtractControls(step) {
         const params = step.params || {};
+        const ocrEnabled = params.ocr_enabled !== false;
+        const backendOptions = [
+            { value: "tesseract", label: "Tesseract" },
+            { value: "ocria-nano", label: "OCRia-nano" },
+        ];
+        const configuredBackend = Object.hasOwn(params, "ocr_backend") ? params.ocr_backend : "tesseract";
+        const backend = backendOptions.some(({ value }) => value === configuredBackend) ? configuredBackend : "";
+        if (!backend) {
+            backendOptions.unshift({ value: "", label: "Choose a supported OCR backend", disabled: true });
+        }
+        const language = Object.hasOwn(params, "ocr_language") ? params.ocr_language : "eng";
         return `<div class="space-y-3" data-liteparse-controls>
             <div class="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">LiteParse reads embedded PDF text and uses local OCR for scanned pages. Ollama structures the parsed text into your configured fields.</div>
             <div class="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">No model confidence is supplied. A following Review Gate sends every configured field for review. Source word boxes are diagnostic evidence and do not establish accuracy.</div>
@@ -953,8 +984,10 @@ export function createPipelineTaskEditors(context) {
                 ${textControl("Model", ["model"], params.model || "qwen3.5:9b-q4_K_M", { mono: true })}
             </div><div class="mt-3">${textareaControl("Document instructions", ["document_instructions"], params.document_instructions || "", { full: true })}</div>`)}
             ${section("PDF parsing", `<div class="grid gap-3 md:grid-cols-2">
-                ${checkboxControl("Enable local OCR", ["ocr_enabled"], params.ocr_enabled !== false, "Use local OCR when embedded text is unavailable.")}
-                ${textControl("OCR language", ["ocr_language"], params.ocr_language || "eng", { hint: "Tesseract language(s), for example eng or eng+chi_sim; language data must be installed locally." })}
+                ${checkboxControl("Enable local OCR", ["ocr_enabled"], ocrEnabled, "Turn off to read embedded PDF text only.")}
+                ${selectControl("OCR backend", ["ocr_backend"], backend, backendOptions,
+                    ocrEnabled && backend === "ocria-nano" ? "Requires OCRia-nano on the processing worker. Script selection is automatic." : "")}
+                ${ocrEnabled && backend === "tesseract" ? tesseractLanguageControls(language) : ""}
                 ${textControl("Selected pages", ["target_pages"], params.target_pages || "", { hint: "Leave empty for the whole document, or use one-based pages such as 1-3,5." })}
                 ${numberControl("PDF render DPI", ["dpi"], params.dpi ?? 300, 'min="72" max="600" step="1"')}
             </div>`)}

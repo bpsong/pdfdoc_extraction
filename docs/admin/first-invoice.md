@@ -12,6 +12,10 @@ Use one test invoice with a clearly printed total, for example **125.00**. You w
 
 1. Open **Pipeline** and click **New**. Enter a unique **Stable pipeline key**, such as `invoice-total-test`, and a **Pipeline name**, such as `Invoice total test`. Click **Create pipeline**.
 2. Under **Editing draft**, click **Add task**, choose **Lite Parse Extract**, then click **Add**. Open the task to see **Step Parameters**. Enter the **Ollama host** and **Model** supplied by IT support. Leave **Selected pages** empty to read the whole invoice.
+   New LiteParse steps select **OCRia-nano**. Confirm IT has provisioned Nano
+   on the processing worker if your test invoice is a scan.
+   If you choose **Tesseract**, select the document language in **OCR language**.
+   English is the default. [Language choices](configuring-extraction.md#configure-liteparse--ollama)
 3. Under **Extraction fields**, click **Add field** and expand the field. Enter the same **Field key** as on the form, `invoice_total`. Choose **Number** for **Type** and enter `Invoice total` for **Alias**. In **Extraction guidance**, enter `Read the printed final invoice total including tax. Leave it blank if missing.`
 
 ## 3. Add the check and the output
