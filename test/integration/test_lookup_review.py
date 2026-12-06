@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
+from pydantic import ValidationError
 
 import modules.api_router as api_router
 from modules.db.connection import json_loads, managed_connect
@@ -18,7 +19,9 @@ from modules.db.repositories import (
     ProcessingJobRepository, ReviewRepository, TaskRunRepository,
 )
 from modules.services.csv_reference_lookup import DEFAULT_MAX_BYTES
-from modules.services.lookup_decision_service import LookupDecisionService
+from modules.services.lookup_decision_service import LookupConflictError, LookupDecisionService
+from modules.services.lookup_review_service import LookupAction, LookupReviewService, lookup_nanoid
+from modules.services.pipeline_definition_service import PipelineDefinitionService
 from modules.services.processing_lease import JobClaimLost
 from modules.services.processing_worker import ProcessingWorker
 from modules.services.review_service import ReviewService
@@ -101,6 +104,73 @@ def _api(config: TempConfig, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
 def _action(token: str, record: int | None = 2) -> dict[str, Any]:
     return {"action": "skip" if record is None else "select", "evaluation_token": token,
             "record_number": record, "reason": "Checked synthetic register evidence"}
+
+
+@pytest.mark.parametrize(("action", "record_number"), [("select", None), ("skip", 2)])
+def test_lookup_action_rejects_inconsistent_record_number(
+    action: str, record_number: int | None,
+) -> None:
+    with pytest.raises(ValidationError, match="Only a selection specifies a record number"):
+        LookupAction.model_validate({
+            "action": action, "record_number": record_number, "evaluation_token": "a" * 64,
+            "reason": "Checked synthetic register",
+        })
+
+
+def test_lookup_recovery_preserves_generated_id_and_rejects_out_of_scope_decisions(
+    config: TempConfig, tmp_path: Path,
+) -> None:
+    version = _publish_review(config, tmp_path, nanoid=True)
+    document_id, _ = _pause(config, tmp_path, version, VALUES)
+    with managed_connect(config) as conn:
+        executable = PipelineDefinitionService(conn, config).load_for_document(document_id)
+        runs = TaskRunRepository(conn)
+        assignment_index = executable.pipeline.index("assign_id")
+        gate_index = executable.pipeline.index("gate")
+        run = runs.latest_completed_at(document_id, version["id"], assignment_index)
+        extraction = ExtractionRepository(conn).get_latest_result(document_id)
+        assert run is not None and extraction is not None
+        conn.execute("UPDATE task_runs SET output_json = ? WHERE id = ?",
+                     (json.dumps({"nanoid": "00042"}), run["id"]))
+        assert lookup_nanoid(runs, document_id, executable, gate_index) == {"nanoid": "00042"}
+
+        service = LookupReviewService(conn, config)
+        lookups = service.load_before(document_id, version["id"], extraction["id"], gate_index)
+        accepted_ids = {"lookup": lookups["lookup"].decision.id, "outside_review": "unrelated"}
+        with pytest.raises(LookupConflictError, match="do not match the review scope"):
+            service.load_before(
+                document_id, version["id"], extraction["id"], gate_index, accepted_ids=accepted_ids,
+            )
+
+        conn.execute("UPDATE task_runs SET output_json = '{}' WHERE id = ?", (run["id"],))
+        with pytest.raises(LookupConflictError, match="generated document identifier is unavailable"):
+            lookup_nanoid(runs, document_id, executable, gate_index)
+
+
+def test_lookup_action_cannot_override_an_already_matched_proposal(
+    config: TempConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    version = _publish_review(config, tmp_path, register="Tax,Name,Code\n00123,Acme,00042\n",
+                              always_review=True)
+    _, review_id = _pause(config, tmp_path, version, VALUES)
+    url = f"/api/review/items/{review_id}"
+    with TestClient(_api(config, monkeypatch)) as client, offline_invoice_workflows():
+        assert client.post(url + "/claim", json={}).status_code == 200
+        detail = client.get(url).json()
+        [lookup] = detail["lookup_review"]["lookups"]
+        assert lookup["state"] == "matched"
+        assert lookup["returned_values"] == {"supplier_id": "00042"}
+        request = {
+            "expected_revision": detail["review_revision"],
+            "lookup_actions": {"lookup": _action(lookup["evaluation_token"], 1)},
+        }
+
+        response = client.post(url + "/revalidate", json=request)
+
+        assert response.status_code == 200
+        preview = response.json()["lookup_review"]
+        assert preview["blocked"]
+        assert preview["lookups"][0]["issue"] == "lookup_action_unavailable"
 
 
 def test_multiple_lookup_resolution_is_bound_to_claim_and_evidence(
@@ -214,6 +284,14 @@ def test_corrected_input_and_explicit_file_adoption_require_fresh_preview(
         assert preview["lookups"][0]["returned_values"] == {"supplier_id": "00042"}
 
         reference = tmp_path / "register.csv"
+        reference.unlink()
+        missing_original = client.post(url + "/revalidate", json=request).json()["lookup_review"]
+        assert missing_original["lookups"][0]["issue"] == "reference_changed"
+        adoption = {**request, "reference_adoptions": {"lookup": "Approved replacement register"}}
+        missing = client.post(url + "/revalidate", json=adoption).json()["lookup_review"]
+        assert missing["blocked"]
+        assert missing["lookups"][0]["issue"] == "reference_unavailable"
+        assert client.post(url + "/complete", json=adoption).status_code == 422
         for bad_csv, issue in ((b"Bad,Header\n", "reference_invalid"),
                                (b"X" * (DEFAULT_MAX_BYTES + 1), "reference_too_large")):
             reference.write_bytes(bad_csv)

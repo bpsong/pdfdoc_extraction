@@ -54,8 +54,8 @@ def _base_config():
     return {
         "tasks": {
             "extract_metadata": {
-                "module": "standard_step.extraction.extract_metadata",
-                "class": "ExtractMetadata",
+                "module": "standard_step.extraction.extract_pdf",
+                "class": "ExtractPdfTask",
                 "params": {
                     "fields": {
                         "supplier_name": {"alias": "Supplier"},
@@ -64,19 +64,19 @@ def _base_config():
                 },
             },
             "store_json": {
-                "module": "standard_step.storage.store_metadata",
-                "class": "StoreMetadata",
+                "module": "standard_step.storage.store_metadata_as_json",
+                "class": "StoreMetadataAsJson",
                 "params": {
                     "filename": "{supplier_name}.json",
                 },
             },
             "context_ids": {
-                "module": "standard_step.context.generate_ids",
-                "class": "GenerateIds",
+                "module": "standard_step.context.assign_nanoid",
+                "class": "AssignNanoidTask",
                 "params": {},
             },
             "cleanup": {
-                "module": "standard_step.housekeeping.cleanup",
+                "module": "standard_step.housekeeping.cleanup_task",
                 "class": "CleanupTask",
                 "params": {},
             },
@@ -159,14 +159,14 @@ def test_pipeline_requires_extraction_task():
     config = {
         "tasks": {
             "store_json": {
-                "module": "standard_step.storage.store_metadata",
-                "class": "StoreMetadata",
+                "module": "standard_step.storage.store_metadata_as_json",
+                "class": "StoreMetadataAsJson",
                 "params": {
                     "filename": "output.json",
                 },
             },
             "cleanup": {
-                "module": "standard_step.housekeeping.cleanup",
+                "module": "standard_step.housekeeping.cleanup_task",
                 "class": "CleanupTask",
                 "params": {},
             },
@@ -207,7 +207,7 @@ def test_metadata_storage_warns_when_metadata_missing():
                 },
             },
             "cleanup": {
-                "module": "standard_step.housekeeping.cleanup",
+                "module": "standard_step.housekeeping.cleanup_task",
                 "class": "CleanupTask",
                 "params": {},
             },
@@ -245,7 +245,7 @@ def test_metadata_storage_ready_suppresses_warning():
                 },
             },
             "cleanup": {
-                "module": "standard_step.housekeeping.cleanup",
+                "module": "standard_step.housekeeping.cleanup_task",
                 "class": "CleanupTask",
                 "params": {},
             },

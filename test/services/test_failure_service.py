@@ -88,8 +88,8 @@ def test_failure_service_paginates_and_sorts_in_sql(tmp_path):
         )
         run = TaskRunRepository(conn).create_started(
             batch_id=second["batch"]["id"], document_id=second["document"]["id"],
-            task_key="validate", task_index=1, module_name="standard_step.rules.validate",
-            class_name="ValidateTask",
+            task_key="validate", task_index=1, module_name="standard_step.rules.update_reference",
+            class_name="UpdateReferenceTask",
         )
         TaskRunRepository(conn).mark_failed(run["id"], "alpha error", {})
         payload = FailureService(conn).list_failures(

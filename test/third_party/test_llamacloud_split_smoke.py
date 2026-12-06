@@ -6,47 +6,13 @@ uploads a real PDF to LlamaCloud and waits for a live Split job.
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
-from typing import Any
 
 import pytest
-import yaml
 from pypdf import PdfReader
 
 from standard_step.split.llamacloud_split_adapter import LlamaCloudSplitAdapter
-
-
-SAMPLE_PDF = Path(
-    r"D:\python_code\pdfdoc_extraction\sample stock invoices from internet\random_merged_invoices_31May26.pdf"
-)
-DEFAULT_CONFIG_PATHS = (Path("dev_config.yaml"), Path("config.yaml"))
-
-
-def _load_api_key() -> str | None:
-    """Return API key from environment or local config without printing it."""
-    env_key = os.getenv("LLAMA_CLOUD_API_KEY")
-    if env_key:
-        return env_key
-
-    config_paths = [
-        Path(os.getenv("LLAMACLOUD_SPLIT_SMOKE_CONFIG", ""))
-    ] if os.getenv("LLAMACLOUD_SPLIT_SMOKE_CONFIG") else list(DEFAULT_CONFIG_PATHS)
-
-    for config_path in config_paths:
-        if not config_path.exists():
-            continue
-        config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-        task_params = (
-            config.get("tasks", {})
-            .get("extract_document_data", {})
-            .get("params", {})
-        )
-        api_key = task_params.get("api_key")
-        if api_key:
-            return str(api_key)
-    return None
 
 
 @pytest.mark.skipif(
@@ -55,16 +21,15 @@ def _load_api_key() -> str | None:
 )
 def test_llamacloud_split_live_smoke_returns_expected_invoice_segments() -> None:
     """Upload the sample merged invoice PDF and verify live Split JSON output."""
-    api_key = _load_api_key()
-    if not api_key:
-        pytest.skip(
-            "LLAMA_CLOUD_API_KEY, dev_config.yaml, config.yaml, or "
-            "LLAMACLOUD_SPLIT_SMOKE_CONFIG task API key is required."
-        )
-    if not SAMPLE_PDF.exists():
-        pytest.skip(f"Sample PDF does not exist: {SAMPLE_PDF}")
+    api_key = os.getenv("LLAMA_CLOUD_API_KEY")
+    sample_path = os.getenv("LLAMACLOUD_SPLIT_SMOKE_PDF")
+    if not api_key or not sample_path:
+        pytest.skip("Set LLAMA_CLOUD_API_KEY and LLAMACLOUD_SPLIT_SMOKE_PDF.")
 
-    assert len(PdfReader(str(SAMPLE_PDF)).pages) == 4
+    sample_pdf = Path(sample_path)
+    if not sample_pdf.is_file():
+        pytest.fail("LLAMACLOUD_SPLIT_SMOKE_PDF must point to a PDF file.")
+    assert len(PdfReader(sample_pdf).pages) == 4
 
     adapter = LlamaCloudSplitAdapter(
         api_key=api_key,
@@ -73,7 +38,7 @@ def test_llamacloud_split_live_smoke_returns_expected_invoice_segments() -> None
         timeout_seconds=180.0,
     )
     result = adapter.split_pdf(
-        str(SAMPLE_PDF),
+        str(sample_pdf),
         [
             {
                 "name": "invoice",
@@ -84,23 +49,6 @@ def test_llamacloud_split_live_smoke_returns_expected_invoice_segments() -> None
             }
         ],
     )
-
-    payload: dict[str, Any] = {
-        "provider_job_id": result.provider_job_id,
-        "status": result.status,
-        "segments": [
-            {
-                "category": segment.category,
-                "confidence": segment.confidence,
-                "pages": segment.pages,
-                "page_start": segment.page_start,
-                "page_end": segment.page_end,
-            }
-            for segment in result.segments
-        ],
-        "raw_response": result.raw_response,
-    }
-    print("LLAMACLOUD_SPLIT_SMOKE_JSON=" + json.dumps(payload, sort_keys=True))
 
     assert isinstance(result.raw_response, dict)
     assert result.status and result.status.lower() == "completed"

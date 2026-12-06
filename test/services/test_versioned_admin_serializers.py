@@ -1,8 +1,11 @@
 """Unit tests for versioned administration read models."""
 
+import json
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+import yaml
 
 from modules.db.connection import connect
 from modules.services.startup_migration_service import initialize_database
@@ -13,8 +16,9 @@ import modules.services.versioned_admin_service as admin_module
 from test.helpers_sqlite import TempConfig
 
 
-def test_admin_read_models_include_revisions_usage_and_redact_secrets(tmp_path):
-    config = TempConfig(tmp_path / "app.sqlite3")
+def test_admin_read_models_include_revisions_usage_and_redact_secrets(tmp_path: Path) -> None:
+    secret = "synthetic-resolved-extract-secret"
+    config = TempConfig(tmp_path / "app.sqlite3", {"pipeline_secrets": {"extract-api": secret}})
     initialize_database(config)
     with connect(config) as conn:
         schemas = ReviewSchemaVersionService(conn)
@@ -81,8 +85,51 @@ def test_admin_read_models_include_revisions_usage_and_redact_secrets(tmp_path):
         assert workspace["draft"]["definition"]["tasks"]["extract"]["params"][
             "api_key"
         ] == {"$secret": "extract-api"}
-        assert "runtime-secret" not in str(workspace)
+        assert secret not in str(workspace)
+        assert secret not in str(version)
+        template_id = pipeline["template"]["id"]
+        version_id = published["version"]["id"]
+        schema_version_id = schema_published["version"]["id"]
+        for format_name, parse in (("json", json.loads), ("yaml", yaml.safe_load)):
+            for bundle_text in (
+                admin.export_pipeline_draft(template_id, format=format_name),
+                admin.export_pipeline_version(template_id, version_id, format=format_name),
+            ):
+                assert secret not in bundle_text
+                bundle = parse(bundle_text)
+                tasks = bundle["definition"]["tasks"]
+                assert tasks["extract"]["params"]["api_key"] == {"$secret": "extract-api"}
+                assert "schema_version_id" not in tasks["review"]["params"]
+                imported = admin.import_pipeline_document(bundle)
+                assert imported["tasks"]["review"]["params"]["schema_version_id"] == schema_version_id
+                assert imported == workspace["draft"]["definition"]
         assert version["schema_dependency_summaries"][0]["schema_key"] == "invoice"
+
+
+def test_schema_selector_omits_inactive_and_unpublished_schemas(tmp_path: Path) -> None:
+    config = TempConfig(tmp_path / "app.sqlite3")
+    initialize_database(config)
+    with connect(config) as conn:
+        schemas = ReviewSchemaVersionService(conn)
+        admin = VersionedAdminService(conn)
+        version_ids = {}
+        for key in ("active", "inactive", "unpublished"):
+            created = schemas.create_template(
+                schema_key=key, name=key.title(), user="admin",
+                initial_schema={"fields": {"supplier": {"type": "string", "label": "Supplier"}}},
+            )
+            if key == "unpublished":
+                continue
+            template_id = created["template"]["id"]
+            published = schemas.publish(template_id, expected_revision=1, user="admin")
+            version_ids[key] = published["version"]["id"]
+            if key == "active":
+                schemas.update_template(template_id, status="active", user="admin")
+
+        [option] = admin.schema_selector_options()
+        assert option["id"] == version_ids["active"]
+        assert option["schema_key"] == "active"
+        assert option["field_count"] == 1
 
 
 def test_pipeline_group_identity_uses_exact_version_not_only_hash():

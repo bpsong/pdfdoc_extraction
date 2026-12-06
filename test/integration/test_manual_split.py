@@ -1,6 +1,7 @@
 """Synthetic end-to-end manual decisions, skips, children, and resume tests."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pypdf import PdfReader, PdfWriter
@@ -8,9 +9,13 @@ from pypdf import PdfReader, PdfWriter
 from modules.db.connection import connect, json_loads
 from modules.db.repositories import DocumentRepository, ReviewRepository, TaskRunRepository
 from modules.db.schema_version import SCHEMA_VERSION
+from modules.exceptions import TaskError
 from modules.resume_manager import ResumeManager
 from modules.services.batch_service import BatchService
-from modules.services.manual_split_service import ManualSplitReviewService, validate_boundaries
+from modules.services.manual_split_service import (
+    ManualSplitReviewService, ManualSplitService, continue_manual_split, source_identity,
+    validate_boundaries,
+)
 from modules.services.review_service import ReviewService, ReviewServiceError
 from modules.services.startup_migration_service import initialize_database
 from modules.workflow_loader import WorkflowLoader
@@ -172,6 +177,93 @@ def test_changed_source_rejected_without_children(manual_case):
         assert DocumentRepository(conn).list_children(document["id"]) == []
 
 
+def test_source_changed_after_approval_prevents_materialization(manual_case) -> None:
+    config, start, _ = manual_case
+    document, paused = start(4)
+    approve(config, paused["review_item_id"], [2])
+    with Path(document["file_path"]).open("ab") as stream:
+        stream.write(b"\n% synthetic change after approval\n")
+
+    with connect(config) as conn:
+        with pytest.raises(TaskError, match="source PDF changed"):
+            ManualSplitService(conn, config).execute(
+                paused, enabled=True, split_dir=Path(document["file_path"]).parent / "split",
+                queue_name="default",
+            )
+        assert DocumentRepository(conn).list_children(document["id"]) == []
+        decision = conn.execute("SELECT action, phase FROM manual_split_decisions").fetchone()
+        assert tuple(decision) == ("split", "pending")
+        review = ReviewRepository(conn).get(paused["review_item_id"])
+        assert review is not None and review["status"] == "completed"
+
+
+@pytest.mark.parametrize(("overrides", "message"), [
+    ({"pipeline_version_id": "other-version"}, "pipeline identity does not match"),
+    ({"data": {"input": "x" * 1_000_000}}, "exceeds the checkpoint limit"),
+])
+def test_manual_split_rejects_invalid_context_before_creating_a_decision(
+    tmp_path: Path, overrides: dict[str, Any], message: str,
+) -> None:
+    config = TempConfig(tmp_path / "app.sqlite3")
+    initialize_database(config)
+    version = seed_pipeline(config)
+    source = tmp_path / "source.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    writer.write(source)
+    with connect(config) as conn:
+        item = BatchService(conn).create_ingestion_batch(
+            source="test", file_path=str(source), original_filename=source.name,
+            pipeline_template_id=version["template_id"], pipeline_version_id=version["id"],
+        )
+        context = {
+            "document_id": item["document"]["id"],
+            "pipeline_version_id": version["id"],
+            "file_path": str(source),
+            "current_task_key": "manual",
+            **overrides,
+        }
+
+        with pytest.raises(TaskError, match=message):
+            ManualSplitService(conn, config).execute(
+                context, enabled=True, split_dir=tmp_path / "split", queue_name="default",
+            )
+
+        assert conn.execute("SELECT COUNT(*) FROM manual_split_decisions").fetchone()[0] == 0
+        assert ReviewRepository(conn).list_queue() == []
+
+
+@pytest.mark.parametrize(("encrypted", "message"), [
+    (False, "empty PDF"), (True, "unencrypted PDF"),
+])
+def test_manual_split_source_requires_pages_and_no_encryption(
+    tmp_path: Path, encrypted: bool, message: str,
+) -> None:
+    source = tmp_path / "source.pdf"
+    writer = PdfWriter()
+    if encrypted:
+        writer.add_blank_page(width=72, height=72)
+        writer.encrypt("synthetic-password")
+    writer.write(source)
+
+    with pytest.raises(TaskError, match=message):
+        source_identity(str(source))
+
+
+def test_manual_split_continuation_logs_only_error_type(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    def fail(self: ResumeManager, document_id: str, *, user: str) -> bool:
+        assert (document_id, user) == ("test-document", "operator")
+        raise RuntimeError("private-source-detail")
+
+    monkeypatch.setattr(ResumeManager, "resume_document", fail)
+    continue_manual_split(TempConfig(tmp_path / "app.sqlite3"), "test-document", "operator")
+
+    assert "Manual split continuation failed for document test-document (RuntimeError)" in caplog.text
+    assert "private-source-detail" not in caplog.text
+
+
 def test_accepted_decision_recovers_failed_launch_without_reapproval(manual_case, monkeypatch):
     from modules.services.manual_split_service import recover_manual_split
     config, start, downstream = manual_case
@@ -329,8 +421,8 @@ def test_recovered_dispatch_records_downstream_preflight_failure(manual_case, mo
     assert ResumeManager(config).resume_document(document["id"], "admin")
     monkeypatch.setattr(WorkflowManager, "_trigger_child_workflows", original)
     monkeypatch.setattr(WorkflowManager, "_task_at_index", lambda *args, **kwargs: (
-        "next", {"module": "standard_step.extraction.llamacloud_extract",
-                 "class": "LlamaCloudExtractTask", "params": {}},
+        "next", {"module": "standard_step.extraction.extract_pdf",
+                 "class": "ExtractPdfTask", "params": {}},
     ))
     monkeypatch.setattr(WorkflowManager, "_is_llamacloud_extract_task", lambda *args: True)
 

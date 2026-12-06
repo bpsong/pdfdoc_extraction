@@ -11,8 +11,8 @@ from tools.config_check.validator import ConfigValidator  # noqa: E402
 def _build_config(upload_dir, watch_dir, storage_data_dir, pipeline_order):
     tasks = {
         "extract_metadata": {
-            "module": "standard_step.extraction.extract_metadata",
-            "class": "ExtractMetadata",
+            "module": "standard_step.extraction.extract_pdf",
+            "class": "ExtractPdfTask",
             "params": {
                 "api_key": "llx-test-key",
                 "configuration_id": "cfg-test",
@@ -29,14 +29,14 @@ def _build_config(upload_dir, watch_dir, storage_data_dir, pipeline_order):
             },
         },
         "store_json": {
-            "module": "standard_step.storage.store_metadata",
-            "class": "StoreMetadata",
+            "module": "standard_step.storage.store_metadata_as_json",
+            "class": "StoreMetadataAsJson",
             "params": {
                 "filename": "{supplier_name}.json",
             },
         },
         "cleanup": {
-            "module": "standard_step.housekeeping.cleanup",
+            "module": "standard_step.housekeeping.cleanup_task",
             "class": "CleanupTask",
             "params": {},
         },

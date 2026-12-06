@@ -345,11 +345,7 @@ def test_validation_with_mixed_valid_invalid_tasks(
                 "processing_dir": str(processing_dir),  # Valid
             },
             "tasks": {
-                "valid_task": {
-                    "module": "standard_step.extraction.extract_pdf",
-                    "class": "ExtractPdf",
-                    "params": {},
-                },
+                "valid_task": config_factory.build_valid()["tasks"]["extract_metadata"],
                 "invalid_structure": {
                     # Missing module and class
                     "params": {},
@@ -372,6 +368,7 @@ def test_validation_with_mixed_valid_invalid_tasks(
     
     # Should have errors for invalid tasks but not for valid ones
     error_paths = {error.path for error in result.errors}
+    assert all(not path.startswith("tasks.valid_task") for path in error_paths)
     
     # Should have errors for invalid tasks
     invalid_task_errors = [path for path in error_paths if "invalid_structure" in path or "invalid_module" in path]

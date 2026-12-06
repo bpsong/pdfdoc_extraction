@@ -50,7 +50,7 @@ is preserved unchanged for historical reference.
 
 <a id="optional-technical-reference-for-itsupport"></a>
 
-[Optional technical reference for IT/support](admin/archiving-and-retention.md)
+[Optional technical reference for IT/support](it-support/backup-and-restore.md#sqlite-storage-and-compaction)
 
 <a id="sqlite-storage-and-compaction"></a>
 
@@ -62,4 +62,4 @@ is preserved unchanged for historical reference.
 
 <a id="upgrade-and-verification"></a>
 
-[Upgrade and verification](admin/archiving-and-retention.md)
+[Upgrade and verification](it-support/deployment-and-upgrades.md#pipeline-archive-and-cleanup-release)

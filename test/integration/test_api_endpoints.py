@@ -1,6 +1,5 @@
 from pathlib import Path
 from typing import Callable
-from unittest.mock import patch, MagicMock
 
 import bcrypt
 import pytest
@@ -255,17 +254,38 @@ def test_upload_requires_auth(api_client):
     assert resp.status_code == 401
 
 
-@patch("modules.api_router.FileProcessor")
-def test_upload_pdf_success_redirects_to_processing(mock_fp_cls, api_client, mock_auth):
-    # The legacy non-durable upload endpoint is retired.
-    mock_fp = MagicMock()
-    mock_fp.process_file.return_value = None
-    mock_fp_cls.return_value = mock_fp
+def test_retired_upload_rejects_without_creating_files_or_jobs(
+    api_client: TestClient,
+    mock_auth: Callable[[], AuthUtils],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = _sqlite_api_config(monkeypatch, tmp_path, mock_auth)
+    upload_dir = tmp_path / "uploads"
+    processing_dir = tmp_path / "processing"
+    upload_dir.mkdir()
+    processing_dir.mkdir()
+    config.get_all().update({
+        "web": {"upload_dir": str(upload_dir)},
+        "watch_folder": {"processing_dir": str(processing_dir)},
+    })
 
-    files = {"file": ("test.pdf", b"%PDF- dummy", "application/pdf")}
-    resp = api_client.post("/upload", files=files, headers={"Authorization": f"Bearer {TOKEN}"}, follow_redirects=False)
-    assert resp.status_code == 410
-    assert resp.json()["detail"].endswith("Use /api/batches/upload.")
+    response = api_client.post(
+        "/upload",
+        files={"file": ("test.pdf", b"%PDF-1.7 sample", "application/pdf")},
+        headers={"Authorization": f"Bearer {TOKEN}"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 410
+    assert response.json() == {
+        "detail": "This upload endpoint has been retired. Use /api/batches/upload.",
+    }
+    assert list(upload_dir.iterdir()) == []
+    assert list(processing_dir.iterdir()) == []
+    with connect(config) as conn:
+        for table in ("batches", "documents", "processing_jobs", "upload_submissions"):
+            assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
 
 
 def test_list_files_requires_auth(api_client):

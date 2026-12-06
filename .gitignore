@@ -73,6 +73,10 @@ pipeline_visual_editor_prototype/vite.stderr.log
 tmp/
 experimenta/results/
 experimentb/llama-extract-sample_invoice.json
+# Local data from retired invoice extraction experiments
+/experimentc/output/
+/experimentd/output/
+/experimentd/*.local.json
 node_modules/
 
 # Standard Python ignores

@@ -14,6 +14,10 @@ not a newly verified run. Use [reference/tasks/liteparse-extraction.md](../../re
 for current instructions. The [exact original](../archive/2026-10-10/docs/liteparse_pipeline_validation.md)
 is retained in the snapshot; navigation links in this reading copy are updated.
 
+The audit helper and its test are available in the
+[historical experiment source](https://github.com/bpsong/pdfdoc_extraction/tree/5dce2606a37e86d00206914cf3e8f48dc93c21c2/experimentd).
+The experiment commands below describe that revision.
+
 ## LiteParse production pipeline validation
 
 On 4 October 2026, the generic `LiteParseExtractTask` was tested through the

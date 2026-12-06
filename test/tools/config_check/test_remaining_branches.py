@@ -131,7 +131,7 @@ def test_runtime_file_validator_handles_access_and_csv_failures(
     config = {
         "tasks": {
             "rules": {
-                "module": "standard_step.rules.update",
+                "module": "standard_step.rules.update_reference",
                 "params": {"reference_file": "reference.csv"},
             }
         }
@@ -185,7 +185,7 @@ def test_pipeline_validator_handles_invalid_sections_reserved_and_dependencies()
         {
             "tasks": {
                 "cleanup_task": {},
-                "extract": {"module": "standard_step.extraction.x", "params": {"fields": {"name": {}}}},
+                "extract": {"module": "standard_step.extraction.extract_pdf", "params": {"fields": {"name": {}}}},
                 "store": {"module": "standard_step.storage.store_metadata_as_json", "params": {"filename": "{name}"}},
             },
             "pipeline": ["cleanup_task", "store", "extract", "store", "", 4],
@@ -198,7 +198,7 @@ def test_pipeline_validator_handles_invalid_sections_reserved_and_dependencies()
 def test_performance_and_security_analyzers_cover_thresholds_and_failures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import tools.config_check.performance_analyzer as performance
     analyzer = PerformanceAnalyzer()
-    extraction = {"module": "standard_step.extraction.x", "params": {"fields": [{"name": str(i)} for i in range(51)]}}
+    extraction = {"module": "standard_step.extraction.extract_pdf", "params": {"fields": [{"name": str(i)} for i in range(51)]}}
     extraction["params"]["fields"] += [{"is_table": True} for _ in range(4)]
     result = analyzer.analyze_performance_impact({"tasks": {"e": extraction}, "pipeline": ["e"] * 31})
     assert result.errors
@@ -503,31 +503,16 @@ def test_cli_remaining_usage_and_stored_branches(
     monkeypatch.setattr(cli, "create_parser", lambda: ParserWithUnknownCommand())
     monkeypatch.setattr(cli, "setup_logging", lambda **_kwargs: logger)
     assert cli.main(["anything"]) == 64
-    class QuietLogger:
-        handlers: list = []
 
-        def setLevel(self, _level):
-            pass
-
-        def removeHandler(self, _handler):
-            pass
-
-        def addHandler(self, _handler):
-            pass
-
-        def info(self, *_args, **_kwargs):
-            pass
-
-    monkeypatch.setattr(logging, "getLogger", lambda *_args: QuietLogger())
-    monkeypatch.setattr(sys, "exit", lambda _code: None)
     monkeypatch.setattr(sys, "argv", ["config-check", "unknown"])
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(), pytest.raises(SystemExit) as exit_info:
         warnings.filterwarnings(
             "ignore",
             message=r".*tools\.config_check\.__main__.*found in sys\.modules.*",
             category=RuntimeWarning,
         )
         runpy.run_module("tools.config_check.__main__", run_name="__main__")
+    assert exit_info.value.code == 64
 
 
 def test_cli_reporter_info_only_summary_branch() -> None:
@@ -541,7 +526,7 @@ def test_pipeline_storage_token_duplicate_suppression(monkeypatch: pytest.Monkey
 
     config = {
         "tasks": {
-            "extract": {"module": "standard_step.extraction.x"},
+            "extract": {"module": "standard_step.extraction.extract_pdf"},
             "store": {"module": "standard_step.storage.store_metadata_as_json"},
         },
         "pipeline": ["extract", "store"],
@@ -549,7 +534,7 @@ def test_pipeline_storage_token_duplicate_suppression(monkeypatch: pytest.Monkey
     assert not validate_pipeline(
         {
             "tasks": {
-                "extract": {"module": "standard_step.extraction.x", "params": {"fields": {"name": {}}}},
+                "extract": {"module": "standard_step.extraction.extract_pdf", "params": {"fields": {"name": {}}}},
                 "store": {"module": "standard_step.storage.store_metadata_as_json", "params": {"other": "{name}", "filename": "{name}"}},
             },
             "pipeline": ["extract", "store"],
@@ -563,7 +548,7 @@ def test_pipeline_storage_token_duplicate_suppression(monkeypatch: pytest.Monkey
         "per_task_tokens": {"extract": set(), "store": {"table"}},
         "classifications": {"extract": "extraction", "store": "storage"},
         "metadata_producers": {"extract"},
-        "module_names": {"extract": "standard_step.extraction.x", "store": "standard_step.storage.store_metadata_as_json"},
+        "module_names": {"extract": "standard_step.extraction.extract_pdf", "store": "standard_step.storage.store_metadata_as_json"},
         "scalar_fields": set(),
         "table_fields": {"table"},
     }
@@ -605,8 +590,8 @@ def test_runtime_validator_invalid_nested_shapes_are_skipped(tmp_path: Path) -> 
     config = {
         "tasks": {
             "scalar": "bad",
-            "rules_reference": {"module": "standard_step.rules.update", "params": "bad"},
-            "rules_missing": {"module": "standard_step.rules.update", "params": {}},
+            "rules_reference": {"module": "standard_step.rules.update_reference", "params": "bad"},
+            "rules_missing": {"module": "standard_step.rules.update_reference", "params": {}},
         }
     }
     assert validator._validate_reference_files(config) == ([], [])

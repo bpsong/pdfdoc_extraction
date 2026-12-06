@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import argparse
 from collections import Counter
-import json
-from pathlib import Path
 import re
 from typing import Any
 
 try:
-    from .extract_invoice import HEADER_FIELDS, ITEM_FIELDS, decimal_value, save_json
+    from .extract_invoice import HEADER_FIELDS, ITEM_FIELDS, decimal_value
 except ImportError:
-    from extract_invoice import HEADER_FIELDS, ITEM_FIELDS, decimal_value, save_json
+    from extract_invoice import HEADER_FIELDS, ITEM_FIELDS, decimal_value
 
 NUMERIC = {"invoice_total", "quantity", "unit_price", "line_total"}
 
@@ -142,52 +139,3 @@ def summarize(samples: list[dict[str, Any]]) -> dict[str, Any]:
             "complete_invoice_accuracy": {"correct": sum(all(c["correct"] for c in s["checks"]) for s in samples),
                                           "total": len(samples),
                                           "percent": round(100 * sum(all(c["correct"] for c in s["checks"]) for s in samples) / len(samples), 2) if samples else None}}
-
-
-def evaluate(manifest: Path, output: Path) -> dict[str, Any]:
-    """Produce a private detailed JSON report and a readable aggregate report."""
-    references = json.loads(manifest.read_text(encoding="utf-8"))["samples"]
-    samples, failures = [], []
-    for reference in references:
-        directory = output / reference["id"]
-        if not (directory / "invoice.json").exists():
-            failures.append(reference["id"])
-            # Include failed samples with every expected present field missing.
-            invoice = {}
-            parsed = {"pages": []}
-        else:
-            invoice = json.loads((directory / "invoice.json").read_text(encoding="utf-8"))
-            parsed = json.loads((directory / "parsed.json").read_text(encoding="utf-8"))
-        sample = score_sample(reference, invoice, parsed)
-        if reference["id"] in failures:
-            for c in sample["checks"]:
-                c["correct"] = False
-        samples.append(sample)
-    groups = {name: summarize([s for s in samples if s["group"] == name])
-              for name in sorted({s["group"] for s in samples})}
-    report = {"method": "Independent visual transcription; exact decimal equality; case/punctuation/whitespace-normalized text; row order preserved.",
-              "bbox_method": "Every cited word box must have >=80% of its area inside a manually reviewed normalized page region. Coarse localization, not tight IoU.",
-              "sample_selection": "Three purposively selected invoices per type; FTS invoice page selected manually from mixed bundles. Not a random or production benchmark.",
-              "failures": failures, "groups": groups, "overall": summarize(samples), "samples": samples}
-    save_json(output / "accuracy.json", report)
-    lines = ["# LiteParse + local Qwen invoice experiment", "", report["method"], "", report["sample_selection"], "",
-             "| Type | Samples | Headers | Line fields | All fields | Value + location (present fields) |", "|---|---:|---:|---:|---:|---:|"]
-    for name, stats in {**groups, "overall": report["overall"]}.items():
-        def fmt(key: str) -> str:
-            m = stats[key]
-            return f"{m['correct']}/{m['total']} ({m['percent']}%)"
-        lines.append(f"| {name} | {stats['sample_count']} | {fmt('header_accuracy')} | {fmt('line_item_accuracy')} | {fmt('overall_accuracy')} | {fmt('value_and_location_accuracy')} |")
-    lines.extend(["", report["bbox_method"], "", f"Failed samples: {len(failures)}; included in denominators.", "",
-                  "Printed row totals are scored separately from Decimal(quantity * unit_price), rounded half up to 2 decimals.", "",
-                  "Detailed mismatches, partial description scores, arithmetic and timings are in local accuracy.json and each sample directory."])
-    (output / "SUMMARY.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return report
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, default=Path(__file__).parent / "samples.local.json")
-    parser.add_argument("--output", type=Path, default=Path(__file__).parent / "output" / "benchmark")
-    args = parser.parse_args()
-    report = evaluate(args.manifest, args.output)
-    print(json.dumps({"groups": report["groups"], "failures": report["failures"]}, indent=2))

@@ -47,8 +47,8 @@ from tools.config_check.pipeline_validator import validate_pipeline  # noqa: E40
 def _base_tasks():
     return {
         "extract_metadata": {
-            "module": "standard_step.extraction.extract_metadata",
-            "class": "ExtractMetadata",
+            "module": "standard_step.extraction.extract_pdf",
+            "class": "ExtractPdfTask",
             "params": {
                 "api_key": "llx-test-key",
                 "configuration_id": "cfg-test",
@@ -61,23 +61,23 @@ def _base_tasks():
             },
         },
         "store_json": {
-            "module": "standard_step.storage.store_metadata",
-            "class": "StoreMetadata",
+            "module": "standard_step.storage.store_metadata_as_json",
+            "class": "StoreMetadataAsJson",
             "params": {
                 "data_dir": "./out",
                 "filename": "{supplier_name}.json",
             },
         },
         "archive": {
-            "module": "standard_step.archiver.archive_output",
-            "class": "ArchiveOutput",
+            "module": "standard_step.archiver.archive_pdf",
+            "class": "ArchivePdfTask",
             "params": {
                 "archive_dir": "./archive",
             },
         },
         "context_ids": {
-            "module": "standard_step.context.generate_ids",
-            "class": "GenerateIds",
+            "module": "standard_step.context.assign_nanoid",
+            "class": "AssignNanoidTask",
             "params": {},
         },
     }

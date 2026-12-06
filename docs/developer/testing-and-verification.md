@@ -17,18 +17,13 @@ select neighboring tests from the relevant area when changing a boundary.
 
 Live LlamaCloud checks are opt-in because they require credentials and external
 resources. Browser tests may require Playwright Chromium. Pyright 1.1.414,
-pytest, pytest-cov, and Playwright are pinned in `requirements-dev.txt`;
-production installs use `requirements.txt`. Ruff is not a supported project check.
+pytest, pytest-cov, Playwright, and the `httpx2` transport used by Starlette's
+`TestClient` are pinned in `requirements-dev.txt`. Production installs use
+`requirements.txt`. Ruff is not a supported project check.
 
-Default pytest discovery covers `test/`. Standalone experiment tests also need
-an explicit path, and the prototype's React tests use its separate npm package:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q experimentc experimentd --tb=short
-```
-
-From `pipeline_visual_editor_prototype`, run `npm test` and `npm run build`.
-These test commands use synthetic inputs/mocks; they do not run live inference.
+Default pytest discovery covers `test/`. The prototype's React tests use its
+separate npm package. From `pipeline_visual_editor_prototype`, run `npm test`
+and `npm run build`.
 See the [implementation documentation audit](../../tasks/archive/tasks-documentation-current-implementation-audit.md)
 for the 2026-11-13 results and exact verification scope.
 
@@ -104,6 +99,10 @@ intended configuration to subprocesses.
 Both live LlamaCloud checks skip by default. To run an explicitly requested live
 check, set its environment variable to `1`: `RUN_LLAMACLOUD_CONNECTION` for the
 connection check or `RUN_LLAMACLOUD_SPLIT_SMOKE` for the split smoke test.
+For the split smoke test, also set `LLAMA_CLOUD_API_KEY` and
+`LLAMACLOUD_SPLIT_SMOKE_PDF` to a PDF approved for upload. The PDF must contain
+four separate one-page invoices in order.
+
 If Chromium is missing for visual tests:
 
 ```powershell

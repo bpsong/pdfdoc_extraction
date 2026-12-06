@@ -20,12 +20,12 @@ def _capture_stdout_lines(capsys: pytest.CaptureFixture[str]) -> list[str]:
 def _extract_json_payload(lines: list[str]) -> str:
     """Extract a JSON payload from captured stdout lines."""
 
-    joined = "\n".join(lines)
-    start = joined.find("{")
-    end = joined.rfind("}")
-    if start == -1 or end == -1 or end <= start:
-        raise AssertionError("Expected JSON payload in stdout but none was found.")
-    return joined[start : end + 1]
+    try:
+        start = lines.index("{")
+        end = lines.index("}", start + 1)
+    except ValueError as exc:
+        raise AssertionError("Expected a JSON object in stdout.") from exc
+    return "\n".join(lines[start : end + 1])
 
 
 class TestUtilityFunctions:
@@ -82,7 +82,7 @@ class TestValidateCommand:
         config_factory,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        config_path = config_factory.write(name="config.json.yaml")
+        config_path = config_factory.write(name="config{sample}.json.yaml")
 
         exit_code = main(["validate", "--config", str(config_path), "--format", "json"])
 

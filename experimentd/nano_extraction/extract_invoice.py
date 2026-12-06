@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
-from dataclasses import asdict
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
@@ -107,13 +105,16 @@ def local_request(host: str, route: str, payload: dict[str, Any] | None = None,
         return json.load(response)
 
 
-def parse_pdf(pdf: Path, pages: str | None, dpi: int = 300) -> dict[str, Any]:
-    """Use only bundled Tesseract/native PDF parsing; never an OCR server."""
+def parse_pdf(pdf: Path, pages: str | None, dpi: int = 300, backend: str = "ocria-nano") -> dict[str, Any]:
+    """Parse native text and scans using the selected local OCR backend."""
     from importlib.metadata import version
     from liteparse import LiteParse
 
+    import shutil
+    tess = shutil.which("tesseract")
+    tessdata = str(Path(tess).parent / "tessdata") if tess else None
     start = time.perf_counter()
-    with LiteParse(ocr_enabled=True, ocr_server_url=None, ocr_language="eng",
+    with LiteParse(ocr_backend=backend, num_workers=1, tessdata_path=tessdata, ocr_enabled=True, ocr_server_url=None, ocr_language="eng",
                    target_pages=pages, dpi=dpi, emit_word_boxes=True,
                    quiet=True, ocr_failure_fatal=True) as parser:
         result = parser.parse(pdf)
@@ -138,7 +139,7 @@ def parse_pdf(pdf: Path, pages: str | None, dpi: int = 300) -> dict[str, Any]:
             "coordinate_system": "top-left PDF points, 72 DPI; bbox=[x0,y0,x1,y1]",
             "pages": [{"page": p.page_num, "width": p.width, "height": p.height,
                        "text": p.text} for p in result.pages],
-            "elements": elements, "raw": asdict(result)}
+            "elements": elements}
 
 
 def decimal_value(value: str | None) -> Decimal | None:
@@ -193,7 +194,7 @@ def resolve_invoice(invoice: dict[str, Any], elements: list[dict[str, Any]]) -> 
 
 def extract(pdf: Path, output: Path, pages: str | None = None, host: str = "http://localhost:11434",
             model: str = MODEL, dpi: int = 300, timeout: float = 600,
-            context: int = 16384, max_tokens: int = 4096) -> dict[str, Any]:
+            context: int = 16384, max_tokens: int = 4096, backend: str = "ocria-nano") -> dict[str, Any]:
     """Save parser input, raw model response, grounded JSON and run metadata."""
     validate_host(host)
     if dpi <= 0 or timeout <= 0 or context <= 0 or max_tokens <= 0:
@@ -203,8 +204,11 @@ def extract(pdf: Path, output: Path, pages: str | None = None, host: str = "http
     installed = next((m for m in tags["models"] if m["name"] == model), None)
     if installed is None:
         raise ValueError("Requested model is not installed locally; no automatic download.")
+    details = local_request(host, "/api/show", {"model": model}, timeout=30)
+    if details.get("remote_model") or details.get("remote_host") or details.get("details", {}).get("format") != "gguf":
+        raise ValueError("Extraction requires a downloaded local GGUF model.")
     start = time.perf_counter()
-    parsed = parse_pdf(pdf, pages, dpi)
+    parsed = parse_pdf(pdf, pages, dpi, backend)
     save_json(output / "parsed.json", parsed)
     # Compact serialization prevents duplicate keys/whitespace from exhausting
     # the context window. Full-precision coordinates remain in parsed.json.
@@ -244,27 +248,6 @@ def extract(pdf: Path, output: Path, pages: str | None = None, host: str = "http
                 "elapsed_seconds": round(time.perf_counter() - start, 3),
                 "durations_seconds": durations, "prompt_tokens": response.get("prompt_eval_count"),
                 "output_tokens": response.get("eval_count"), "options": request["options"],
-                "privacy": "Local LiteParse/Tesseract and loopback Ollama; no document upload."}
+                "ocr_backend": backend, "nano_version": "1.0.0"}
     save_json(output / "run.json", metadata)
     return resolved
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pdf", type=Path)
-    parser.add_argument("--output", type=Path, default=Path(__file__).parent / "output" / "single")
-    parser.add_argument("--pages", help="One invoice's pages, e.g. 2 or 1-3; do not combine unrelated documents.")
-    parser.add_argument("--host", default="http://localhost:11434")
-    parser.add_argument("--model", default=MODEL)
-    parser.add_argument("--dpi", type=int, default=300)
-    parser.add_argument("--timeout", type=float, default=600)
-    parser.add_argument("--context", type=int, default=16384)
-    parser.add_argument("--max-tokens", type=int, default=4096)
-    args = parser.parse_args()
-    extract(args.pdf, args.output, args.pages, args.host, args.model, args.dpi,
-            args.timeout, args.context, args.max_tokens)
-    print(f"Saved local result to {args.output.resolve()}")
-
-
-if __name__ == "__main__":
-    main()

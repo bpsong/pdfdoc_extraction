@@ -1,5 +1,15 @@
 # Expanded local invoice comparison
 
+| Item | Value |
+| --- | --- |
+| Audience | Readers investigating historical evidence |
+| Status | Historical record |
+| Run date | 2026-10-04 |
+
+The results and verification commands below describe the original benchmark.
+The scripts and setup instructions are available in the
+[historical experiment source](https://github.com/bpsong/pdfdoc_extraction/tree/5dce2606a37e86d00206914cf3e8f48dc93c21c2/experimentd).
+
 Compared 40 invoices: 20 fts, 20 superstore.
 The reference set contains 87 item rows and 635 expected structured fields.
 
@@ -77,9 +87,9 @@ LiteParse uses 300-DPI local OCR and one text/coordinate Qwen request; GLM uses 
 
 Failures: {'liteparse': [], 'glm_task': []}.
 
-All invoice content, references, requests, outputs and detailed mismatches remain local in ignored files. No production application files or state were changed. Full private details are in output/comparison_expanded/comparison.json, SUMMARY.md, glm_stage_comparison.json and method/sample directories.
+All invoice content, references, requests, outputs and detailed mismatches remain local in ignored files. No production application files or state were changed. The original run stored its private details under `experimentd/output/comparison_expanded/`.
 
-The scripts/tests and exact execution commands are documented in README.md. Twenty invoices per type broaden this experiment, but related layouts, nonrandom FTS selection and a small invoice count still limit generalization.
+Twenty invoices per type broaden this experiment, but related layouts, nonrandom FTS selection and a small invoice count still limit generalization.
 
 ## Interpretation of this run
 
@@ -98,6 +108,6 @@ These results support keeping a review gate for FTS extraction. The expanded val
 .\.venv\Scripts\python.exe -m experimentd.report_expanded
 ```
 
-Focused verification: 110 tests passed; report generation succeeded. All 80 saved method/invoice runs passed source hash, page, model digest, prompt/settings and applicable adapter/version cache checks. All 363 recorded inference responses ended with `stop`, rather than an output-token-limit termination; this is not a claim that input context truncation was independently ruled out. The frozen expanded reference checksum and original-six references remained unchanged. Private manifests, source evidence and raw outputs are Git-ignored; repository changes are confined to `experimentd/`.
+Focused verification: 110 tests passed; report generation succeeded. All 80 saved method/invoice runs passed source hash, page, model digest, prompt/settings and applicable adapter/version cache checks. All 363 recorded inference responses ended with `stop`, rather than an output-token-limit termination; this is not a claim that input context truncation was independently ruled out. The frozen expanded reference checksum and original-six references remained unchanged. Private manifests, source evidence and raw outputs are Git-ignored.
 
 The full application suite, frontend build, Pyright and Ruff were not run for this standalone experiment.

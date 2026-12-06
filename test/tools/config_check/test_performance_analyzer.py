@@ -109,8 +109,8 @@ class TestPerformanceAnalyzer(unittest.TestCase):
             "tasks": {
                 "extract_1": {"module": "standard_step.extraction.extract_pdf", "params": {}},
                 "extract_2": {"module": "standard_step.extraction.extract_pdf", "params": {}},
-                "extract_3": {"module": "standard_step.extraction.extract_document", "params": {}},
-                "store_data": {"module": "standard_step.storage.store_json", "params": {}}
+                "extract_3": {"module": "standard_step.extraction.extract_pdf", "params": {}},
+                "store_data": {"module": "standard_step.storage.store_metadata_as_json", "params": {}}
             }
         }
 
@@ -137,7 +137,7 @@ class TestPerformanceAnalyzer(unittest.TestCase):
                     }
                 },
                 "store_data": {
-                    "module": "standard_step.storage.store_json",
+                    "module": "standard_step.storage.store_metadata_as_json",
                     "params": {"data_dir": "./output", "filename": "{supplier}.json"}
                 }
             }

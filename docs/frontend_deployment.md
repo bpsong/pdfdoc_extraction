@@ -30,7 +30,7 @@ is preserved unchanged for historical reference.
 
 <a id="progressive-rollout"></a>
 
-[Progressive rollout](it-support/deployment-and-upgrades.md)
+[Progressive rollout](it-support/deployment-and-upgrades.md#check-browser-assets-before-reopening-intake)
 
 <a id="rollback"></a>
 

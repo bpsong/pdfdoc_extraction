@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
+from unittest.mock import Mock
 from pathlib import Path
 import stat
 
@@ -11,12 +13,16 @@ import pytest
 import yaml
 
 from modules.db.connection import connect, json_loads, utc_now
-from modules.db.schema_version import SCHEMA_VERSION
+from modules.db.schema_version import (
+    LEGACY_SCHEMA_VERSION, PROCESSING_QUEUE_SCHEMA_VERSION, SCHEMA_VERSION,
+    TARGET_VERSIONED_CONFIG_SCHEMA_VERSION,
+)
 from modules.services.startup_migration_service import initialize_database
 from modules.db.migrations import prepare_versioned_config_schema
 from modules.db.repositories import ReviewRepository, TaskRunRepository
 from modules.services.batch_service import BatchService
 from modules.services.legacy_versioned_config_migration import (
+    LegacyVersionedConfigMigration,
     LegacyVersionedConfigMigrationError,
 )
 from modules.services.pipeline_template_service import PipelineTemplateService
@@ -495,7 +501,9 @@ def test_mismatched_review_task_output_hash_blocks_cutover(tmp_path):
         initialize_database(config)
 
 
-def test_yaml_is_restored_when_version_recording_fails(tmp_path):
+def test_yaml_is_restored_when_version_recording_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     schema_dir = tmp_path / "schemas"
     schema_dir.mkdir()
     (schema_dir / "invoice.yaml").write_text(
@@ -517,7 +525,9 @@ def test_yaml_is_restored_when_version_recording_fails(tmp_path):
         )
         conn.commit()
 
-    with pytest.raises(Exception, match="synthetic migration failure"):
+    apply_runtime_config = Mock()
+    monkeypatch.setattr(LegacyVersionedConfigMigration, "apply_runtime_config", apply_runtime_config)
+    with pytest.raises(sqlite3.IntegrityError, match="synthetic migration failure"):
         initialize_database(config)
 
     with connect(config) as conn:
@@ -526,6 +536,37 @@ def test_yaml_is_restored_when_version_recording_fails(tmp_path):
             "SELECT 1 FROM schema_migrations WHERE version = 3"
         ).fetchone() is None
     assert config._config_path.read_bytes() == original
+    apply_runtime_config.assert_not_called()
+
+
+@pytest.mark.parametrize("existing", [
+    TARGET_VERSIONED_CONFIG_SCHEMA_VERSION, PROCESSING_QUEUE_SCHEMA_VERSION, SCHEMA_VERSION,
+])
+def test_existing_cutover_does_not_rerun_legacy_migration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, existing: int,
+) -> None:
+    config = _legacy_config(tmp_path)
+    _prepare_v2(config)
+    markers = (LEGACY_SCHEMA_VERSION, TARGET_VERSIONED_CONFIG_SCHEMA_VERSION,
+               PROCESSING_QUEUE_SCHEMA_VERSION, SCHEMA_VERSION)
+    with connect(config) as conn:
+        conn.executemany(
+            "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+            [(version, "original") for version in markers[1:] if version <= existing],
+        )
+        conn.commit()
+    run_legacy = Mock(side_effect=AssertionError("Legacy migration must be skipped"))
+    monkeypatch.setattr(LegacyVersionedConfigMigration, "run", run_legacy)
+    original_config = config._config_path.read_bytes()
+
+    initialize_database(config)
+
+    with connect(config) as conn:
+        actual = dict(conn.execute("SELECT version, applied_at FROM schema_migrations"))
+    assert set(markers) <= actual.keys()
+    assert actual[existing] == "original"
+    assert config._config_path.read_bytes() == original_config
+    run_legacy.assert_not_called()
 
 
 def test_partial_default_template_conflict_blocks_duplicate_import(tmp_path):

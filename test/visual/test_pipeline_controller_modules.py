@@ -106,8 +106,8 @@ def test_pipeline_template_loads_feature_entry_as_a_native_module() -> None:
     entry = (MODULE_ROOT / "index.js").read_text(encoding="utf-8")
 
     assert 'type="module"' in template
-    assert "/static/js/pipeline-config/index.js?v=r3-lookup-1" in template
-    assert 'import "../pipeline_config.js?v=r3-lookup-1";' in entry
+    assert "/static/js/pipeline-config/index.js?v=liteparse-backend-3" in template
+    assert 'import "../pipeline_config.js?v=liteparse-backend-3";' in entry
 
 
 def test_pipeline_api_owns_encoded_routes_and_request_methods() -> None:

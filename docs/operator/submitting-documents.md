@@ -98,6 +98,11 @@ finished. A file remaining there with no batch may indicate paused intake or
 an access problem. Check the agreed path and Reports, then ask the administrator;
 avoid repeatedly copying it or submitting it through the browser at the same time.
 
+If your team is participating in the workspace Nano pilot, place approved
+single-invoice PDFs in **watch_fts_liteparse_nano**. In **Reports**, confirm
+the batch used **LiteParse Invoice Review JSON v2** and follow it through
+Human Review. [Review the extracted values](reviewing-extracted-data.md)
+
 ## Choose the right settings
 
 The chosen version determines extraction fields, review requirements and outputs.

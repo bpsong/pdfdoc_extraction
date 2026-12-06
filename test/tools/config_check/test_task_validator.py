@@ -79,6 +79,12 @@ def _base_config() -> dict:
     }
 
 
+def test_valid_config_passes_task_import_checks(config_factory):
+    result = validate_tasks(config_factory.build_valid(), import_checks=True)
+
+    assert result.errors == []
+
+
 def test_pipeline_missing_task_reports_error():
     config = _base_config()
     config["pipeline"].append("missing_task")

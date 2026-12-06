@@ -84,16 +84,16 @@ class _UploadMultipartParser(MultiPartParser):
                 raise HTTPException(status_code=400, detail="Incomplete multipart upload")
             accepted = True
             return form
-        except MultiPartException as exc:
-            raise HTTPException(status_code=400, detail=exc.message) from exc
-        except MultipartParseError as exc:
-            # The parser reports its per-part limits through the same exception
-            # as malformed input. Keep the upload API's distinct 413 response.
-            if str(exc) == "Maximum header size exceeded":
-                raise HTTPException(status_code=413, detail="Multipart headers are too large") from exc
-            if str(exc) == "Maximum header count exceeded":
-                raise HTTPException(status_code=413, detail="Too many multipart headers") from exc
-            raise HTTPException(status_code=400, detail="Invalid multipart upload") from exc
+        except (MultiPartException, MultipartParseError) as exc:
+            # Starlette can wrap parser errors in a generic MultiPartException.
+            parser_error = exc.__cause__ if isinstance(exc, MultiPartException) else exc
+            if isinstance(parser_error, MultipartParseError):
+                if str(parser_error) == "Maximum header size exceeded":
+                    raise HTTPException(status_code=413, detail="Multipart headers are too large") from exc
+                if str(parser_error) == "Maximum header count exceeded":
+                    raise HTTPException(status_code=413, detail="Too many multipart headers") from exc
+                raise HTTPException(status_code=400, detail="Invalid multipart upload") from exc
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         finally:
             if not accepted:
                 # Starlette only closes these for selected parser errors. Include

@@ -1,54 +1,20 @@
 import io
 import os
-import builtins
-import types
-import uuid
-import shutil
-import time
-from pathlib import Path
-from typing import Any, cast, Optional, Dict
+from typing import Any, cast
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 from modules.file_processor import FileProcessor
 from modules.workflow_manager import WorkflowManager
-from modules import utils
-import modules.api_router as api_router
 
-# Input Handler and Watch/Upload PDF Validation tests merged.
-# Shared fixtures and helpers consolidated below so both test groups reuse them.
 
 class DummyConfig:
-    """
-    Unified DummyConfig that supports both construction styles used across
-    the original test files:
+    """Provide the flat configuration values used by FileProcessor tests."""
 
-    - test_input_handler.py used: DummyConfig(values_dict)
-      where values_dict maps config keys to values and exposes .get(key, default)
+    def __init__(self, values: dict[str, Any]) -> None:
+        self._values = values
 
-    - test_watch_and_upload_pdf_validation.py used: DummyConfig(watch_dir, processing_dir, web_upload_dir)
-
-    This unified implementation accepts either a single mapping dict or three positional
-    path-like arguments and exposes .get(key, default) for compatibility.
-    """
-    def __init__(self, *args):
-        if len(args) == 1 and isinstance(args[0], dict):
-            self._values = args[0]
-        elif len(args) == 3:
-            watch_dir, processing_dir, web_upload_dir = args
-            self._values = {
-                "watch_folder.dir": str(watch_dir),
-                "watch_folder.processing_dir": str(processing_dir),
-                "web.upload_dir": str(web_upload_dir),
-                "watch_folder.validate_pdf_header": True,
-            }
-        else:
-            # Allow constructing from explicit mapping keyword use elsewhere
-            self._values = {}
-
-    def get(self, key, default=None):
+    def get(self, key: str, default: Any = None) -> Any:
         return self._values.get(key, default)
 
 
@@ -233,65 +199,3 @@ def test_process_web_upload_supports_bytes_like_input(monkeypatch, tmp_dirs, con
     assert len(wf.calls) == 1
     with open(moved_path, "rb") as f:
         assert f.read(5) == b"%PDF-"
-
-
-def _build_test_app(tmp_upload_dir, monkeypatch, is_pdf_header_result=True):
-    # Build app with router and override get_dependencies to inject config and file_processor
-    app = FastAPI()
-    router = api_router.build_router()
-    app.include_router(router)
-
-    # Create dummy config and a fake FileProcessor with process_file method
-    cfg = DummyConfig("unused_watch", tmp_upload_dir.parent / "proc", tmp_upload_dir)
-    class FakeFileProcessor:
-        def __init__(self):
-            self.processed = []
-        def process_file(self, filepath, unique_id, source, original_filename=None):
-            self.processed.append({"filepath": filepath, "id": unique_id, "source": source, "original": original_filename})
-    fake_fp = FakeFileProcessor()
-
-    # Patch get_dependencies to return our injected instances (config, auth, status_mgr, workflow_mgr, file_processor)
-    def fake_get_deps():
-        # other values not used in upload endpoint can be None
-        return cfg, None, None, None, fake_fp
-    monkeypatch.setattr(api_router, "get_dependencies", fake_get_deps)
-
-    # Bypass authentication by overriding dependency used for get_current_user
-    app.dependency_overrides[api_router.get_current_user] = lambda: "testuser"
-
-    # Control is_pdf_header result
-    monkeypatch.setattr(utils, "is_pdf_header", lambda path, **kw: is_pdf_header_result)
-
-    return app, fake_fp
-
-
-def make_upload_payload(filename="test.pdf", data=b"%PDF-1.7 sample"):
-    # Use list-of-tuples form to satisfy TestClient typing and Pylance
-    return [("file", (filename, io.BytesIO(data), "application/pdf"))]
-
-
-def test_upload_endpoint_accepts_valid_pdf(tmp_path, monkeypatch):
-    upload_dir = tmp_path / "upload_ok"
-    upload_dir.mkdir()
-    app, fake_fp = _build_test_app(upload_dir, monkeypatch, is_pdf_header_result=True)
-    client = TestClient(app)
-
-    payload = make_upload_payload(data=b"%PDF-1.7 some content")
-    resp = client.post("/upload", files=payload, follow_redirects=False)
-    assert resp.status_code == 410
-    assert fake_fp.processed == []
-
-
-def test_upload_endpoint_rejects_invalid_pdf_and_removes_temp(tmp_path, monkeypatch):
-    upload_dir = tmp_path / "upload_bad"
-    upload_dir.mkdir()
-    app, fake_fp = _build_test_app(upload_dir, monkeypatch, is_pdf_header_result=False)
-    client = TestClient(app)
-
-    payload = make_upload_payload(data=b"NOT_A_PDF")
-    resp = client.post("/upload", files=payload)
-    assert resp.status_code == 410
-    # Ensure temporary files in upload_dir are removed (no lingering temp file)
-    files = list(upload_dir.iterdir())
-    # Assert there are no temp files matching pattern "_temp.pdf"
-    assert not any(p.name.endswith("_temp.pdf") for p in files)

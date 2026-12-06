@@ -19,6 +19,7 @@ from modules.services.pipeline_validation_service import (
     _iter_tasks,
 )
 import modules.services.pipeline_validation_service as validation_module
+import modules.services.task_catalog_service as catalog_module
 from modules.services.task_catalog_service import TaskCatalogService, _is_json_safe
 from modules.services.task_registry_service import ApprovedTaskRegistry
 from test.helpers_sqlite import TempConfig
@@ -91,8 +92,9 @@ def test_task_catalog_handles_discovery_and_configured_import_failures(
     source.write_text("class MissingTask:\n    pass\n", encoding="utf-8")
     monkeypatch.setattr(service.task_registry, "is_approved", lambda *args: True)
     monkeypatch.setattr(
-        "modules.services.task_catalog_service.importlib.import_module",
-        lambda name: (_ for _ in ()).throw(ImportError(f"cannot import {name}")),
+        catalog_module,
+        "importlib",
+        SimpleNamespace(import_module=Mock(side_effect=ImportError("cannot import task"))),
     )
 
     configured = service._configured_entries()
@@ -153,8 +155,9 @@ def test_task_catalog_configured_only_entries_cover_all_import_states(
 
     monkeypatch.setattr(service.task_registry, "is_approved", lambda *args: True)
     monkeypatch.setattr(
-        "modules.services.task_catalog_service.importlib.import_module",
-        lambda name: SimpleNamespace(ExampleTask=ExampleTask),
+        catalog_module,
+        "importlib",
+        SimpleNamespace(import_module=lambda name: SimpleNamespace(ExampleTask=ExampleTask)),
     )
     available = service._configured_only_entry(configured)
     assert available["import_status"] == "ok"
@@ -162,8 +165,9 @@ def test_task_catalog_configured_only_entries_cover_all_import_states(
     assert available["parameters"][0]["name"] == "count"
 
     monkeypatch.setattr(
-        "modules.services.task_catalog_service.importlib.import_module",
-        lambda name: (_ for _ in ()).throw(ImportError("missing")),
+        catalog_module,
+        "importlib",
+        SimpleNamespace(import_module=Mock(side_effect=ImportError("missing"))),
     )
     failed = service._configured_only_entry(configured)
     assert failed["import_status"] == "failed"
@@ -185,8 +189,9 @@ def test_task_catalog_discovery_skips_non_task_classes(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(service.task_registry, "is_approved", lambda *args: True)
     monkeypatch.setattr(
-        "modules.services.task_catalog_service.importlib.import_module",
-        lambda name: SimpleNamespace(NotAClass=object(), NotATask=object),
+        catalog_module,
+        "importlib",
+        SimpleNamespace(import_module=lambda name: SimpleNamespace(NotAClass=object(), NotATask=object)),
     )
     assert service._discover_standard_step_entries() == {}
 
@@ -196,8 +201,9 @@ def test_task_catalog_discovery_skips_non_task_classes(tmp_path, monkeypatch):
         raising=False,
     )
     monkeypatch.setattr(
-        "modules.services.task_catalog_service.importlib.import_module",
-        lambda name: SimpleNamespace(NotAClass=object, NotATask=object),
+        catalog_module,
+        "importlib",
+        SimpleNamespace(import_module=lambda name: SimpleNamespace(NotAClass=object, NotATask=object)),
     )
     assert service._discover_standard_step_entries() == {}
 

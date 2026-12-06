@@ -104,10 +104,27 @@ def test_create_split_pdf_copies_requested_pages(tmp_path):
     assert len(PdfReader(str(output)).pages) == 2
 
 
-def test_llamacloud_split_task_creates_children_and_artifacts(tmp_path):
+@pytest.mark.parametrize(("invoice_pages", "delivery_pages"), [
+    ([1, 2], [3, 4]),
+    ([4, 1, 2], [3]),
+])
+def test_llamacloud_split_task_creates_children_and_artifacts(
+    tmp_path: Path, invoice_pages: list[int], delivery_pages: list[int],
+) -> None:
     source = tmp_path / "bundle.pdf"
     split_dir = tmp_path / "split"
-    _write_pdf(source, 4)
+    writer = PdfWriter()
+    for page_number in range(1, 5):
+        writer.add_blank_page(width=100 + page_number, height=72)
+    with source.open("wb") as stream:
+        writer.write(stream)
+
+    class Adapter:
+        def split_pdf(self, file_path: str, categories: list[dict[str, str]]) -> SplitResult:
+            return SplitResult("synthetic-job", "completed", [
+                SplitSegment("invoice", "high", invoice_pages, min(invoice_pages), max(invoice_pages), {}),
+                SplitSegment("delivery_order", "medium", delivery_pages, min(delivery_pages), max(delivery_pages), {}),
+            ], {})
     config = TempConfig(
         tmp_path / "app.sqlite3",
         {"pipeline_secrets": {"test-api": "runtime-secret"}},
@@ -127,7 +144,7 @@ def test_llamacloud_split_task_creates_children_and_artifacts(tmp_path):
     task = LlamaCloudSplitTask(
         config_manager=config,
         enabled=True,
-        adapter=FakeSplitAdapter(),
+        adapter=Adapter(),
         categories=[{"name": "invoice"}, {"name": "delivery_order"}],
         split_dir=str(split_dir),
     )
@@ -152,26 +169,34 @@ def test_llamacloud_split_task_creates_children_and_artifacts(tmp_path):
         documents = DocumentRepository(conn)
         parent = documents.get(created["document"]["id"])
         children = documents.list_children(created["document"]["id"])
+        children.sort(key=lambda child: child["page_start"])
         parent_files = documents.list_files(created["document"]["id"])
         child_files = [documents.list_files(child["id"])[0] for child in children]
 
     assert parent is not None
     assert parent["status"] == "split_completed"
     assert any(file_record["file_type"] == "source_original" for file_record in parent_files)
-    assert [child["page_start"] for child in children] == [1, 3]
-    assert [child["page_end"] for child in children] == [2, 4]
+    expected_pages = [invoice_pages, delivery_pages]
+    assert [child["page_start"] for child in children] == [min(pages) for pages in expected_pages]
+    assert [child["page_end"] for child in children] == [max(pages) for pages in expected_pages]
     assert [child["split_category"] for child in children] == ["invoice", "delivery_order"]
     assert all(child["pipeline_template_id"] == template["id"] for child in children)
     assert all(child["pipeline_version_id"] == version["id"] for child in children)
     assert all(file_record["file_type"] == "split_pdf" for file_record in child_files)
     assert all(Path(file_record["file_path"]).exists() for file_record in child_files)
-    assert all(len(PdfReader(file_record["file_path"]).pages) == 2 for file_record in child_files)
+    for child, artifact, pages in zip(children, child_files, expected_pages, strict=True):
+        path = Path(artifact["file_path"])
+        assert str(path.resolve()) == artifact["file_path"] == child["file_path"]
+        assert [int(page.mediabox.width) for page in PdfReader(path).pages] == [
+            100 + number for number in pages
+        ]
+        assert json_loads(artifact["metadata_json"])["split_pages"] == pages
+        assert json_loads(child["metadata_json"])["split_pages"] == pages
 
     child_metadata = json_loads(children[0]["metadata_json"], {})
     assert child_metadata["root_document_id"] == created["document"]["id"]
     assert child_metadata["task_key"] == "split_documents"
     assert child_metadata["source_original_filename"] == "bundle.pdf"
-    assert child_metadata["split_pages"] == [1, 2]
     assert all(
         json_loads(file_record["metadata_json"], {}).get("task_key") == "split_documents"
         for file_record in child_files

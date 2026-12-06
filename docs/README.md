@@ -12,6 +12,9 @@ Choose the reading path that matches your work. **Operator** and **admin** are
 the application's two fixed accounts. Architect, developer and IT support are
 documentation audiences, not additional application roles.
 
+Root-level pages titled **Moved** preserve earlier filenames and section bookmarks.
+Follow their links to the maintained guides or dated records.
+
 | I need to… | Start here |
 | --- | --- |
 | Submit PDFs, check results or complete reviews | [Operator guide](operator/README.md) |

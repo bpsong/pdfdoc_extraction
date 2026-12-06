@@ -65,8 +65,8 @@ class ConfigFactory:
             },
             "tasks": {
                 "extract_metadata": {
-                    "module": "standard_step.extraction.extract_metadata",
-                    "class": "ExtractMetadata",
+                    "module": "standard_step.extraction.extract_pdf",
+                    "class": "ExtractPdfTask",
                     "params": {
                         "api_key": "llx-test-key",
                         "configuration_id": "cfg-test",
@@ -80,15 +80,15 @@ class ConfigFactory:
                 },
                 "store_json": {
                     "module": "standard_step.storage.store_metadata_as_json",
-                    "class": "StoreMetadataAsJsonTask",
+                    "class": "StoreMetadataAsJson",
                     "params": {
                         "data_dir": str(self.paths.data_dir),
                         "filename": "{supplier_name}_metadata.json",
                     },
                 },
                 "archive_pdf": {
-                    "module": "standard_step.housekeeping.archive_pdf",
-                    "class": "ArchivePdf",
+                    "module": "standard_step.archiver.archive_pdf",
+                    "class": "ArchivePdfTask",
                     "params": {
                         "archive_dir": str(self.paths.archive_dir),
                     },

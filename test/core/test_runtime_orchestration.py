@@ -584,6 +584,17 @@ def test_logging_role_path_preserves_absolute_destination(tmp_path):
     ) == tmp_path / "service.web-process.log"
 
 
+def test_invalid_log_level_falls_back_and_records_use_normalized_role() -> None:
+    config = DictConfig({"logging.log_level": "invalid"})
+    assert logging_config._configured_log_level(config) == (logging.INFO, "INVALID")
+
+    role = logging_config._normalize_process_role(" ../Worker: Queue ")
+    assert role == "worker-queue"
+    record = logging.LogRecord("test", logging.INFO, __file__, 1, "message", (), None)
+    assert logging_config._ProcessRoleFilter(role).filter(record)
+    assert getattr(record, "process_role") == "worker-queue"
+
+
 def test_logging_stream_wrapper_and_handler_tolerate_errors(monkeypatch):
     base = Mock()
     base.buffer = Mock()
@@ -613,9 +624,10 @@ def test_utf8_wrapper_initializes_and_keeps_buffer_open():
     assert raw.getvalue() == b"hello"
 
 
-def test_shutdown_manager_continues_after_cleanup_error():
-    ShutdownManager._instance = None
+def test_shutdown_manager_continues_after_cleanup_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ShutdownManager, "_instance", None)
     manager = ShutdownManager()
+    assert ShutdownManager() is manager
     calls = []
 
     def fail():
@@ -630,6 +642,8 @@ def test_shutdown_manager_continues_after_cleanup_error():
     manager.shutdown()
 
     assert calls == ["fail", "success"]
+    manager.shutdown()
+    assert calls == ["fail", "success", "fail", "success"]
 
 
 def test_file_processor_error_and_compatibility_paths(monkeypatch, tmp_path):

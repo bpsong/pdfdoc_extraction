@@ -26,11 +26,11 @@ is preserved unchanged for historical reference.
 
 <a id="visual-setup"></a>
 
-[Visual setup](admin/configuring-extraction.md)
+[Visual setup](admin/configuring-extraction.md#configure-liteparse--ollama)
 
 <a id="generic-parameter-example"></a>
 
-[Generic parameter example](admin/configuring-extraction.md)
+[Generic parameter example](reference/tasks/liteparse-extraction.md#manifest-extraction-example)
 
 <a id="review-and-source-evidence"></a>
 

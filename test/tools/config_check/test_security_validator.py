@@ -75,7 +75,7 @@ class TestSecurityValidator(unittest.TestCase):
         config = {
             "tasks": {
                 "store_data": {
-                    "module": "standard_step.storage.store_json",
+                    "module": "standard_step.storage.store_metadata_as_json",
                     "params": {
                         "data_dir": "../../../sensitive/data",
                         "filename": "output.json"
@@ -134,7 +134,7 @@ class TestSecurityValidator(unittest.TestCase):
         config = {
             "tasks": {
                 "malicious_task": {
-                    "module": "standard_step.storage.store_file",
+                    "module": "standard_step.storage.store_file_to_localdrive",
                     "params": {
                         "files_dir": "/tmp; rm -rf /",
                         "filename": "output|cat /etc/passwd"
@@ -208,7 +208,7 @@ class TestSecurityValidator(unittest.TestCase):
         config = {
             "tasks": {
                 "store_data": {
-                    "module": "standard_step.storage.store_json",
+                    "module": "standard_step.storage.store_metadata_as_json",
                     "params": {
                         "data_dir": "../uploads",
                         "filename": "\\..\\output.json"
@@ -248,7 +248,7 @@ class TestSecurityValidator(unittest.TestCase):
                     }
                 },
                 "store_data": {
-                    "module": "standard_step.storage.store_json",
+                    "module": "standard_step.storage.store_metadata_as_json",
                     "params": {
                         "data_dir": "./output",
                         "filename": "result.json"
@@ -276,7 +276,7 @@ class TestSecurityValidator(unittest.TestCase):
             },
             "tasks": {
                 "store_data": {
-                    "module": "standard_step.storage.store_json",
+                    "module": "standard_step.storage.store_metadata_as_json",
                     "params": {
                         "data_dir": "../output"  # Warning: unsafe relative path
                     }

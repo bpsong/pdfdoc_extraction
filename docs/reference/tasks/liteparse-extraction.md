@@ -11,11 +11,10 @@
 `standard_step.extraction.liteparse_extract.LiteParseExtractTask` is an approved
 standard task for configurable local PDF extraction. It follows the shared task
 contract, persists provider-neutral results and fields in SQLite, and works with
-the existing review gate and JSON/CSV storage tasks. It does not import code from
-the `experimentd` benchmark.
+the existing review gate and JSON/CSV storage tasks.
 
-LiteParse reads embedded text from generated PDFs and uses local Tesseract OCR
-for scanned pages. One Ollama request structures the selected document's text
+LiteParse reads embedded text from generated PDFs and uses the configured local
+OCR backend when it needs to recognize text in images. One Ollama request structures the selected document's text
 and word coordinates. The default model is `qwen3.5:9b-q4_K_M`; another installed
 instruction model may be configured. The model must be a downloaded local GGUF;
 cloud-backed Ollama models are rejected before document text is submitted.
@@ -34,7 +33,8 @@ environment proxies and remote OCR servers are disabled.
 | `ollama_host` | `http://127.0.0.1:11434` | Local Ollama base URL |
 | `model` | `qwen3.5:9b-q4_K_M` | Installed Ollama model |
 | `ocr_enabled` | `true` | Enable local OCR when needed |
-| `ocr_language` | `eng` | Tesseract language(s); corresponding data must be installed |
+| `ocr_backend` | `tesseract` | Explicitly select `tesseract` or `ocria-nano`. Existing definitions without the setting resolve to Tesseract. |
+| `ocr_language` | `eng` | Text. Use a non-empty language when Tesseract OCR is enabled and install the corresponding language data. With Nano or OCR disabled, the text may be empty. Nano selects scripts automatically. |
 | `target_pages` | Empty | All source pages, or one-based ranges such as `1-3,5` |
 | `dpi` | `300` | Local OCR rendering resolution, 72–600 |
 | `num_ctx` | `32768` | Ollama context allowance |
@@ -48,6 +48,65 @@ table. Up to 100 top-level fields are supported. String choices, schema ordering
 and ISO date normalization use shared validation and normalization helpers.
 Aliases describe labels/output names; configured field keys remain stable for
 review and downstream tasks.
+
+New steps added in the pipeline editor explicitly select OCRia-nano. To
+switch an existing step, change **OCR backend** in its draft and publish a
+new pipeline version after provisioning the model on the worker.
+Portable definitions can set `"ocr_backend": "ocria-nano"` in the task parameters.
+The Tesseract dropdown offers `eng`, `chi_sim`, `msa`, `tam`, `eng+chi_sim`,
+`eng+msa` and `eng+tam`. **Other / custom** accepts other installed codes
+and `+`-separated combinations. The saved `ocr_language` remains available
+when selecting Tesseract again.
+[Required language packs](../../it-support/installation-and-provider-setup.md#tesseract-language-packs)
+With `ocr_enabled: false`, the task reads embedded text without requiring OCR assets.
+With Nano OCR enabled, an image-bearing page that yields zero usable words
+fails extraction before text is sent to Ollama. Blank PDF pages without images
+are allowed alongside readable pages.
+Extraction metadata records the configured backend, OCR-enabled flag, LiteParse
+version, and Nano package version when enabled. The backend identifies the
+configuration for the attempt. Individual pages can still use embedded text.
+[Worker setup](../../it-support/installation-and-provider-setup.md#liteparse-with-ollama)
+· [Pilot and rollback](../../it-support/deployment-and-upgrades.md#pilot-and-roll-back-liteparse-ocr)
+
+### Manifest extraction example
+
+Use this JSON fragment for the LiteParse task parameters. A string preserves
+leading zeros in the printed manifest number. The destination groups two fields,
+and each package becomes a row. If a review gate follows extraction, use the
+same field keys and compatible types in the published review form. Select a
+model installed on the deployment.
+
+```json
+{
+  "model": "qwen3.5:9b-q4_K_M",
+  "document_instructions": "Extract the manifest reference, destination and every package row in source order. Preserve printed identifiers and quantities.",
+  "fields": {
+    "reference": {
+      "type": "str",
+      "alias": "Manifest reference",
+      "description": "Printed manifest reference, including leading zeros."
+    },
+    "destination": {
+      "type": "Dict[str, Any]",
+      "alias": "Destination",
+      "object_fields": {
+        "name": {"type": "str", "alias": "Name"},
+        "city": {"type": "Optional[str]", "alias": "City"}
+      }
+    },
+    "packages": {
+      "type": "List[Any]",
+      "is_table": true,
+      "alias": "Packages",
+      "item_fields": {
+        "description": {"type": "str", "alias": "Description"},
+        "quantity": {"type": "Optional[float]", "alias": "Quantity"},
+        "unit": {"type": "Optional[str]", "alias": "Unit"}
+      }
+    }
+  }
+}
+```
 
 ## Review and source evidence
 
@@ -154,6 +213,8 @@ resume uses the pinned pipeline/form versions and final persisted values.
 | LiteParse is not installed | Install the pinned runtime requirements with the repository virtual environment; use that environment for application startup too. |
 | Local Ollama is unavailable or timed out | Check the separately running server, loopback host, installed model and timeout. |
 | Model is missing or cloud-backed | Use `ollama list` to confirm the exact downloaded local GGUF tag. The task rejects cloud tags before submitting parsed text. |
+| OCRia-nano model 1.0.1 is missing or incomplete | Verify the local package under the processing account, including its ONNX Runtime. Install the pinned package before retrying the same version. |
+| OCRia-nano returned no usable text on an image-bearing page | Check the reported source page for sideways or unreadable text. Correct the scan before retrying. Exclude the page with `target_pages` if it contains no required information. |
 | PDF parse/OCR fails | Check that the selected pages exist, the PDF is readable and local OCR/language data work. A missing text layer with OCR disabled cannot produce scanned-page evidence. |
 | Input or context budget exceeded | Select the relevant pages or raise limits within available memory. The task does not silently discard evidence. |
 | Incomplete/token-limited output | Increase `num_predict` while keeping it below `num_ctx`, or select fewer relevant pages. |
@@ -174,6 +235,22 @@ for validation finding codes and constraints.
 
 The integration tests use synthetic documents and mock inference while retaining
 real SQLite pipeline publication, review pause/resume and JSON artifact handling.
+
+With the pinned Nano package installed in the test account's model cache,
+run the opt-in check for real OCR text and word boxes in PDF points:
+
+```powershell
+$env:DOCFLOW_TEST_NANO_OCR='1'
+.\.venv\Scripts\python.exe -m pytest -q test\extraction\test_liteparse_extract.py -k real_nano_ocr
+Remove-Item Env:DOCFLOW_TEST_NANO_OCR
+```
+
+The test scans a generated raster PDF using the local model. It needs neither
+Ollama nor customer files. Package provisioning is covered in worker setup.
+
+The Nano pilot also exercised the live watch folder with a synthetic scan.
+The v2 run used Nano, entered required review, and wrote reviewer corrections
+to the registered JSON. [Workspace pilot and rollback](../../it-support/deployment-and-upgrades.md#workspace-liteparse-invoice-pilot)
 
 See [production pipeline validation](../../history/validation/liteparse-pipeline-2026-10-04.md) for the
 six-invoice visual run, original extraction accuracy, manual review corrections

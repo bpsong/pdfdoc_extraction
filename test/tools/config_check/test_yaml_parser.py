@@ -184,7 +184,7 @@ class TestYAMLParser:
                   type: "str"
           store_json:
             module: "standard_step.storage.store_metadata_as_json"
-            class: "StoreMetadataAsJsonTask"
+            class: "StoreMetadataAsJson"
             params:
               data_dir: "./output"
               filename: "{supplier_name}_metadata.json"

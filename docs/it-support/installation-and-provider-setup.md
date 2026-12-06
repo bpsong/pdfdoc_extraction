@@ -64,16 +64,69 @@ See [GLM-OCR parameters and limits](../reference/tasks/glm-ocr-extraction.md).
 
 ## LiteParse with Ollama
 
-The runtime requirements include the parser integration. Prepare a local
-Ollama model and working Tesseract OCR with the language data named by the
-pipeline's `ocr_language`. Embedded text uses parsing; scanned pages need OCR.
-Check the parser/OCR from the deployment account with a synthetic scanned PDF.
-Missing language data needs installation through the approved local OCR setup.
+Install the pinned runtime requirements, which include LiteParse 2.22.0.
+Prepare a local Ollama model and provision the OCR backend used by the
+pipeline. For Tesseract, install the language data named by `ocr_language`.
+Pipelines without an explicit backend use Tesseract.
 
 ```powershell
 ollama pull qwen3.5:9b-q4_K_M
 ollama list
 ```
+
+### Tesseract language packs
+
+The Pipeline Editor offers these Singapore presets. Each code requires its
+corresponding `.traineddata` file in the Tesseract language-data directory used
+by the processing worker.
+
+| Dropdown choice | Required language packs |
+| --- | --- |
+| English (default) | `eng` |
+| Chinese (Simplified) | `chi_sim` |
+| Malay | `msa` |
+| Tamil | `tam` |
+| English + Chinese (Simplified) | `eng`, `chi_sim` |
+| English + Malay | `eng`, `msa` |
+| English + Tamil | `eng`, `tam` |
+
+From a shell using the processing worker's account and Tesseract settings,
+run `tesseract --list-langs` to check which packs the installation can see.
+The dropdown is a list of presets. Verify that every code in a bilingual
+selection or a `+`-separated custom setting appears in that output. Then run
+a synthetic scan containing the actual language or language combination
+through the published pipeline.
+[Admin language selection](../admin/configuring-extraction.md#configure-liteparse--ollama)
+
+### OCRia-nano model
+
+For a Nano pipeline, run the following from the deployment directory as the
+Windows account that runs the supervisor and worker. LiteParse installs the
+pinned model and its ONNX Runtime in that account's local cache.
+
+```powershell
+.\.venv\Scripts\lit.exe models pull ocria-nano@1.0.1
+.\.venv\Scripts\lit.exe models list
+```
+
+The Nano weights use the modified OpenRAIL license provided as `LICENSE` in
+the package directory. For an offline host, use an approved transfer of the
+complete installed `%LOCALAPPDATA%\liteparse\models\ocria-nano` directory
+from a connected Windows host with the same architecture. Preserve its
+manifest, weights, license and nested `runtime` directory. Copy it into the
+worker account's corresponding cache location and verify it there. Supplying
+only weights to the local installer can still trigger a runtime download.
+Installation takes place before processing. The extraction task only reads
+available local assets. [LiteParse model commands](https://developers.llamaindex.ai/liteparse/cli-reference/#lit-models) · [Nano model and licensing](https://www.llamaindex.ai/blog/introducing-ocria-nano-1)
+
+Verify a synthetic scan through the configured backend under the deployment
+account. Restart the supervisor and repeat the check. Include a native-text PDF
+with OCR disabled in the verification.
+
+After a host restart, confirm the local Ollama server is listening and
+`ollama list` shows the configured model before resuming Nano intake.
+Check the worker account's model cache again if the service identity changes.
+[Workspace pilot settings](deployment-and-upgrades.md#workspace-liteparse-invoice-pilot)
 
 Downloads may require internet access during setup. LiteParse runtime accepts
 only credential-free HTTP loopback Ollama endpoints and local GGUF models;

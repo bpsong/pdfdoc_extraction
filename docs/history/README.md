@@ -22,6 +22,7 @@ Use [current documentation](../README.md) for procedures.
 ## Validation and measurements
 
 - [Manual split validation, 2026-10-07](validation/manual-split-2026-10-07.md)
+- [Expanded local invoice comparison, 2026-10-04](validation/expanded-local-invoice-comparison-2026-10-04.md)
 - [LiteParse pipeline validation, 2026-10-04](validation/liteparse-pipeline-2026-10-04.md)
 - [Performance measurement, 2026-09-29](benchmarks/performance-2026-09-29.md)
 - [Admin navigation audit, 2026-07-03](audits/admin-navigation-2026-07-03/audit.md)

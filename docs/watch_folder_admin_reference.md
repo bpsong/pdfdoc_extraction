@@ -26,7 +26,7 @@ is preserved unchanged for historical reference.
 
 <a id="pipeline-archiving-and-history-cleanup"></a>
 
-[Pipeline archiving and history cleanup](admin/managing-watch-folders.md)
+[Pipeline archiving and history cleanup](admin/archiving-and-retention.md#pause-linked-watch-folders)
 
 <a id="persistence-and-revisions"></a>
 

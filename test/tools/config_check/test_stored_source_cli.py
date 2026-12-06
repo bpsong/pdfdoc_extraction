@@ -37,8 +37,8 @@ def _stored_context(tmp_path: Path):
         },
         "tasks": {
             "extract_metadata": {
-                "module": "standard_step.extraction.extract_metadata",
-                "class": "ExtractMetadata",
+                "module": "standard_step.extraction.extract_pdf",
+                "class": "ExtractPdfTask",
                 "params": {
                     "api_key": {"$secret": "extract-api"},
                     "configuration_id": "synthetic-config",
@@ -49,15 +49,15 @@ def _stored_context(tmp_path: Path):
             },
             "store_json": {
                 "module": "standard_step.storage.store_metadata_as_json",
-                "class": "StoreMetadataAsJsonTask",
+                "class": "StoreMetadataAsJson",
                 "params": {
                     "data_dir": str(tmp_path / "data"),
                     "filename": "{supplier}_metadata.json",
                 },
             },
             "archive_pdf": {
-                "module": "standard_step.housekeeping.archive_pdf",
-                "class": "ArchivePdf",
+                "module": "standard_step.archiver.archive_pdf",
+                "class": "ArchivePdfTask",
                 "params": {"archive_dir": str(tmp_path / "archive")},
             },
         },

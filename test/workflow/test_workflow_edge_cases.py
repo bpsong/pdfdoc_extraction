@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
+import modules.workflow_loader as workflow_module
 from modules.base_task import BaseTask
 from modules.exceptions import TaskError, TaskSetupError
 from modules.workflow_loader import WorkflowLoader
@@ -69,16 +70,18 @@ def test_import_task_class_rejects_non_task_and_import_errors(tmp_path, monkeypa
         lambda *args: None,
     )
     monkeypatch.setattr(
-        "modules.workflow_loader.importlib.import_module",
-        lambda name: SimpleNamespace(NotATask=object),
+        workflow_module,
+        "importlib",
+        SimpleNamespace(import_module=Mock(return_value=SimpleNamespace(NotATask=object))),
     )
 
     with pytest.raises(TaskSetupError):
         loader._import_task_class("approved.module", "NotATask")
 
     monkeypatch.setattr(
-        "modules.workflow_loader.importlib.import_module",
-        Mock(side_effect=ImportError("missing")),
+        workflow_module,
+        "importlib",
+        SimpleNamespace(import_module=Mock(side_effect=ImportError("missing"))),
     )
     with pytest.raises(TaskSetupError):
         loader._import_task_class("approved.module", "Missing")

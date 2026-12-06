@@ -27,12 +27,12 @@ def _capture_stdout_lines(capsys: pytest.CaptureFixture[str]) -> list[str]:
 
 def _extract_json_payload(lines: list[str]) -> str:
     """Extract a JSON payload from captured stdout lines."""
-    joined = "\n".join(lines)
-    start = joined.find("{")
-    end = joined.rfind("}")
-    if start == -1 or end == -1 or end <= start:
-        raise AssertionError("Expected JSON payload in stdout but none was found.")
-    return joined[start : end + 1]
+    try:
+        start = lines.index("{")
+        end = lines.index("}", start + 1)
+    except ValueError as exc:
+        raise AssertionError("Expected a JSON object in stdout.") from exc
+    return "\n".join(lines[start : end + 1])
 
 
 class TestRuntimeFileValidator:
@@ -91,7 +91,7 @@ class TestReferenceFileValidation:
             "tasks": {
                 "extract_pdf": {
                     "module": "standard_step.extraction.extract_pdf",
-                    "class": "ExtractPdf",
+                    "class": "ExtractPdfTask",
                     "params": {"api_key": "test"}
                 }
             }
@@ -108,7 +108,7 @@ class TestReferenceFileValidation:
             "tasks": {
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": "missing.csv"
                     }
@@ -133,7 +133,7 @@ class TestReferenceFileValidation:
             "tasks": {
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": "reference.csv"
                     }
@@ -156,7 +156,7 @@ class TestReferenceFileValidation:
             "tasks": {
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": "reference.csv"
                     }
@@ -182,7 +182,7 @@ class TestReferenceFileValidation:
             "tasks": {
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": "reference.csv"
                     }
@@ -578,7 +578,7 @@ class TestCheckFilesFlagIntegration:
             "tasks": {
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": "missing.csv"
                     }
@@ -629,7 +629,7 @@ class TestCheckFilesFlagIntegration:
             "tasks": {
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": "reference.csv",
                         "update_field": "missing_field",
@@ -668,7 +668,7 @@ class TestCheckFilesFlagIntegration:
             "tasks": {
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": "missing.csv",
                         "update_field": "status",
@@ -722,8 +722,8 @@ class TestCheckFilesFlagIntegration:
         overrides = {
             "tasks": {
                 "extract_metadata": {
-                    "module": "standard_step.extraction.extract_metadata",
-                    "class": "ExtractMetadata",
+                    "module": "standard_step.extraction.extract_pdf",
+                    "class": "ExtractPdfTask",
                     "params": {
                         "api_key": "llx-test-key",
                         "configuration_id": "cfg-test",
@@ -737,7 +737,7 @@ class TestCheckFilesFlagIntegration:
                 },
                 "update_reference": {
                     "module": "standard_step.rules.update_reference",
-                    "class": "UpdateReference",
+                    "class": "UpdateReferenceTask",
                     "params": {
                         "reference_file": str(csv_file),
                         "update_field": "status",

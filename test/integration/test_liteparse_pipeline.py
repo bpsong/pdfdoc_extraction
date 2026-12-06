@@ -1,7 +1,10 @@
-"""Versioned local extraction, review pause/resume and registered JSON output."""
+"""Versioned local extraction, review pause/resume and registered outputs."""
 
+import csv
+from importlib.metadata import version as distribution_version
 from pathlib import Path
 import json
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -14,9 +17,7 @@ from modules.services.pipeline_template_service import PipelineTemplateService
 from modules.services.review_schema_version_service import ReviewSchemaVersionService
 from modules.services.startup_migration_service import initialize_database
 from modules.workflow_manager import WorkflowManager
-from standard_step.extraction.liteparse_adapter import (
-    LiteParseExtractionResult, LiteParseOllamaAdapter,
-)
+from standard_step.extraction.liteparse_adapter import DEFAULTS, LiteParseOllamaAdapter
 from test.helpers_sqlite import TempConfig
 from test.integration.test_glm_ocr_pipeline import (
     _NoopCleanupTask, _complete_review, _ingest_upload,
@@ -37,9 +38,11 @@ SCHEMA = {"fields": {
 }}
 
 
+@pytest.mark.parametrize("backend", [None, "ocria-nano"])
 @pytest.mark.parametrize("review_required", [True, False])
-def test_versioned_generic_task_persists_reviews_resumes_and_exports_json(
+def test_versioned_generic_task_persists_reviews_resumes_and_exports(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, review_required: bool,
+    backend: str | None,
 ) -> None:
     config = TempConfig(tmp_path / "test.sqlite3", {
         "watch_folder": {"processing_dir": str(tmp_path / "processing")},
@@ -69,7 +72,14 @@ def test_versioned_generic_task_persists_reviews_resumes_and_exports_json(
                          "data_dir": str(output), "filename": "{id}",
                          "extraction": {"fields": FIELDS},
                      }},
+            "csv": {"module": "standard_step.storage.store_metadata_as_csv",
+                    "class": "StoreMetadataAsCsv", "params": {
+                        "data_dir": str(output), "filename": "{id}",
+                        "extraction": {"fields": FIELDS},
+                    }},
         }
+        if backend is not None:
+            tasks["local"]["params"]["ocr_backend"] = backend
         if not review_required:
             tasks.pop("review")
         pipelines = PipelineTemplateService(conn)
@@ -84,16 +94,22 @@ def test_versioned_generic_task_persists_reviews_resumes_and_exports_json(
 
     calls = []
 
-    def extract(adapter: Any, pdf: Path, fields: dict, instructions: str) -> LiteParseExtractionResult:
-        calls.append(fields)
-        return LiteParseExtractionResult(
-            {"reference": "0007", "entries": [{"quantity": 2.5}]},
-            {"reference": {"pages": [1], "box_usage": "diagnostic_only"},
-             "entries": {"pages": [1], "box_usage": "diagnostic_only"}},
-            {"provider": "liteparse_ollama", "confidence_available": False},
-        )
+    def parse(adapter: LiteParseOllamaAdapter, pdf: Path) -> Any:
+        calls.append(adapter.options["ocr_backend"])
+        item = SimpleNamespace(text="0007 2.5", words=[], x=10, y=20, width=80, height=11)
+        page = SimpleNamespace(page_num=1, width=600, height=800, text=item.text,
+                               text_items=[item], complexity=None)
+        return SimpleNamespace(pages=[page], page_errors=[], total_pages=1)
 
-    monkeypatch.setattr(LiteParseOllamaAdapter, "extract", extract)
+    def request(adapter: LiteParseOllamaAdapter, route: str, payload: Any = None) -> dict:
+        if route == "/api/tags":
+            return {"models": [{"name": DEFAULTS["model"], "details": {"format": "gguf"}}]}
+        data = {"reference": {"value": "0007", "source_ids": ["p1_e0"]},
+                "entries": [{"quantity": {"value": 2.5, "source_ids": ["p1_e0"]}}]}
+        return {"done": True, "done_reason": "stop", "message": {"content": json.dumps(data)}}
+
+    monkeypatch.setattr(LiteParseOllamaAdapter, "_parse", parse)
+    monkeypatch.setattr(LiteParseOllamaAdapter, "_request", request)
     pdf = tmp_path / "manifest.pdf"
     pdf.write_bytes(b"%PDF-1.4\n% synthetic")
     batch = _ingest_upload(config, version["id"], pdf)
@@ -109,12 +125,17 @@ def test_versioned_generic_task_persists_reviews_resumes_and_exports_json(
         files = DocumentRepository(conn).list_files(document["id"])
     assert result is not None
     assert result["provider"] == "liteparse_ollama"
+    metadata = json_loads(result["metadata_json"])
+    assert metadata["ocr_backend"] == (backend or "tesseract")
+    assert metadata["ocr_enabled"] is True
+    assert metadata["liteparse_version"] == distribution_version("liteparse")
+    assert metadata.get("ocr_model_version") == ("1.0.1" if backend else None)
     assert all(field["confidence"] is None for field in fields)
     assert json_loads(result["data_json"], {})["entries"] == [{"quantity": 2.5}]
     if review_required:
         assert review is not None
         assert all(field["requires_review"] for field in fields)
-        assert not any(file["file_type"] == "export_json" for file in files)
+        assert not any(file["file_type"] in {"export_json", "export_csv"} for file in files)
         _, completed = _complete_review(config, document["id"], {"reference": "REVIEWED"})
         assert completed["resume_triggered"] is True
     else:
@@ -127,7 +148,13 @@ def test_versioned_generic_task_persists_reviews_resumes_and_exports_json(
     exported = json.loads(Path(artifact["file_path"]).read_text(encoding="utf-8"))
     assert exported == {"Reference": "REVIEWED" if review_required else "0007",
                         "Entries": [{"quantity": 2.5}]}
-    assert len(calls) == 1
+    csv_artifact = next(file for file in files if file["file_type"] == "export_csv")
+    with Path(csv_artifact["file_path"]).open(encoding="utf-8-sig", newline="") as handle:
+        assert list(csv.DictReader(handle)) == [
+            {"Reference": "REVIEWED" if review_required else "0007", "item_Quantity": "2.5"},
+        ]
+    # Review resumes at storage. Rerunning extraction would risk losing corrections.
+    assert calls == [backend or "tesseract"]
     assert final is not None
     assert final["status"] == "completed"
     assert all(run["pipeline_version_id"] == version["id"] for run in runs)
