@@ -187,6 +187,8 @@ def test_editor_publication_drives_operator_upload_review_and_exports(tmp_path: 
         expect(page.locator("#review-pdf-body canvas")).to_be_visible()
         capture_lookup(page, "published-lookup-accepted", directory=EVIDENCE.with_name("r3-phase6"))
 
+    with offline_invoice_workflows():
+        assert ProcessingWorker(config).run_once()
     assert_lookup_exports(config, document_id, version_id, tmp_path / "exports", source.read_bytes(),
                           {**INVOICE, "supplier_id": "00042"}, filename_value="00042")
     assert reference.read_bytes() == AMBIGUOUS_REGISTER

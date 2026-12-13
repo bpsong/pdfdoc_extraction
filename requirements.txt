@@ -7,7 +7,7 @@ python-jose==3.5.0
 PyYAML==6.0.4
 ruamel.yaml==0.19.1
 prefect==3.9.6
-llama-cloud==2.20.0
+llama-cloud==2.21.0
 liteparse==2.22.0
 pypdf==7.2.0
 ollama==0.6.5

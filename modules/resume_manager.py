@@ -14,6 +14,7 @@ from modules.services.csv_reference_lookup import lookup_inputs
 from modules.services.lookup_decision_service import LookupConflictError, merge_lookup_values
 from modules.services.lookup_pipeline_validation import active_lookup_configs
 from modules.services.lookup_review_service import LookupReviewService, lookup_nanoid
+from modules.services.processing_lease import ProcessingLease
 from modules.workflow_loader import WorkflowLoader
 
 
@@ -23,16 +24,21 @@ class ResumeManager:
     def __init__(self, config_manager: ConfigManager) -> None:
         self.config_manager = config_manager
 
-    def resume_document(self, document_id: str, user: str | None = None) -> bool:
+    def resume_document(
+        self, document_id: str, user: str | None = None, *,
+        lease: ProcessingLease | None = None,
+    ) -> bool:
         """Resume a document after review without duplicating downstream work."""
         with managed_connect(self.config_manager) as conn, atomic_transaction(conn, immediate=True):
+            if lease:
+                lease.check(conn)
             documents = DocumentRepository(conn)
             extractions = ExtractionRepository(conn)
             task_runs = TaskRunRepository(conn)
             document = documents.get(document_id)
             if document is None:
                 return False
-            if document.get("status") != "review_completed":
+            if document.get("status") != ("resuming" if lease else "review_completed"):
                 return False
             if not document.get("pipeline_version_id"):
                 return False
@@ -109,7 +115,7 @@ class ResumeManager:
                         )
                 except LookupConflictError:
                     return False
-            if not documents.claim_review_resume(document_id):
+            if lease is None and not documents.claim_review_resume(document_id):
                 return False
             context["resumed_by"] = user
             context["start_task_index"] = next_index
@@ -122,6 +128,7 @@ class ResumeManager:
             definition=executable.definition,
             pipeline_version_id=executable.version_id,
             pipeline_template_id=executable.template_id,
+            lease=lease,
         )
         flow_func = loader.load_workflow(start_task_index=next_index)
         if flow_func is None:
@@ -132,12 +139,14 @@ class ResumeManager:
         try:
             final_context = flow_func(context)
         except Exception:
+            if lease:
+                raise
             with managed_connect(self.config_manager) as conn:
                 WorkflowStateService(conn).transition_document(document_id, "failed", reason="review_resume_failed")
             raise
         if isinstance(final_context, dict) and final_context.get("pipeline_state") == "fan_out":
             from modules.workflow_manager import WorkflowManager
-            WorkflowManager(self.config_manager)._trigger_child_workflows(final_context)
+            WorkflowManager(self.config_manager, lease=lease)._trigger_child_workflows(final_context)
         return True
 
     def _build_resume_context(

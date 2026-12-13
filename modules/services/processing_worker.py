@@ -11,6 +11,7 @@ from modules.config_protocol import ConfigProvider
 from modules.db.connection import immediate_transaction, json_loads, managed_connect
 from modules.db.repositories import BatchRepository, JobClaim, ProcessingJobRepository, ReviewRepository
 from modules.file_processor import FileProcessor
+from modules.resume_manager import ResumeManager
 from modules.services.processing_lease import JobClaimLost, ProcessingLease
 from modules.services.processing_job_service import ProcessingJobService
 from modules.services.runtime_health_service import RuntimeHealthReporter
@@ -51,34 +52,78 @@ class ProcessingWorker:
         """Claim and process one job, returning whether work was claimed."""
         with managed_connect(self.config) as conn, immediate_transaction(conn):
             ProcessingJobService(conn).recover_expired()
-            job = ProcessingJobRepository(conn).claim_next(
+            jobs = ProcessingJobRepository(conn)
+            job = jobs.claim_next(
                 worker_id=self.worker_id, lease_expires_at=ProcessingLease.deadline(self.lease_seconds),
             )
             if job is None:
                 return False
             document_id = str(job["document_id"])
             claim = JobClaim(str(job["id"]), self.worker_id, int(job["attempt_count"]))
-            if claim.attempt_count > 1:
+            document = None
+            if not job["review_item_id"] and jobs.has_review_continuation(document_id):
+                # Initial work already reached a committed approval checkpoint.
+                jobs.mark_completed(claim)
+                return True
+            if not job["review_item_id"] and claim.attempt_count > 1:
                 review = ReviewRepository(conn).find_latest_for_document(document_id, review_kind="extraction")
                 metadata = json_loads(review.get("metadata_json"), {}) if review else {}
                 if metadata.get("lookup_scope") or metadata.get("lookup_pipeline_gate"):
-                    # The lookup gate committed the review and its paused task before the old worker died.
-                    ProcessingJobRepository(conn).mark_completed(claim)
+                    # The review checkpoint already committed before the previous worker exited.
+                    jobs.mark_completed(claim)
                     return True
-            document = WorkflowStateService(conn).transition_document(
-                document_id, "processing", reason="processing_job_claimed",
-            )
+            if not job["review_item_id"]:
+                document = WorkflowStateService(conn).transition_document(
+                    document_id, "processing", reason="processing_job_claimed",
+                )
 
         lease = ProcessingLease(self.config, claim, self.lease_seconds)
         if self.health_reporter is not None:
             self.health_reporter.set_status("busy", {"job_id": claim.job_id})
         try:
             with lease.maintain():
-                self._execute(job, document, lease)
+                if document is None:
+                    self._continue_review(job, lease)
+                else:
+                    self._execute(job, document, lease)
         finally:
             if self.health_reporter is not None and not self.stop_event.is_set():
                 self.health_reporter.set_status("ready")
         return True
+
+    def _continue_review(self, job: dict[str, Any], lease: ProcessingLease) -> None:
+        """Run a queued review once it can safely enter the pinned workflow."""
+        failure = "review_resume_failed"
+        try:
+            with managed_connect(self.config) as conn, immediate_transaction(conn):
+                lease.check(conn)
+                service = ProcessingJobService(conn)
+                jobs = ProcessingJobRepository(conn)
+                review = service.active_review_continuation(job)
+                if review is None:
+                    # A prior attempt already reached a durable workflow outcome.
+                    jobs.mark_completed(lease.claim)
+                    return
+                if service.continuation_task_runs(job):
+                    failure = "review_resume_interrupted_after_task_start"
+                    if jobs.mark_failed(lease.claim, error=failure):
+                        service.fail_review_continuation(job, failure)
+                    return
+                user = json_loads(review["metadata_json"], {}).get("completed_by")
+            resumed = ResumeManager(self.config).resume_document(job["document_id"], user, lease=lease)
+            with managed_connect(self.config) as conn, immediate_transaction(conn):
+                lease.check(conn)
+                if resumed and ProcessingJobService(conn).active_review_continuation(job) is None:
+                    ProcessingJobRepository(conn).mark_completed(lease.claim)
+                    return
+        except JobClaimLost:
+            return
+        except Exception:
+            logger.error("Review continuation failed: job_id=%s", lease.claim.job_id)
+
+        with managed_connect(self.config) as conn, immediate_transaction(conn):
+            if ProcessingJobRepository(conn).mark_failed(lease.claim, error=failure):
+                ProcessingJobService(conn).fail_review_continuation(job, failure)
 
     def _execute(
         self, job: dict[str, Any], document: dict[str, Any], lease: ProcessingLease,

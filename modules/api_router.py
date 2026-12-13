@@ -2687,19 +2687,25 @@ def build_router() -> APIRouter:
 
     @router.post("/api/review/items/{review_item_id}/complete")
     async def complete_review_item(review_item_id: str, request: Request, user: str = Depends(get_current_user)):
-        """Complete review, persist corrections, and trigger resume."""
+        """Validate the review and queue its continuation off the event loop."""
+        from starlette.concurrency import run_in_threadpool
+
         config, _, _, _, _ = get_dependencies()
         payload = await _json_body(request)
-        operator = user
         corrections = cast(dict[str, Any], payload.get("corrections", {}))
-        try:
+
+        def save_review() -> dict[str, Any]:
             with managed_connect(config) as conn:
                 return ReviewService(conn, config).complete(
-                    review_item_id, operator, corrections, expected_revision=payload.get("expected_revision"),
+                    review_item_id, user, corrections, expected_revision=payload.get("expected_revision"),
                     lookup_actions=payload.get("lookup_actions"),
                     reference_adoptions=payload.get("reference_adoptions"),
                     lookup_preview_token=payload.get("lookup_preview_token"),
+                    queue_resume=True,
                 )
+
+        try:
+            return await run_in_threadpool(save_review)
         except ReviewServiceError as exc:
             raise HTTPException(status_code=getattr(exc, "status_code", 409), detail=getattr(exc, "detail", str(exc)))
 

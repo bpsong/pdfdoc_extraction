@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=frontend-hardening-8';
-import { createApi } from './api.js?v=frontend-hardening-8';
+import { createView } from './view.js?v=review-continuation-2';
+import { createApi } from './api.js?v=review-continuation-2';
 import { createPollingController } from '../polling.js?v=frontend-hardening-8';
 (function () {
     "use strict";

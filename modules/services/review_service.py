@@ -16,10 +16,12 @@ from modules.db.repositories import (
     AuditRepository,
     DocumentRepository,
     ExtractionRepository,
+    ProcessingJobRepository,
     ReviewLockConflictError,
     ReviewRepository,
     TaskRunRepository,
 )
+from modules.services.fan_in_service import FanInService
 from modules.services.schema_service import SchemaService
 from modules.services.review_schema_version_service import ReviewSchemaVersionService
 from modules.services.workflow_state_service import WorkflowStateService
@@ -320,49 +322,51 @@ class ReviewService:
 
     def claim(self, review_item_id: str, user: str, *, timeout_minutes: int | None = None) -> dict[str, Any]:
         """Claim a review item if unlocked or locked by the same user/expired."""
-        item = self._require_item(review_item_id)
-        self._require_open_status(item)
-        timeout = timeout_minutes or self._lock_timeout_minutes()
-        try:
-            claimed = self.reviews.claim(
-                review_item_id,
-                user,
-                timeout_minutes=timeout,
+        with atomic_transaction(self.conn, immediate=True):
+            item = self._require_item(review_item_id)
+            self._require_open_status(item)
+            timeout = timeout_minutes or self._lock_timeout_minutes()
+            try:
+                claimed = self.reviews.claim(
+                    review_item_id,
+                    user,
+                    timeout_minutes=timeout,
+                )
+            except ReviewLockConflictError as exc:
+                raise ReviewServiceError(str(exc)) from exc
+            self.state.transition_document(
+                str(item["document_id"]), "in_review", reason="review_claimed", user=user
             )
-        except ReviewLockConflictError as exc:
-            raise ReviewServiceError(str(exc)) from exc
-        self.state.transition_document(
-            str(item["document_id"]), "in_review", reason="review_claimed", user=user
-        )
-        self.audit.append(
-            event_type="review_claimed",
-            event={"locked_by": user},
-            batch_id=item.get("batch_id"),
-            document_id=item.get("document_id"),
-            review_item_id=review_item_id,
-            user=user,
-        )
-        return claimed
+            self.audit.append(
+                event_type="review_claimed",
+                event={"locked_by": user},
+                batch_id=item.get("batch_id"),
+                document_id=item.get("document_id"),
+                review_item_id=review_item_id,
+                user=user,
+            )
+            return claimed
 
     def release(self, review_item_id: str, user: str) -> None:
         """Release a review lock held by the requesting user."""
-        item = self._require_item(review_item_id)
-        self._require_open_status(item)
-        lock = self.reviews.get_lock(review_item_id)
-        if lock and lock.get("locked_by") != user:
-            raise ReviewServiceError("Review item is locked by another operator.")
-        self.reviews.release(review_item_id)
-        self.state.transition_document(
-            str(item["document_id"]), "review_required", reason="review_released", user=user
-        )
-        self.audit.append(
-            event_type="review_released",
-            event={"released_by": user},
-            batch_id=item.get("batch_id"),
-            document_id=item.get("document_id"),
-            review_item_id=review_item_id,
-            user=user,
-        )
+        with atomic_transaction(self.conn, immediate=True):
+            item = self._require_item(review_item_id)
+            self._require_open_status(item)
+            lock = self.reviews.get_lock(review_item_id)
+            if lock and lock.get("locked_by") != user:
+                raise ReviewServiceError("Review item is locked by another operator.")
+            self.reviews.release(review_item_id)
+            self.state.transition_document(
+                str(item["document_id"]), "review_required", reason="review_released", user=user
+            )
+            self.audit.append(
+                event_type="review_released",
+                event={"released_by": user},
+                batch_id=item.get("batch_id"),
+                document_id=item.get("document_id"),
+                review_item_id=review_item_id,
+                user=user,
+            )
 
     def save_draft(
         self, review_item_id: str, user: str, corrections: dict[str, Any], *,
@@ -435,13 +439,14 @@ class ReviewService:
         corrections: dict[str, Any],
         *,
         trigger_resume: bool = True,
+        queue_resume: bool = False,
         expected_revision: str | None = None,
         lookup_actions: Any = None,
         reference_adoptions: Any = None,
         lookup_preview_token: str | None = None,
     ) -> dict[str, Any]:
         """Validate and persist corrections, complete review, and optionally resume."""
-        if trigger_resume and self.conn.in_transaction:
+        if trigger_resume and not queue_resume and self.conn.in_transaction:
             raise ReviewServiceError("Commit the caller transaction before requesting workflow resume.")
         with atomic_transaction(self.conn):
             snapshot = self._editable_snapshot(review_item_id, user)
@@ -478,6 +483,7 @@ class ReviewService:
             raise ReviewBusinessError("Resolve blocking business-validation findings before completion.",
                                       "business_validation_blocked", status_code=422, report=report)
 
+        resume_triggered = False
         with atomic_transaction(self.conn, immediate=True):
             current = self._editable_snapshot(review_item_id, user)
             self._check_revision(current, snapshot["revision"])
@@ -511,7 +517,9 @@ class ReviewService:
             self.reviews.update_metadata(review_item_id, metadata)
             self.reviews.complete(review_item_id, user)
             self._complete_review_task_run(item, metadata)
-            self.state.transition_document(document_id, "review_completed", reason="review_completed", user=user)
+            document = self.state.transition_document(
+                document_id, "review_completed", reason="review_completed", user=user,
+            )
             event: dict[str, Any] = {"field_keys": sorted(accepted)}
             if report is not None:
                 event["business_validation"] = business_report_summary(report)
@@ -519,9 +527,20 @@ class ReviewService:
                 event["diff"] = diff
             self.audit.append(event_type="review_completed", event=event, batch_id=item.get("batch_id"),
                               document_id=document_id, review_item_id=review_item_id, user=user)
+            if trigger_resume and queue_resume and document.get("pipeline_version_id"):
+                max_attempts = (
+                    self.config_manager.get("processing_queue.max_attempts", 3)
+                    if self.config_manager is not None else 3
+                )
+                ProcessingJobRepository(self.conn).enqueue(
+                    batch_id=str(document["batch_id"]), document_id=document_id,
+                    review_item_id=review_item_id, max_attempts=max(1, int(max_attempts or 3)),
+                )
+                queued = self.state.transition_document(document_id, "resuming", reason="review_resume_queued", user=user)
+                FanInService(self.conn).refresh_queued_review(queued)
+                resume_triggered = True
 
-        resume_triggered = False
-        if trigger_resume and self.config_manager is not None:
+        if trigger_resume and not queue_resume and self.config_manager is not None:
             from modules.resume_manager import ResumeManager
 
             resume_triggered = ResumeManager(self.config_manager).resume_document(document_id, user=user)

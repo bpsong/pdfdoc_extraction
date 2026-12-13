@@ -206,7 +206,7 @@ def test_review_completion_shows_pending_feedback(
     page.locator("#review-action-status").wait_for()
     assert page.locator("#review-complete-button").inner_text().startswith("Saving review")
     assert page.locator("#review-action-status").inner_text().startswith(
-        "Saving review and finishing workflow"
+        "Saving review and queuing processing"
     )
     assert page.locator("#review-complete-button").get_attribute("aria-busy") == "true"
     _capture(page, "11-review-completion-pending")

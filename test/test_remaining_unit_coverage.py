@@ -312,7 +312,7 @@ def test_migration_helpers_cover_incomplete_sql_and_foreign_key_failure(
         migrations_module._execute_schema_script(Mock(), "CREATE TABLE incomplete")
 
     conn = Mock()
-    conn.execute.return_value.fetchall.return_value = [("bad",)]
+    conn.execute.return_value.fetchall.side_effect = [[], [("bad",)]]
     monkeypatch.setattr(migrations_module, "_add_column_if_missing", Mock())
     monkeypatch.setattr(migrations_module, "immediate_transaction", lambda _conn: nullcontext())
     monkeypatch.setattr(migrations_module.Path, "read_text", lambda _path, encoding: "SELECT 1;")

@@ -15,6 +15,12 @@ The manual step re-enters its pinned task index to apply a decision; extraction
 reviews retain next-task resume. Persist a bounded business-context checkpoint
 without credentials or task instances, restoring identity from SQLite.
 
+Extraction review acceptance through the web API queues the next-task
+continuation in the same transaction as the accepted review. The worker may
+reclaim an expired lease before downstream task execution starts. A recorded
+task start blocks automatic replay after an interruption because that task
+may already have written artifacts or called a provider.
+
 Both split providers use `SplitExecutionService` for child PDFs and records.
 Use `register_document_artifact(..., connection=conn)` for strict artifact
 registration inside the child transaction. Failures must compensate partial

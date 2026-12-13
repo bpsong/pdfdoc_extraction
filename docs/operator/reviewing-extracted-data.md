@@ -151,7 +151,7 @@ Check the PDF, supply only supported facts, and **Revalidate** after changes.
 | **Back to Queue** | Navigation only; do not rely on it to save edits or release the claim. |
 
 After **Complete Review**, the button shows **Saving review…** and a message
-shows **Saving review and finishing workflow…**. Keep the page open until the
+shows **Saving review and queuing processing…**. Keep the page open until the
 queue appears. Controls are disabled to avoid submitting twice. If completion
 fails, read the message; controls can become available again. If the connection
 is lost, check History/current status before repeating the action.
@@ -160,9 +160,10 @@ The completed item leaves Needs review and is available in History. It shows
 **Review complete** with no further review action required. **No model confidence**
 or a low original score can remain visible after completion; those are historical
 extraction evidence. On Extraction, unchanged checked fields can show **Reviewed**
-and changed fields **Corrected**. Check the processing dashboard for later steps
-and confirm final outputs; review completion does not itself prove all exports
-finished successfully.
+and changed fields **Corrected**. Processing Overview shows **Review saved** and
+**Waiting for worker** while the continuation is queued. The row switches to
+**Processing** when the worker picks it up. Check the final outputs when
+processing completes.
 
 ## When your form needs a closer check
 

@@ -12,10 +12,11 @@ import pytest
 
 from modules.db.connection import connect, managed_connect
 from modules.services.startup_migration_service import initialize_database
-from modules.db.repositories import JobClaim, ProcessingJobRepository
+from modules.db.repositories import DocumentRepository, JobClaim, ProcessingJobRepository, ReviewRepository
 from modules.services.processing_lease import ProcessingLease
 from modules.services.ingestion_assignment_service import IngestionAssignmentService
 from modules.services.processing_worker import ProcessingWorker
+from modules.services.workflow_state_service import WorkflowStateService
 from modules.workflow_manager import RetryableWorkflowStartError
 from test.helpers_sqlite import TempConfig
 from test.services.test_ingestion_assignment_service import publish_pipeline
@@ -58,6 +59,71 @@ def build_job(tmp_path, *, processor: FakeProcessor | None = None):
             user="operator",
         )
     return config, created, processor or FakeProcessor()
+
+
+@pytest.mark.parametrize("linked_gate", [False, True])
+@pytest.mark.parametrize("task_started", [False, True])
+def test_review_continuation_recovers_only_before_tasks_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, task_started: bool, linked_gate: bool,
+) -> None:
+    config, created, processor = build_job(tmp_path)
+    assert ProcessingWorker(config, file_processor=processor).run_once()
+    document_id = "document-1"
+    batch_id = created["batch"]["id"]
+    with managed_connect(config) as conn:
+        reviews = ReviewRepository(conn)
+        state = WorkflowStateService(conn)
+        gate_id = None
+        if linked_gate:
+            gate = state.start_task(
+                batch_id=batch_id, document_id=document_id, task_key="review", task_index=0,
+                module_name="testing", class_name="Review",
+            )
+            gate_id = gate["id"]
+            state.complete_task(gate_id)
+            conn.execute("UPDATE task_runs SET started_at = '2099-01-01' WHERE id = ?", (gate_id,))
+        review = reviews.create_review_item(
+            batch_id=batch_id, document_id=document_id, queue_name="extraction",
+            reason="synthetic", scope="document", metadata={"completed_by": "operator"},
+            created_by_task_run_id=gate_id,
+        )
+        reviews.complete(review["id"], "operator")
+        state.transition_document(document_id, "resuming")
+        jobs = ProcessingJobRepository(conn)
+        job = jobs.enqueue(batch_id=batch_id, document_id=document_id, review_item_id=review["id"])
+        jobs.claim_next(worker_id="crashed", lease_expires_at=ProcessingLease.deadline(-1))
+        if task_started:
+            state.start_task(
+                batch_id=batch_id, document_id=document_id, task_key="next", task_index=1,
+                module_name="testing", class_name="Fake",
+            )
+            if linked_gate:
+                conn.execute("UPDATE task_runs SET started_at = '2000-01-01' WHERE task_key = 'next'")
+
+    calls: list[str] = []
+
+    def resume(manager, resumed_id: str, user: str, *, lease: ProcessingLease) -> bool:
+        assert user == "operator"
+        lease.check()
+        calls.append(resumed_id)
+        with managed_connect(manager.config_manager) as conn:
+            WorkflowStateService(conn).transition_document(resumed_id, "completed")
+        return True
+
+    monkeypatch.setattr("modules.resume_manager.ResumeManager.resume_document", resume)
+    worker = ProcessingWorker(config, file_processor=processor)
+    assert worker.run_once()
+    assert not worker.run_once()
+    assert calls == ([] if task_started else [document_id])
+    assert len(processor.calls) == 1
+    with managed_connect(config) as conn:
+        saved_job = ProcessingJobRepository(conn).get(job["id"])
+        document = DocumentRepository(conn).get(document_id)
+        assert saved_job and saved_job["attempt_count"] == 2
+        assert saved_job["status"] == ("failed" if task_started else "completed")
+        assert document and document["status"] == saved_job["status"]
+        if task_started:
+            assert conn.execute("SELECT status FROM task_runs WHERE task_key = 'next'").fetchone()[0] == "failed"
 
 
 def test_worker_claims_and_completes_one_queued_document(tmp_path):

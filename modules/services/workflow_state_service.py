@@ -17,6 +17,7 @@ DOCUMENT_STATUS_VALUES = {
     "in_review",
     "review_required",
     "review_completed",
+    "resuming",
     "split_completed",
     "completed",
     "completed_with_errors",

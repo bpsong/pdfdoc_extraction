@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed lookup digests and cleanup preview responses. 2026-11-25: lookup request, error and resume contracts checked in isolated integration tests. |
-| Applies to | Production application; SQLite schema 11 |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Discovery, authentication and request safety
 
@@ -35,6 +35,10 @@ distinct; inspect the endpoint model before treating an error as retryable.
 Follow [execution walkthroughs](../developer/execution-walkthroughs.md) for
 request-to-service ownership. OpenAPI/source models are authoritative for
 endpoints not expanded below; this page is not a substitute for those models.
+
+In batch and recent processing-state responses, a document's
+`review_continuation_status` is `queued` or `running` while the worker handles
+an approved extraction review. It is null when no continuation is active.
 
 ## Report and admin summary fields
 
@@ -95,8 +99,11 @@ fails. Missing/stale revisions return HTTP 409 with a structured `detail` contai
 submitted values and returns HTTP 422 with `business_validation` for blocking or
 schema findings. Incompatible or structurally invalid pinned forms return HTTP
 422 with `code: review_schema_unavailable`. Other ownership/state conflicts
-retain the existing 409 contract. Accepted corrections/report, task/review/
-document state, and audit summary commit atomically before resume.
+retain the existing 409 contract. Accepted corrections, report, state and audit
+summary commit atomically with the continuation job. A successful completion
+returns HTTP 200 with `status: completed` for the review and
+`resume_triggered: true` when continuation was queued for its assigned pipeline.
+Track downstream execution through document and batch status.
 
 ## CSV lookup on extraction reviews
 

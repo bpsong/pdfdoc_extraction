@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 11 |
+| Applies to | Production application; SQLite schema 12 |
 
 ## API, authentication, and trust boundaries
 
@@ -102,8 +102,8 @@ isolation/timeouts. The authoring catalog is admin-only; operators receive a
 separate identifier/title map. See the
 [validator development contract](../developer/business-validation-plugins.md).
 
-Claims and revision checks protect concurrent edits. A manual split decision
-commits before continuation is dispatched. Continuation is an in-process
-background task with bounded recovery, not a durable exactly-once dispatch
-guarantee. The browser cannot choose output paths or child identities.
+Claims and revision checks protect concurrent edits. Extraction review commits
+with its durable worker job. A manual split decision commits before dispatch
+to an in-process background task with bounded recovery. The browser cannot
+choose output paths or child identities.
 See [split contracts](../reference/tasks/splitting.md).

@@ -1,1 +1,1 @@
-import './controller.js?v=frontend-hardening-8';
+import './controller.js?v=review-continuation-2';

@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 11 |
+| Applies to | Production application; SQLite schema 12 |
 
 This is the stable architecture entry point for the current production app.
 It describes implemented boundaries; proposed work remains in explicitly
@@ -19,8 +19,8 @@ one SQLite database and configured filesystem paths.
 - SQLite owns workflow state, configuration templates, drafts and exact published versions.
 - The filesystem holds large artifacts; database records identify their role and path.
 - The parent process owns normal migration and supervises web and worker startup.
-- Only the worker normally executes queued root workflows. Review continuations
-  have their own application-managed dispatch and recovery boundaries.
+- The worker executes queued root workflows and approved extraction-review continuations.
+  Manual split decisions use their existing web background continuation.
 - Documents, children and reviews retain their selected pipeline/form versions.
 - Routes handle HTTP concerns, services coordinate business operations, and
   repositories own table-specific persistence.

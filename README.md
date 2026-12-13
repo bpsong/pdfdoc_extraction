@@ -30,7 +30,7 @@ A sophisticated PDF document processing system that leverages AI-powered extract
 - **Modular Design**: Pluggable processing steps (extraction, storage, archiving, rules)
 - **Prefect Workflow Orchestration**: Reliable task execution and error handling
 - **Supervised Local Runtime**: The parent process runs migrations and supervises the web and worker subprocesses; a single durable worker executes queued root workflows
-- **Persisted Review Resume**: Human review pauses document work in SQLite; completion starts a new flow at the next task
+- **Persisted Review Resume**: Completing extraction review queues the worker to resume the pinned pipeline at the next task
 - **Versioned Configuration**: Named SQLite pipeline templates with editable
   drafts, immutable published versions, and exact review-form dependencies
 - **Explicit Routing**: Uploads select one exact published version and each

@@ -21,8 +21,8 @@ export function createView(deps) {
         return terminalStatuses.has(String(status || "").toLowerCase());
     }
 
-    function statusBadge(status) {
-        return `<span class="badge ${docFlow.statusBadgeClass(status, "queued")} badge-sm">${escapeHtml(docFlow.statusLabel(status, "queued"))}</span>`;
+    function statusBadge(status, label = docFlow.statusLabel(status, "queued")) {
+        return `<span class="badge ${docFlow.statusBadgeClass(status, "queued")} badge-sm">${escapeHtml(label)}</span>`;
     }
 
     function categoryBadge(category) {
@@ -236,6 +236,9 @@ export function createView(deps) {
         if (hasFailureEvidence(document)) {
             return `<a href="/app/failures?document_id=${encodeURIComponent(document.id)}" class="btn btn-error btn-xs">Open Failure</a>`;
         }
+        if (document.review_continuation_status) {
+            return '<span class="text-sm">No action needed</span>';
+        }
         if (["review_required", "in_review"].includes(status)) {
             return '<a href="/app/review" class="btn btn-warning btn-xs">Review</a>';
         }
@@ -290,6 +293,17 @@ export function createView(deps) {
                 const filename = document.original_filename || document.file_path || document.id;
                 const progress = Number(document.progress_percent || 0);
                 const pipeline = state.pipeline || batch.pipeline || {};
+                let status = statusBadge(document.status);
+                let currentStep = stepName(document.current_step);
+                if (document.review_continuation_status === "queued") {
+                    status = statusBadge("queued", "Review saved");
+                    currentStep = '<span class="text-sm">Waiting for worker</span>';
+                } else if (document.review_continuation_status === "running") {
+                    status = statusBadge("processing");
+                    if (!document.current_step || document.current_step.state === "completed") {
+                        currentStep = '<span class="text-sm">Continuing workflow</span>';
+                    }
+                }
                 rows.push(`
                     <tr>
                         <td data-label="File name">
@@ -297,8 +311,8 @@ export function createView(deps) {
                             <div class="text-xs text-base-content/40">${escapeHtml(batch.id || document.batch_id || "")}</div>
                             <div class="text-xs text-base-content/40">${escapeHtml(pipeline.template_key || "historical")} ${pipeline.version_number ? `· v${escapeHtml(pipeline.version_number)}` : "· migrated"}</div>
                         </td>
-                        <td data-label="Status"><span class="processing-queue-status">${statusBadge(document.status)}</span></td>
-                        <td data-label="Current step">${stepName(document.current_step)}</td>
+                        <td data-label="Status"><span class="processing-queue-status">${status}</span></td>
+                        <td data-label="Current step">${currentStep}</td>
                         <td data-label="Last completed">${stepName(document.last_completed_step)}</td>
                         <td data-label="Progress">
                             <div class="flex items-center gap-2 min-w-28">

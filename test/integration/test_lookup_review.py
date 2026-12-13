@@ -233,6 +233,14 @@ def test_multiple_lookup_resolution_is_bound_to_claim_and_evidence(
         accepted = client.get(url).json()["lookup_review"]
         assert {item["state"] for item in accepted["lookups"]} == {"matched", "skipped"}
 
+    assert not list((tmp_path / "exports").glob("*.json"))
+    worker = ProcessingWorker(config)
+    with offline_invoice_workflows():
+        # The fixture ran initial processing directly and left its queue row behind.
+        assert worker.run_once()
+        assert not list((tmp_path / "exports").glob("*.json"))
+        assert worker.run_once()
+    assert not worker.run_once()
     outputs = list((tmp_path / "exports").glob("*.json"))
     assert len(outputs) == 1
     assert json.loads(outputs[0].read_text(encoding="utf-8")) == {**VALUES, "supplier_id": "00042"}

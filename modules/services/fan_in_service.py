@@ -108,6 +108,15 @@ class FanInService:
                 total_leaves=int(root_summary["total"]),
             )
 
+    def refresh_queued_review(self, document: dict[str, Any]) -> None:
+        """Refresh parent and batch summaries while preserving the leaf's resuming state."""
+        if document.get("parent_document_id"):
+            root = self._root_document(document)
+            if root:
+                leaves = self._leaf_descendants(root["id"])
+                self._update_document_status(root["id"], self._summarize_leaves(leaves)["status"])
+        self.recompute_batch(document["batch_id"])
+
     def recompute_batch(self, batch_id: str) -> dict[str, Any]:
         """Update aggregate counts from leaf states, including outstanding reviews."""
         with transaction(self.conn):

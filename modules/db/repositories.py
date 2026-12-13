@@ -132,9 +132,9 @@ class ProcessingHistoryRepository:
         "extracted_fields": DOCUMENT_SCOPE,
         "extraction_results": DOCUMENT_SCOPE,
         "document_files": DOCUMENT_SCOPE,
+        "processing_jobs": BATCH_SCOPE,
         "review_items": BATCH_SCOPE,
         "task_runs": BATCH_SCOPE,
-        "processing_jobs": BATCH_SCOPE,
         "documents": BATCH_SCOPE,
         "batches": "id IN (SELECT id FROM cleanup_batch_selection)",
         "upload_submissions": "json_extract(response_json, '$.batch.id') IN (SELECT id FROM cleanup_batch_selection)",
@@ -527,27 +527,29 @@ class ProcessingJobRepository:
         document_id: str,
         max_attempts: int = 3,
         available_at: str | None = None,
+        review_item_id: str | None = None,
     ) -> dict[str, Any]:
-        """Insert one queued document job, preserving idempotency by document."""
+        """Queue initial work once per document or continuation once per review."""
         if max_attempts < 1:
             raise ValueError("max_attempts must be positive")
-        existing = self.get_for_document(document_id)
-        if existing is not None:
-            return existing
         job_id = _new_id()
         now = utc_now()
-        with transaction(self.conn):
+        with immediate_transaction(self.conn):
+            existing = self.get_for_document(document_id, review_item_id=review_item_id)
+            if existing is not None:
+                return existing
             self.conn.execute(
                 """
                 INSERT INTO processing_jobs(
-                    id, batch_id, document_id, status, available_at,
+                    id, batch_id, document_id, review_item_id, status, available_at,
                     max_attempts, created_at, updated_at
-                ) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?)
                 """,
                 (
                     job_id,
                     batch_id,
                     document_id,
+                    review_item_id,
                     available_at or now,
                     max_attempts,
                     now,
@@ -563,11 +565,13 @@ class ProcessingJobRepository:
             ).fetchone()
         )
 
-    def get_for_document(self, document_id: str) -> dict[str, Any] | None:
+    def get_for_document(
+        self, document_id: str, *, review_item_id: str | None = None,
+    ) -> dict[str, Any] | None:
         return _row_to_dict(
             self.conn.execute(
-                "SELECT * FROM processing_jobs WHERE document_id = ?",
-                (document_id,),
+                "SELECT * FROM processing_jobs WHERE document_id = ? AND review_item_id IS ?",
+                (document_id, review_item_id),
             ).fetchone()
         )
 
@@ -577,6 +581,13 @@ class ProcessingJobRepository:
             (batch_id,),
         ).fetchall()
         return [dict(row) for row in rows]
+
+    def has_review_continuation(self, document_id: str) -> bool:
+        """Check whether processing for a document already reached review approval."""
+        return self.conn.execute(
+            "SELECT 1 FROM processing_jobs WHERE document_id = ? AND review_item_id IS NOT NULL LIMIT 1",
+            (document_id,),
+        ).fetchone() is not None
 
     def claim_next(
         self,
@@ -589,8 +600,12 @@ class ProcessingJobRepository:
         with immediate_transaction(self.conn):
             row = self.conn.execute(
                 """
-                SELECT * FROM processing_jobs
-                WHERE status = 'queued' AND attempt_count < max_attempts AND available_at <= ?
+                SELECT job.* FROM processing_jobs AS job
+                WHERE job.status = 'queued' AND job.attempt_count < job.max_attempts AND job.available_at <= ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM processing_jobs AS active
+                      WHERE active.document_id = job.document_id AND active.status = 'running'
+                  )
                 ORDER BY available_at, created_at
                 LIMIT 1
                 """,
@@ -637,7 +652,7 @@ class ProcessingJobRepository:
                       updated_at = ?
                WHERE attempt_count >= max_attempts AND
                      (status = 'queued' OR (status = 'running' AND lease_expires_at <= ?))
-               RETURNING document_id, batch_id""",
+               RETURNING document_id, batch_id, review_item_id, started_at""",
             (now, now),
         ).fetchall()
 
@@ -1039,6 +1054,22 @@ class TaskRunRepository:
         rows = self.conn.execute(
             "SELECT * FROM task_runs WHERE document_id = ? ORDER BY task_index, started_at",
             (document_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_after_review(
+        self, document_id: str, review_item_id: str, started_at: str,
+    ) -> list[dict[str, Any]]:
+        """Use insertion order after the gate, falling back to claim time for unlinked reviews."""
+        rows = self.conn.execute(
+            """
+            SELECT run.* FROM task_runs AS run
+            JOIN review_items AS review ON review.id = ? AND review.document_id = run.document_id
+            LEFT JOIN task_runs AS gate ON gate.id = review.created_by_task_run_id
+            WHERE run.document_id = ?
+              AND (run.rowid > gate.rowid OR (gate.rowid IS NULL AND run.started_at >= ?))
+            """,
+            (review_item_id, document_id, started_at),
         ).fetchall()
         return [dict(row) for row in rows]
 

@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed intake states, terminal task runs and resume ownership. 2026-11-25: lookup, review and resume boundaries checked in synthetic workflows. |
-| Applies to | Production application; SQLite schema 11 |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Ingestion and workflow execution
 
@@ -153,7 +153,7 @@ State transition ownership is split as follows:
 | `processing` → `review_required` | `ReviewGateTask` |
 | `review_required` → `in_review` | `ReviewService` claim transaction |
 | Review edits, release, and completion | `ReviewService` |
-| `review_completed` → `resuming` | `ResumeManager` acquisition transaction |
+| `review_completed` → `resuming` | `ReviewService` queues extraction-review continuation. `ResumeManager` claims manual or older unqueued continuations. |
 | Resumed downstream execution | `ResumeManager` loads and invokes the continuation through `WorkflowLoader`. `WorkflowManager` dispatches child workflows when the continuation splits the document. |
 | Root/batch aggregate state | `FanInService` |
 
@@ -211,22 +211,24 @@ Human review is a persisted stop and new-flow restart:
 6. Draft corrections, diffs, and completion are handled by `ReviewService`.
 7. Completion independently checks the submitted schema/business values and
    revision/claim. Accepted corrections, report, audit summary and review/task/
-   document state commit atomically before resume. Blocking findings prevent
-   release; warning findings can be accepted. The document becomes `review_completed`.
-8. `ResumeManager` reconstructs context from SQLite, prevents duplicate
-   downstream work, and starts a new flow at the next task.
+   document state commit atomically with one durable continuation job for the
+   review item. Blocking findings prevent release. The API acknowledges the
+   saved review while the assigned document is in `resuming`. Parent and batch
+   summaries switch back to processing once their last open review is approved.
+8. The worker leases the job. `ResumeManager` reconstructs context from SQLite
+   and starts a new flow at the next task of the pinned pipeline.
 
-While the synchronous completion request is in flight, the review page keeps
-the operator informed with a live status message and changes the action to
-`Saving review…`. Review actions are disabled for that interval so a slow
-resume cannot be mistaken for an unresponsive page or trigger duplicate
-submissions. A failed request restores the controls and reports the error.
+The review page shows `Saving review…` until SQLite accepts the review and
+queues continuation. The processing dashboard tracks downstream progress.
+A failed request restores the controls and reports the error.
 
-Only pending or in-review items may be claimed or released. Resume acquisition
-uses an atomic `review_completed` to `resuming` transition, so overlapping
-requests cannot start the same downstream work twice. When the review gate is
-the final configured step, resume still starts the terminal runner path so
-cleanup and leaf-derived fan-in complete normally.
+Only pending or in-review items may be claimed or released. The queue can
+recover an expired lease before a downstream task starts. If the document is
+still resuming and the interrupted attempt already recorded a task start, the
+worker reports the failure to avoid repeating possible side effects. Recovery
+does not replay split fan-out that already changed the document state. When
+review is the final configured step, the worker still runs cleanup and
+leaf-derived fan-in.
 
 The original Prefect flow is not suspended. SQLite retains the business state
 needed for operator work and resume.

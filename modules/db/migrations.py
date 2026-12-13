@@ -44,7 +44,7 @@ def _execute_schema_script(conn: sqlite3.Connection, script: str) -> None:
 
 
 def upgrade_v2_to_v3_structure(conn: sqlite3.Connection) -> None:
-    """Prepare target version-3 structure without performing the data cutover.
+    """Prepare structural schema upgrades without performing the v3 data cutover.
 
     Phase 8 owns legacy data import, assignment backfill, and recording schema
     version 3. This preparatory step is safe for the current runtime because all
@@ -80,7 +80,26 @@ def upgrade_v2_to_v3_structure(conn: sqlite3.Connection) -> None:
                     column_name,
                     column_sql,
                 )
+        job_columns = _table_columns(conn, "processing_jobs")
+        rebuild_jobs = bool(job_columns and "review_item_id" not in job_columns)
+        if rebuild_jobs:
+            conn.execute("ALTER TABLE processing_jobs RENAME TO processing_jobs_before_review")
+            conn.execute("DROP INDEX IF EXISTS idx_processing_jobs_claimable")
+            conn.execute("DROP INDEX IF EXISTS idx_processing_jobs_lease")
         _execute_schema_script(conn, schema_sql)
+        if rebuild_jobs:
+            conn.execute("""
+                INSERT INTO processing_jobs (
+                    id, batch_id, document_id, status, available_at, attempt_count,
+                    max_attempts, worker_id, lease_expires_at, last_error, created_at,
+                    started_at, completed_at, updated_at
+                )
+                SELECT id, batch_id, document_id, status, available_at, attempt_count,
+                    max_attempts, worker_id, lease_expires_at, last_error, created_at,
+                    started_at, completed_at, updated_at
+                FROM processing_jobs_before_review
+            """)
+            conn.execute("DROP TABLE processing_jobs_before_review")
         violations = conn.execute("PRAGMA foreign_key_check").fetchall()
         if violations:
             raise RuntimeError(

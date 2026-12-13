@@ -6,7 +6,7 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed release assets, archive blockers and cleanup previews. 2026-11-18: isolated browser and retention restart verification. |
-| Applies to | Production application; SQLite schema 11 |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Prepare a compatible release
 
@@ -41,8 +41,13 @@ verification.
 
 ## Pipeline archive and cleanup release
 
-The server requires schema **11**. After starting the supervisor, check that both
+The server requires schema **12**. After starting the supervisor, check that both
 the web service and worker report ready before reopening intake.
+
+Schema 12 preserves existing processing jobs and allows the worker to continue
+approved extraction reviews. In staging, approve a synthetic review and verify
+that the browser returns to the queue before a slow downstream task finishes.
+Check that the worker finishes the workflow and registers the expected outputs.
 
 Schema 11 lets lookup pipelines record matches and gives reviewers tools to
 resolve ambiguous matches. The upgrade preserves existing documents, pinned
@@ -73,13 +78,13 @@ check the reported counts. See the
 ### Maintainer handoff
 
 Ask maintainers for the release verification record before promotion.
-Schema 11 creates the empty `lookup_decisions` table. Match these cache query
+Match these cache query
 values to the server, templates, and committed assets in the release artifact.
 
 | Asset | Cache query value |
 | --- | --- |
 | Pipeline entry, controller and feature imports | `liteparse-backend-3` |
-| Human Review entry and local module imports | `r3-lookup-2` |
+| Human Review entry and local module imports | `durable-review-1` |
 | Upload entry and feature imports, including purged-receipt recovery | `pipeline-cleanup-1` |
 | Shared `app.css` | `r3-lookup-1` |
 | Shared `vendor.css` | `tailwind-3.4.17-daisyui-4.12.10-r3-lookup-1` |

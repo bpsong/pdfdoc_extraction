@@ -161,7 +161,7 @@ export function createHumanReviewView(state, elements, model, callbacks, docFlow
         if (elements.actionStatus) {
             elements.actionStatus.classList.toggle("hidden", !pending);
             elements.actionStatus.innerHTML = pending
-                ? '<span class="review-action-spinner" aria-hidden="true"></span><span>Saving review and finishing workflow…</span>'
+                ? '<span class="review-action-spinner" aria-hidden="true"></span><span>Saving review and queuing processing…</span>'
                 : "";
         }
         if (pending) {

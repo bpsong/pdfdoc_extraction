@@ -7,7 +7,9 @@ import sqlite3
 from typing import Any, TypeGuard
 
 from modules.db.connection import json_loads
-from modules.db.repositories import AuditRepository, BatchRepository, DocumentRepository, TaskRunRepository
+from modules.db.repositories import (
+    AuditRepository, BatchRepository, DocumentRepository, ProcessingJobRepository, TaskRunRepository,
+)
 
 
 SNAPSHOT_METADATA_KEY = "pipeline_snapshot"
@@ -146,6 +148,13 @@ class ProcessingStateService:
         status_history_by_document = self.audit.list_status_changes_by_documents(document_ids)
         children_by_parent = _children_by_parent(documents)
         split_position = _first_split_position(snapshot)
+        continuation_statuses = {}
+        if any(document["status"] == "resuming" for document in documents):
+            continuation_statuses = {
+                job["document_id"]: job["status"]
+                for job in ProcessingJobRepository(self.conn).list_for_batch(str(batch["id"]))
+                if job["review_item_id"] and job["status"] in {"queued", "running"}
+            }
         document_payloads = [
             self._document_payload(
                 document,
@@ -154,6 +163,7 @@ class ProcessingStateService:
                 status_history_by_document[str(document["id"])],
                 children_by_parent,
                 split_position,
+                continuation_statuses.get(document["id"]),
             )
             for document in documents
         ]
@@ -234,6 +244,7 @@ class ProcessingStateService:
         status_history: list[dict[str, Any]],
         children_by_parent: dict[str, list[dict[str, Any]]],
         split_position: int | None,
+        review_continuation_status: str | None = None,
     ) -> dict[str, Any]:
         """Build one document's dynamic step-state payload."""
         step_states = []
@@ -253,6 +264,7 @@ class ProcessingStateService:
             "status_history": status_history,
             "current_step": current_step,
             "last_completed_step": last_completed,
+            "review_continuation_status": review_continuation_status if document["status"] == "resuming" else None,
             "progress_percent": progress,
         }
 

@@ -450,7 +450,7 @@ def test_upload_processing_and_split_pages_include_task_16_assets(monkeypatch) -
     assert "/static/js/upload-process/index.js?v=pipeline-cleanup-1" in upload.text
     assert processing.status_code == 200
     assert 'id="processing-workspace"' in processing.text
-    assert "/static/js/processing-overview/index.js?v=frontend-hardening-8" in processing.text
+    assert "/static/js/processing-overview/index.js?v=review-continuation-2" in processing.text
     assert split_results.status_code == 200
     assert 'id="split-results-workspace"' in split_results.text
     assert "/static/js/split-results/index.js?v=manual-split-1" in split_results.text
@@ -491,7 +491,7 @@ def test_review_pages_include_task_19_assets(monkeypatch) -> None:
     assert review.status_code == 200
     assert 'id="human-review-workspace"' in review.text
     assert "/static/js/pdf_viewer.js" in review.text
-    assert "/static/js/human-review/index.js?v=r3-lookup-2" in review.text
+    assert "/static/js/human-review/index.js?v=durable-review-1" in review.text
 
 
 def test_schema_editor_page_includes_task_17_assets(monkeypatch) -> None:

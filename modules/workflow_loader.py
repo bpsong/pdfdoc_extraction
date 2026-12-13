@@ -383,9 +383,11 @@ class WorkflowLoader:
                         lookup_review_paused = lookup_pipeline_gate and current_context.pop("lookup_review_paused", False)
                         if state_service is not None and task_run_id and not lookup_review_paused:
                             with claim_write(state_service.conn, self.lease):
-                                state_service.pause_task(task_run_id, output_summary)
-                                state_service.pause_document(str(current_context["document_id"]))
-                                FanInService(state_service.conn).finalize_leaf(current_context)
+                                durable_run = state_service.task_runs.get(task_run_id)
+                                if durable_run and durable_run["status"] != "completed":
+                                    state_service.pause_task(task_run_id, output_summary)
+                                    state_service.pause_document(str(current_context["document_id"]))
+                                    FanInService(state_service.conn).finalize_leaf(current_context)
                         self.logger.info("Pipeline paused after task '%s'.", task_name)
                         return current_context
 

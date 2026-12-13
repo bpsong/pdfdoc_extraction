@@ -1,11 +1,13 @@
 """Real browser acceptance through actual local resume and registered exports."""
 
 import csv
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import socket
 import sys
+from threading import Event
 from typing import Any, Iterator
 
 import pytest
@@ -17,6 +19,9 @@ import yaml
 
 from modules.db.connection import managed_connect
 from modules.db.repositories import DocumentRepository, TaskRunRepository
+from modules.resume_manager import ResumeManager
+from modules.services.processing_lease import ProcessingLease
+from modules.services.processing_worker import ProcessingWorker
 from modules.services.review_service import ReviewService
 from modules.services.startup_migration_service import initialize_database
 from test.helpers_business_validation_workflow import (
@@ -63,7 +68,7 @@ def acceptance_app(tmp_path: Path) -> Iterator[dict[str, Any]]:
 
 
 def test_four_rule_templates_correct_save_accept_resume_and_export(
-    acceptance_app: dict[str, Any], tmp_path: Path,
+    acceptance_app: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     app = acceptance_app
     case = app['case']
@@ -132,6 +137,44 @@ def test_four_rule_templates_correct_save_accept_resume_and_export(
             page.set_viewport_size({'width': 1440, 'height': 1000})
             expect(page.locator('#review-pdf-body canvas')).to_be_visible()
             page.screenshot(path=str(evidence / 'integrated-accepted-desktop.png'))
+
+            page.goto(f"{app['base']}/app/batches/{case['batch']['id']}")
+            row = page.get_by_role('row').filter(has_text=case['source'].name)
+            expect(row.locator('[data-label="Status"]')).to_have_text('Review saved')
+            expect(row.locator('[data-label="Current step"]')).to_have_text('Waiting for worker')
+            expect(row.locator('[data-label="Last completed"]')).to_contain_text('Review')
+            expect(row.locator('[data-label="Action"]')).to_have_text('No action needed')
+            page.screenshot(path=str(evidence / 'queued-review-desktop.png'))
+            page.set_viewport_size({'width': 390, 'height': 844})
+            row.scroll_into_view_if_needed()
+            expect(row.get_by_text('Waiting for worker', exact=True)).to_be_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+            page.screenshot(path=str(evidence / 'queued-review-mobile.png'))
+            proceed = Event()
+            original_resume = ResumeManager.resume_document
+
+            def hold_resume(
+                manager: ResumeManager, document_id: str, user: str | None = None,
+                *, lease: ProcessingLease | None = None,
+            ) -> bool:
+                assert proceed.wait(20), 'Browser did not observe worker pickup'
+                return original_resume(manager, document_id, user, lease=lease)
+
+            monkeypatch.setattr(ResumeManager, 'resume_document', hold_resume)
+            with offline_invoice_workflows(), ThreadPoolExecutor(max_workers=1) as pool:
+                worker = ProcessingWorker(app['config'])
+                assert worker.run_once()  # Reconcile the initial job left by the seeded flow.
+                resumed = pool.submit(worker.run_once)
+                try:
+                    expect(row.locator('[data-label="Status"]')).to_have_text('Processing', timeout=15000)
+                    expect(row.locator('[data-label="Current step"]')).to_have_text('Continuing workflow')
+                    expect(row.locator('[data-label="Action"]')).to_have_text('No action needed')
+                finally:
+                    proceed.set()
+                assert resumed.result(timeout=20)
+            expect(row.locator('[data-label="Status"]')).to_have_text('Completed')
+            expect(row.get_by_role('link', name='Extraction')).to_be_visible()
+            expect(page.locator('#overall-progress-label')).to_have_text('100%')
             assert not errors
         finally:
             browser.close()

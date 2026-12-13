@@ -1,2 +1,2 @@
 /** Production entry for the human-review workspace. */
-import "./controller.js?v=r3-lookup-2";
+import "./controller.js?v=durable-review-1";

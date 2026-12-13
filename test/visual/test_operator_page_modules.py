@@ -116,7 +116,7 @@ def test_watch_folder_transport_preserves_same_origin_and_csrf() -> None:
 def test_operator_entries_share_one_release_version() -> None:
     for template_name, folder, version in (
         ("upload_process", "upload-process", "pipeline-cleanup-1"),
-        ("processing_overview", "processing-overview", "frontend-hardening-8"),
+        ("processing_overview", "processing-overview", "review-continuation-2"),
         ("reports", "reports", "journey-lookup-1"),
         ("failures", "failures", "controller-modularization-7a"),
         ("review_queue", "review-queue", "journey-lookup-1"),

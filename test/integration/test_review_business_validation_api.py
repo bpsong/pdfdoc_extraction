@@ -1,6 +1,9 @@
 """HTTP contracts for business validation on authenticated extraction reviews."""
 
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+import sqlite3
+from threading import Event
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -8,6 +11,8 @@ import pytest
 
 import modules.api_router as api_router
 from modules.db.connection import connect
+from modules.db.repositories import BatchRepository, DocumentRepository, ProcessingJobRepository, ReviewRepository
+from modules.services.review_service import ReviewService
 from modules.services.startup_migration_service import initialize_database
 from test.helpers_business_validation import seed_business_review
 from test.helpers_sqlite import TempConfig
@@ -29,7 +34,11 @@ def api(tmp_path, monkeypatch):
 
 def test_revalidate_draft_and_completion_http_contract(api, monkeypatch):
     client, url, config, _ = api
-    monkeypatch.setattr("modules.resume_manager.ResumeManager.resume_document", lambda *_args, **_kwargs: False)
+
+    def unexpected_inline_resume(*args, **kwargs):
+        pytest.fail("The HTTP handler must not execute the continuation")
+
+    monkeypatch.setattr("modules.resume_manager.ResumeManager.resume_document", unexpected_inline_resume)
     assert client.post(url + "/claim", json={}).status_code == 200
     loaded = client.get(url).json()
     token = loaded["review_revision"]
@@ -51,7 +60,73 @@ def test_revalidate_draft_and_completion_http_contract(api, monkeypatch):
     assert blocked.json()["detail"]["business_validation"]["has_blocking_findings"]
     accepted = client.post(url + "/complete", json={**request, "expected_revision": token})
     assert accepted.status_code == 200 and accepted.json()["status"] == "completed"
+    assert accepted.json()["resume_triggered"] is True
     assert client.post(url + "/revalidate", json=request).status_code == 409
+    with closing(connect(config)) as conn:
+        review_id = accepted.json()["review_item_id"]
+        review = ReviewRepository(conn).get(review_id)
+        assert review and review["status"] == "completed"
+        job = ProcessingJobRepository(conn).get_for_document(review["document_id"], review_item_id=review_id)
+        assert job and job["status"] == "queued"
+        document = DocumentRepository(conn).get(review["document_id"])
+        assert document and document["status"] == "resuming"
+        batch = BatchRepository(conn).get(document["batch_id"])
+        assert batch and batch["status"] == "processing"
+    state_url = f"/api/batches/{batch['id']}/processing-state"
+    assert client.get(state_url).json()["documents"][0]["review_continuation_status"] == "queued"
+    with closing(connect(config)) as conn:
+        claimed = ProcessingJobRepository(conn).claim_next(
+            worker_id="test-worker", lease_expires_at="2099-01-01T00:00:00+00:00",
+        )
+        assert claimed and claimed["id"] == job["id"]
+    assert client.get(state_url).json()["documents"][0]["review_continuation_status"] == "running"
+
+
+def test_slow_review_save_allows_another_request_on_the_same_event_loop(api, monkeypatch) -> None:
+    client, url, _, _ = api
+    assert client.post(url + "/claim", json={}).is_success
+    revision = client.get(url).json()["review_revision"]
+    request = {"expected_revision": revision, "corrections": {"subtotal": 300}}
+    entered = Event()
+    unblock = Event()
+    original = ReviewService.complete
+
+    def slow_save(self, *args, **kwargs):
+        entered.set()
+        assert unblock.wait(10)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ReviewService, "complete", slow_save)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(client.post, url + "/complete", json=request)
+        try:
+            assert entered.wait(5)
+            assert pool.submit(client.get, url).result(timeout=5).is_success
+            assert not pending.done()
+        finally:
+            unblock.set()
+        assert pending.result(timeout=5).json()["resume_triggered"]
+
+
+def test_queue_write_failure_rolls_back_review_completion(api) -> None:
+    client, url, config, _ = api
+    assert client.post(url + "/claim", json={}).status_code == 200
+    before = client.get(url).json()
+    request = {"expected_revision": before["review_revision"], "corrections": {"subtotal": 300}}
+    with closing(connect(config)) as conn, conn:
+        conn.execute("""
+            CREATE TRIGGER reject_test_resume BEFORE INSERT ON processing_jobs
+            WHEN NEW.review_item_id IS NOT NULL
+            BEGIN SELECT RAISE(ABORT, 'synthetic queue write failure'); END
+        """)
+    with pytest.raises(sqlite3.IntegrityError, match="synthetic queue write failure"):
+        client.post(url + "/complete", json=request)
+    after = client.get(url).json()
+    assert after["review_revision"] == before["review_revision"]
+    assert after["review_item"]["status"] == "in_review"
+    with closing(connect(config)) as conn, conn:
+        conn.execute("DROP TRIGGER reject_test_resume")
+    assert client.post(url + "/complete", json=request).json()["resume_triggered"] is True
 
 
 @pytest.mark.parametrize("body", [[], "text", None])

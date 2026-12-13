@@ -6,13 +6,13 @@
 | Owner | Application maintainers |
 | Status | Current |
 | Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 11 |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Runtime topology
 
 The parent migrates the database, supervises child processes, and
 polls watch-folder bindings. The web process handles browser/API requests; the
-worker subprocess alone runs queued root workflows. All processes share SQLite
+worker subprocess runs queued root workflows and extraction-review continuations. All processes share SQLite
 and configured filesystem paths.
 
 ```mermaid
@@ -63,7 +63,7 @@ The default deployment contains a parent process plus two child processes:
 4. The parent process runs the polling watch-folder coordinator in a thread and
    supervises both child processes.
 5. The parent, web, and worker processes access the configured SQLite database and
-   filesystem; only the worker executes queued root workflows.
+   filesystem. The worker executes queued root workflows and extraction-review continuations.
 
 The parent is the sole migration owner in this topology. Before either child
 accepts work, the web and worker processes use read-only startup verification

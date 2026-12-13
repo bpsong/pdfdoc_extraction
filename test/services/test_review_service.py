@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from modules.db.connection import connect, json_loads
@@ -6,6 +8,27 @@ from modules.db.repositories import DocumentRepository, ExtractionRepository, Re
 from modules.services.batch_service import BatchService
 from modules.services.review_service import ReviewService, ReviewServiceError
 from test.helpers_sqlite import TempConfig
+from test.helpers_business_validation import seed_business_review
+
+
+@pytest.mark.parametrize("operation", ["claim", "release"])
+def test_review_lock_and_document_status_are_atomic(tmp_path, operation: str) -> None:
+    config = TempConfig(tmp_path / "review.sqlite3")
+    initialize_database(config)
+    seeded = seed_business_review(config, tmp_path)
+    review_id = seeded["task"].run(seeded["context"])["review_item_id"]
+    with connect(config) as conn:
+        service = ReviewService(conn, config)
+        if operation == "release":
+            service.claim(review_id, "operator")
+        before = service.reviews.get(review_id)
+        lock = service.reviews.get_lock(review_id)
+        conn.execute("""CREATE TRIGGER reject_test_status BEFORE UPDATE OF status ON documents
+                        BEGIN SELECT RAISE(ABORT, 'status write failed'); END""")
+        with pytest.raises(sqlite3.IntegrityError, match="status write failed"):
+            getattr(service, operation)(review_id, "operator")
+        assert service.reviews.get(review_id) == before
+        assert service.reviews.get_lock(review_id) == lock
 
 
 def test_review_service_claim_draft_diff_complete_and_expired_lock(tmp_path):

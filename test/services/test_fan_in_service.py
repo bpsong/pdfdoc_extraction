@@ -35,6 +35,24 @@ def _create_batch_with_children(tmp_path: Path, child_count: int = 2) -> tuple[T
     return config, created, children
 
 
+def test_queued_child_review_refreshes_root_and_batch_only_after_last_approval(tmp_path: Path) -> None:
+    config, created, children = _create_batch_with_children(tmp_path)
+    with connect(config) as conn:
+        documents = DocumentRepository(conn)
+        service = FanInService(conn)
+        for child in children:
+            documents.update_status(child["id"], "review_required")
+        for child, expected in zip(children, ("review_required", "processing"), strict=True):
+            documents.update_status(child["id"], "resuming")
+            service.refresh_queued_review(child)
+            root = documents.get(created["document"]["id"])
+            batch = BatchService(conn).get_batch(created["batch"]["id"])
+            assert root and root["status"] == expected
+            assert batch and batch["status"] == expected
+            saved_child = documents.get(child["id"])
+            assert saved_child and saved_child["status"] == "resuming"
+
+
 def test_fan_in_completes_root_and_batch_after_all_leaves_complete(tmp_path):
     config, created, children = _create_batch_with_children(tmp_path)
 

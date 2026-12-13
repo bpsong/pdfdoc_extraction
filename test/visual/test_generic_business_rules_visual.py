@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import socket
 import sys
-import time
 from typing import Any, Iterator
 
 from playwright.sync_api import Page, expect, sync_playwright
@@ -15,6 +14,7 @@ import yaml
 
 from modules.db.connection import managed_connect
 from modules.db.repositories import DocumentRepository, TaskRunRepository
+from modules.services.processing_worker import ProcessingWorker
 from modules.services.review_schema_version_service import ReviewSchemaVersionService
 from modules.services.startup_migration_service import initialize_database
 from test.helpers_assertions import require_present
@@ -186,16 +186,13 @@ def test_author_publish_bind_review_and_export_generic_documents(generic_app: di
             operator.locator('#review-validation-panel').scroll_into_view_if_needed()
             operator.screenshot(path=str(evidence / '05-accepted-review-mobile.png'), animations='disabled')
             assert not errors
-            deadline = time.monotonic() + 15
-            while time.monotonic() < deadline:
-                with managed_connect(app['config']) as conn:
-                    if require_present(DocumentRepository(conn).get(case['document']['id']))['status'] == 'completed':
-                        break
-                time.sleep(0.1)
-            else:
-                pytest.fail('Synthetic downstream workflow did not complete.')
+            with offline_invoice_workflows():
+                worker = ProcessingWorker(app['config'])
+                assert worker.run_once()  # Reconcile the initial job left by the seeded flow.
+                assert worker.run_once()
             assert json.loads(next(case['output'].glob('*.json')).read_text(encoding='utf-8')) == case['accepted_values']
             with managed_connect(app['config']) as conn:
+                assert require_present(DocumentRepository(conn).get(case['document']['id']))['status'] == 'completed'
                 runs = TaskRunRepository(conn).list_by_document(case['document']['id'])
                 assert len([run for run in runs if run['task_key'] == 'extract']) == 1
             assert len(list(case['output'].iterdir())) == 3
@@ -299,14 +296,12 @@ def test_no_rules_author_publish_review_draft_and_export_without_catalog(
             assert completed.value.status == 200
             operator.wait_for_url('**/app/review')
             assert operator.request.get(review_endpoint).json()['business_validation'] is None
-            deadline = time.monotonic() + 15
-            while time.monotonic() < deadline:
-                with managed_connect(app['config']) as conn:
-                    if require_present(DocumentRepository(conn).get(case['document']['id']))['status'] == 'completed':
-                        break
-                time.sleep(0.1)
-            else:
-                pytest.fail('No-rules downstream workflow did not complete.')
+            with offline_invoice_workflows():
+                worker = ProcessingWorker(app['config'])
+                assert worker.run_once()  # Reconcile the initial job left by the seeded flow.
+                assert worker.run_once()
+            with managed_connect(app['config']) as conn:
+                assert require_present(DocumentRepository(conn).get(case['document']['id']))['status'] == 'completed'
             assert json.loads(next(case['output'].glob('*.json')).read_text(encoding='utf-8')) == case['accepted_values']
             assert len(list(case['output'].iterdir())) == 3
             assert not errors and not catalog_requests

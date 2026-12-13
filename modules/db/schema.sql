@@ -100,7 +100,8 @@ CREATE TABLE IF NOT EXISTS pending_upload_files (
 CREATE TABLE IF NOT EXISTS processing_jobs (
     id TEXT PRIMARY KEY,
     batch_id TEXT NOT NULL,
-    document_id TEXT NOT NULL UNIQUE,
+    document_id TEXT NOT NULL,
+    review_item_id TEXT UNIQUE REFERENCES review_items(id),
     status TEXT NOT NULL CHECK(status IN ('queued', 'running', 'completed', 'failed')),
     available_at TEXT NOT NULL,
     attempt_count INTEGER NOT NULL DEFAULT 0 CHECK(attempt_count >= 0),
@@ -403,6 +404,9 @@ CREATE INDEX IF NOT EXISTS idx_processing_jobs_claimable
     ON processing_jobs(status, available_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_processing_jobs_lease
     ON processing_jobs(status, lease_expires_at);
+CREATE INDEX IF NOT EXISTS idx_processing_jobs_document ON processing_jobs(document_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_processing_jobs_root_document
+    ON processing_jobs(document_id) WHERE review_item_id IS NULL;
 CREATE INDEX IF NOT EXISTS idx_review_items_status ON review_items(status);
 CREATE INDEX IF NOT EXISTS idx_extracted_fields_document_id ON extracted_fields(document_id);
 CREATE INDEX IF NOT EXISTS idx_config_versions_type_status ON config_versions(config_type, status);
