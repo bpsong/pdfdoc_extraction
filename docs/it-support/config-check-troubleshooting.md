@@ -5,8 +5,8 @@
 | Audience | IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed validation modes, exit codes and task diagnostics. 2026-11-25: lookup validation checked against a synthetic deployment and exported bundle. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed validation modes, exit codes and task diagnostics. 2026-11-25: lookup validation checked against a synthetic deployment and exported bundle. |
+| Applies to | Production application; SQLite schema 12 |
 
 Run the configuration check against the deployment you are supporting. Use the
 symptom table to identify what to check and who can resolve the finding.
@@ -20,6 +20,12 @@ symptom table to identify what to check and who can resolve the finding.
 - [Advanced diagnostic commands](#still-stuck)
 
 ## Run the check and escalate
+
+For a portable installation, use a matching source checkout and pass the
+absolute path to `DocFlowData\config.yaml`. The standalone checker cannot
+read the launcher's Windows-encrypted key. If an environment-backed alias
+appears missing, check whether the validation process has authorized access
+to `LLAMA_CLOUD_API_KEY`. Keep credentials out of command lines and logs.
 
 From the repository root in PowerShell, use the same YAML file the service uses:
 

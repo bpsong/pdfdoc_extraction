@@ -5,10 +5,92 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed release assets, archive blockers and cleanup previews. 2026-11-18: isolated browser and retention restart verification. |
+| Last verified | 2026-12-14 Windows x64 build, offline login and restart verified on an alternate loopback port. 2026-11-29 — repository/source review; no live deployment check. Reviewed release assets, archive blockers and cleanup previews. 2026-11-18: isolated browser and retention restart verification. |
 | Applies to | Production application; SQLite schema 12 |
 
+## Try a portable Windows deployment
+
+For a local evaluation, copy only `dist\DocFlow.exe` into a new, writable,
+private folder on Windows x64 with .NET Framework 4.8. Start it by double-clicking.
+The unsigned build expands its private Python runtime into `DocFlowData` on
+first use. Allow time for extraction and keep the console open. Choose the
+folder before setup because the generated paths are absolute.
+
+1. Paste the LlamaCloud key once. The console shows asterisks and a live
+   character count. Backspace edits the key, Ctrl+U clears it and Esc exits
+   setup. Press Enter to verify access. A blank entry skips setup or keeps
+   the current key. DocFlow rejects duplicate pastes before contacting
+   LlamaCloud and checks project access without uploading a PDF. Only a
+   successful check allows Windows to encrypt and save the key for the
+   current account in `DocFlowData\llamacloud.dpapi`. If verification or
+   saving fails, the previous file remains intact. Press R to re-enter the
+   key or C to cancel and exit. A successful check confirms project access
+   only. Split and Extract still require their respective permissions.
+   To replace a key, stop DocFlow and run `.\DocFlow.exe --set-key` from
+   the folder containing the EXE. Normal restarts reuse the saved key
+   without a new authentication check. An inherited
+   `LLAMA_CLOUD_API_KEY` takes precedence on ordinary startup and is never
+   saved by the launcher. The generated configuration opts into
+   `use_llamacloud_environment: true`, which makes this value available as
+   `llamacloud-primary`. An explicit YAML alias takes priority.
+2. Save the random **admin** password before pressing Enter. Setup creates
+   `DocFlowData\app_state.sqlite3`. Use Admin Users to change the password
+   or assign an operator password. Restarts retain accounts and data.
+3. Open [local login](http://127.0.0.1:8765/login) if the browser did not open.
+   Review **LlamaCloud invoices and receipts** under Admin → Pipelines.
+   With a key on first launch the starter is published and active. It runs
+   LlamaCloud Split, LlamaCloud Extract and JSON export. If you skipped the
+   key, restart with a key, publish and activate the draft, then create a
+   watch binding for that published version.
+4. Under Admin → Watch folders, enable the paused binding when ready.
+   Place a **copy** of a PDF in `DocFlowData\watch`. The worker moves the
+   input and sends documents to LlamaCloud, which can incur charges.
+   Check Processing and `DocFlowData\exports`. After editing a pipeline,
+   publish and rebind the watch folder to the desired version.
+5. Press Ctrl+C in the console to stop. Keep the entire data folder private.
+   For a fresh installation copy only the EXE to another empty folder.
+   Stop the first instance before starting another on the same port.
+
+## Upgrade or roll back the EXE
+
+1. Pause intake, let active jobs finish and stop the console with Ctrl+C.
+   [Back up](backup-and-restore.md#portable-backup-and-restore) the current
+   EXE, data folder and any external files together.
+2. Verify the replacement against the distributor's checksum. Replace only
+   `DocFlow.exe` in the original folder. Allow space for a new
+   `DocFlowData\runtime-<hash>` directory alongside earlier runtimes.
+3. Launch under the same Windows account. Confirm readiness, sign in with
+   the existing account and check pipelines, bindings and recent batches
+   before resuming intake. If prompted to create another admin password,
+   stop and check the data path and database backup.
+4. To roll back after migrations, stop the app and restore the matching EXE
+   and pre-upgrade data together. Reconcile newer work before resuming intake
+   to avoid duplicate processing or provider charges.
+
+## Build and verify the EXE
+
+On the build machine, use the [developer environment](../developer/development-setup.md)
+with Python 3.13 x64, `requirements-dev.txt`, Git and the Windows .NET
+Framework C# compiler. Build from a clean checkout. The builder reads working
+copies of Git-tracked application files, including committed web assets,
+and embeds the launcher support modules. Rebuild CSS first if needed.
+Stop any instance on port 8765 before the offline smoke test.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m tools.portable.build
+.\.venv\Scripts\python.exe -B -m tools.portable.smoke
+Get-FileHash .\dist\DocFlow.exe -Algorithm SHA256
+```
+
+Only for an authorized live check, provide `LLAMA_CLOUD_API_KEY` to the
+process and append `--live` to the smoke command. It submits a synthetic
+invoice and receipt, verifies the two extractions and checks restart.
+The build includes application source and native libraries. Review
+redistribution terms and signing before distributing externally.
+
 ## Prepare a compatible release
+
+The following repository commands apply to source deployments and build hosts.
 
 1. Obtain the approved code/static/template artifact and its verification
    record. Developers prepare assets using [frontend development](../developer/frontend-development.md).

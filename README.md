@@ -3,7 +3,9 @@
 [![Python](https://img.shields.io/badge/Python-3.13+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.139.2-green.svg)](https://fastapi.tiangolo.com/)
 
-A sophisticated PDF document processing system that leverages AI-powered extraction to convert unstructured PDF documents into structured data. Built with modern Python technologies and designed for enterprise document processing workflows.
+DocFlow extracts structured data from PDFs using configurable processing and
+review pipelines. [Run a single Windows EXE](#run-docflow-on-windows-from-one-exe)
+for local evaluation or install from source.
 
 ## Key Features
 
@@ -75,6 +77,25 @@ A sophisticated PDF document processing system that leverages AI-powered extract
 
 ## Quick Start
 
+### Run DocFlow on Windows from one EXE
+
+For local evaluation on **Windows x64 with .NET Framework 4.8**, copy only
+`DocFlow.exe` to a private, writable folder and double-click it. The executable
+includes Python, dependencies and the web UI. First launch expands them beside
+the EXE in `DocFlowData`. Choose a permanent location before setup.
+
+1. Enter a LlamaCloud key or press Enter to explore without one. Save the
+   one-time **admin** password before continuing.
+2. Keep the console open and sign in at [local login](http://127.0.0.1:8765/login).
+3. With a key at setup, review the invoice and receipt pipeline and enable
+   its paused watch folder when ready. Files submitted to this pipeline go
+   to LlamaCloud and can incur charges. Use copies of PDFs.
+4. Press Ctrl+C to stop. Keep `DocFlowData` for future runs and upgrades.
+
+See [first launch, key setup and upgrades](docs/it-support/deployment-and-upgrades.md#try-a-portable-windows-deployment)
+or [build the EXE from source](docs/it-support/deployment-and-upgrades.md#build-and-verify-the-exe).
+The remaining setup commands and port 8000 examples assume a source deployment.
+
 ### Prerequisites
 - Python 3.13+
 - Node.js/npm for frontend asset rebuilds (not required when using committed assets)
@@ -86,7 +107,7 @@ A sophisticated PDF document processing system that leverages AI-powered extract
 
 1. **Clone the repository**
    ```powershell
-   git clone <your-repo-url>
+   git clone https://github.com/bpsong/pdfdoc_extraction.git
    cd pdfdoc_extraction
    ```
 
@@ -271,6 +292,9 @@ To re-check a saved raw result without another LlamaCloud call:
 
 ### Environment Variables
 
+- `LLAMA_CLOUD_API_KEY` supplies `llamacloud-primary` when
+  `use_llamacloud_environment: true` and the alias is absent from YAML.
+  The launcher enables this setting and selects its own configuration.
 - `CONFIG_PATH`: Custom path to configuration file
 - `USE_RELOAD`: Enable auto-reload for development (`true`/`false`)
 

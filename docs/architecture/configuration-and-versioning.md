@@ -5,8 +5,8 @@
 | Audience | Software architects and technical leads |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-13 — repository/source review; no live deployment check; offline regressions |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Configuration architecture
 
@@ -14,7 +14,14 @@ Deployment YAML configures process infrastructure and secret aliases.
 SQLite stores operational settings and immutable pipeline/review versions.
 Each process has its own config snapshot, so YAML edits require restart.
 
-Runtime YAML is resolved in this order:
+The Windows launcher extracts a private runtime under
+`DocFlowData\runtime-<hash>` and invokes the same supervisor with an explicit
+path to `DocFlowData\config.yaml`. SQLite and document folders remain outside
+the versioned runtime. The launcher supplies the saved key through the process
+environment when needed. [Deployment settings](../reference/deployment-configuration.md)
+describe how the runtime resolves the alias.
+
+For direct source launches, runtime YAML is resolved in this order:
 
 1. `--config-path`
 2. `CONFIG_PATH`

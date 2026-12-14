@@ -126,6 +126,7 @@ class WatchFolderConfig(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
+    polling_interval: float = Field(default=5, gt=0, description="Seconds between folder scans")
     dir: str = Field(
         ..., min_length=1, description="Directory monitored for new PDF files"
     )
@@ -268,6 +269,10 @@ class ConfigModel(BaseModel):
         default=None,
         alias="schema",
         description="Filesystem schema migration/import settings",
+    )
+    use_llamacloud_environment: bool = Field(
+        default=False, strict=True,
+        description="Supply the llamacloud-primary alias from LLAMA_CLOUD_API_KEY if unset.",
     )
     pipeline_secrets: Optional[Dict[str, Any]] = Field(
         default=None,

@@ -5,8 +5,23 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed supervised startup after restore. 2026-11-25: CSV lookup persistence and recovery contract reviewed. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed supervised startup after restore. 2026-11-25: CSV lookup persistence and recovery contract reviewed. |
+| Applies to | Production application; SQLite schema 12 |
+
+## Portable backup and restore
+
+Pause intake and stop DocFlow before copying the EXE and the entire adjacent
+`DocFlowData` folder. Include files referenced outside that folder. Protect
+the backup like the live installation. It contains documents, account data,
+the signing secret in `config.yaml` and possibly `llamacloud.dpapi`.
+
+Restore the matching pair to the original absolute path before launching.
+Check that `DocFlowData\app_state.sqlite3` and `config.yaml` are both present.
+A missing database triggers new account setup. A missing configuration with
+an existing database prevents startup. Use the original Windows account.
+If the saved key cannot be decrypted after recovery, use
+`.\DocFlow.exe --set-key` with an authorized replacement. Verify login,
+recent batches, output paths and watch bindings before resuming intake.
 
 ## Backup and Recovery
 

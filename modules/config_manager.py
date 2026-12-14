@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import logging
+import os
 from pathlib import Path
 from typing import Any, Iterator, NoReturn
 
@@ -133,6 +134,13 @@ class ConfigManager:
             self._fail("Error reading configuration file.")
         if not isinstance(values, dict):
             self._fail("Configuration file root must be a dictionary")
+        if values.get("use_llamacloud_environment") is True:
+            key = os.environ.get("LLAMA_CLOUD_API_KEY", "").strip()
+            if key:
+                aliases = values.setdefault("pipeline_secrets", {})
+                if not isinstance(aliases, dict):
+                    self._fail("Invalid pipeline secret aliases.")
+                aliases.setdefault("llamacloud-primary", key)
         self._config = _merge_defaults(values, DEFAULT_CONFIG)
 
     def _validate_static_paths(self) -> None:

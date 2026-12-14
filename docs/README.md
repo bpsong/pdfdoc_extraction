@@ -5,8 +5,8 @@
 | Audience | Operators, administrators, architects, developers and IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — documentation index and repository links reviewed |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — documentation index and repository links reviewed |
+| Applies to | Production application; SQLite schema 12 |
 
 Choose the reading path that matches your work. **Operator** and **admin** are
 the application's two fixed accounts. Architect, developer and IT support are
@@ -17,6 +17,7 @@ Follow their links to the maintained guides or dated records.
 
 | I need to… | Start here |
 | --- | --- |
+| Run DocFlow from a single Windows EXE | [Portable setup and upgrades](it-support/deployment-and-upgrades.md#try-a-portable-windows-deployment) |
 | Submit PDFs, check results or complete reviews | [Operator guide](operator/README.md) |
 | Configure processing, review forms, folders or passwords | [Application Admin guide](admin/README.md) |
 | Understand boundaries, state and architectural tradeoffs | [Architecture overview](design_architecture.md) |

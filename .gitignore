@@ -88,6 +88,8 @@ __pycache__/
 build/
 develop-eggs/
 dist/
+DocFlowData/
+DocFlow.exe
 downloads/
 eggs/
 .eggs/

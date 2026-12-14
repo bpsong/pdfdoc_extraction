@@ -5,8 +5,8 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed recorded CSV digest and lookup recovery. 2026-11-25: CSV lookup recovery scenarios verified in synthetic workflows. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed recorded CSV digest and lookup recovery. 2026-11-25: CSV lookup recovery scenarios verified in synthetic workflows. |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Establish scope and preserve evidence
 
@@ -17,6 +17,14 @@ developers can trace persistence using [execution walkthroughs](../developer/exe
 Keep resolved secrets and raw document values out of shared evidence.
 
 ## App does not become ready
+
+For `DocFlow.exe`, check the console first. A port conflict can stop launch
+before a supervisor log exists. For `WinError 10048`, check the listener with
+`Get-NetTCPConnection -LocalPort 8765 -State Listen`. Leave unrelated
+services running. With DocFlow stopped, select an unused `web.port` in
+`DocFlowData\config.yaml`, then restart and use the URL shown in the console.
+Keep the loopback host and original database path. If the configuration is
+missing, [restore the matching backup](backup-and-restore.md#portable-backup-and-restore).
 
 1. Inspect the supervisor log, then web/worker logs for the first failure.
 2. Run [config-check](config-check-troubleshooting.md) against the intended YAML.

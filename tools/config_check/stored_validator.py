@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import sqlite3
 from typing import Any, Iterator, Mapping
@@ -139,6 +140,9 @@ class StoredSourceValidator:
         self.secret_aliases = (
             set(raw_secrets) if isinstance(raw_secrets, Mapping) else set()
         )
+        if (runtime_config.get("use_llamacloud_environment") is True
+                and os.environ.get("LLAMA_CLOUD_API_KEY", "").strip()):
+            self.secret_aliases.add("llamacloud-primary")
 
     def validate_default(self) -> ValidationResult:
         """Validate all active eligible versions and enabled bindings."""

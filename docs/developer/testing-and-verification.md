@@ -5,10 +5,21 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Testing and verification
+
+For the Windows package, run the portable setup and key tests, then
+[build and smoke-test the EXE](../it-support/deployment-and-upgrades.md#build-and-verify-the-exe).
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v test\tools\test_portable.py test\tools\test_portable_key.py
+```
+
+The offline smoke test uses a temporary installation and a synthetic
+environment key. It checks admin login, the paused binding and persistence
+after restart. It skips interactive key entry and provider calls.
 
 Tests live under `test/` and are organized by the layer or behavior they cover;
 the test tree is the authoritative inventory. Prototype tests are isolated under

@@ -69,8 +69,11 @@ templates/drafts/versions, exact dependencies, and watch-folder bindings.
 Legacy top-level YAML `tasks`, `pipeline`, and filesystem `schema_file`
 definitions are accepted for validation and migration only. Once a deployment
 has published its pipelines into SQLite, `tasks` and `pipeline` may be omitted
-from deployment YAML; `pipeline_secrets` remains there so published secret
-references can be resolved at execution time.
+from deployment YAML. Define aliases in `pipeline_secrets` or set the top-level
+boolean `use_llamacloud_environment: true` to allow `LLAMA_CLOUD_API_KEY`
+to supply a missing `llamacloud-primary` alias. Stored validation checks
+the current process environment. It does not decrypt the portable launcher's
+saved credential or test provider access.
 
 When `database.path` is available, `validate` opens SQLite with `mode=ro` and
 `PRAGMA query_only=ON`; validation never migrates or writes the database.

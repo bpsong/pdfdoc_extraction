@@ -5,8 +5,8 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-10-10 — repository/source review; no live deployment check |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Before planned maintenance
 
@@ -16,6 +16,17 @@ new intake; it does not cancel accepted work. Agree the maintenance window and
 recovery plan, including any provider call that may already be running.
 
 ## Starting and Stopping Services
+
+**Portable Windows installation.** Run `.\DocFlow.exe` in its original folder
+under the setup account. Use `.\DocFlow.exe --no-browser` to open the
+[login page](http://127.0.0.1:8765/login) yourself. Keep the console open.
+Press Ctrl+C and wait for exit before restarting. Only one launcher can hold
+the workspace lock. See [first launch](deployment-and-upgrades.md#try-a-portable-windows-deployment)
+for password setup and `--set-key`.
+
+The following Python commands, including `--no-web` and `--config-path`,
+apply to source installations. The EXE only forwards `--no-browser` and
+`--set-key`.
 
 **Starting the main processing service (Windows):**
 

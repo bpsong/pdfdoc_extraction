@@ -5,12 +5,25 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed account reset and database selection. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed account reset and database selection. |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Account provisioning and recovery
 
+### Portable accounts
+
+On first launch, save the generated **admin** password at the console.
+Sign in and set the **operator** password in Admin → Users before handoff.
+`--set-key` changes the provider key only. If locked out, stop DocFlow and
+[back up the workspace](backup-and-restore.md#portable-backup-and-restore).
+Run the reset procedure below from a matching source checkout, replacing
+`--config config.yaml` with the absolute path argument
+`--config "C:\DocFlow\DocFlowData\config.yaml"` for your installation.
+The standalone EXE does not expose the reset command.
+
 #### First-Time Account Setup
+
+The following initial setup applies to source installations.
 
 Before the first login, open PowerShell in the project folder and run:
 

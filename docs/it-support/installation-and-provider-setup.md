@@ -5,10 +5,18 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-10-10 — repository/source review; no live deployment check |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Prepare the Windows deployment
+
+**Single EXE for local evaluation.** Follow [portable setup](deployment-and-upgrades.md#try-a-portable-windows-deployment)
+on Windows x64 with .NET Framework 4.8. Python and the UI are bundled.
+The launcher creates the configuration, database, accounts and starter pipeline.
+You can skip the key to explore the UI. Cloud processing requires provider
+access. Local Ollama services and model files require separate installation.
+
+**Source installation.** Use the following steps for a checkout.
 
 Obtain the approved application artifact and Python 3.13. Run PowerShell from
 the repository root under the intended deployment account. Create the runtime

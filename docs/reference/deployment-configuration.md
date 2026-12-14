@@ -5,8 +5,8 @@
 | Audience | IT support and developers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup path resolution checked with a temporary deployment YAML |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-25 — repository/source review; no live deployment check. CSV lookup path resolution checked with a temporary deployment YAML |
+| Applies to | Production application; SQLite schema 12 |
 
 This reference describes deployment infrastructure. Pipeline and review-form
 definitions are separate SQLite-backed objects. Runtime YAML is selected by
@@ -15,6 +15,11 @@ YAML changes need coordinated restart. See [path resolution](#path-resolution)
 before placing the YAML outside the repository.
 
 ## High-level Structure
+
+The [Windows EXE](../it-support/deployment-and-upgrades.md#try-a-portable-windows-deployment)
+generates `DocFlowData\config.yaml` with loopback port 8765, a random signing
+secret and absolute paths. It creates `watch`, `uploads`, `processing`,
+`split` and `exports` under that folder. The example below is for source setup.
 
 Below is an example configuration snippet with explanations:
 
@@ -71,6 +76,12 @@ and values to 16 KiB per part. Exceeding a header limit returns HTTP 413.
   `web.token_exp_minutes` is the browser inactivity timeout. While an
   authenticated user interacts with the app, the browser renews the signed JWT
   periodically. An expired or revoked JWT cannot be renewed.
+- **watch_folder.polling_interval** sets seconds between scans. Use a positive
+  number. The default is 5 seconds and portable setup specifies 2.
+- **use_llamacloud_environment** defaults to `false`. When explicitly `true`,
+  a nonblank `LLAMA_CLOUD_API_KEY` supplies the `llamacloud-primary` alias
+  unless YAML defines it. Portable setup enables this option. Ordinary EXE
+  launches prefer the inherited variable over the saved Windows key.
 - **pipeline_secrets:** Maps administrator-visible aliases to deployment-owned
   provider credentials. Pipeline drafts store only `$secret` aliases, never
   resolved values.

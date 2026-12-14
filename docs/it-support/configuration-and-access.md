@@ -5,10 +5,18 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration selection and frontend asset ownership. 2026-11-25: lookup path resolution checked in an isolated Windows deployment. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration selection and frontend asset ownership. 2026-11-25: lookup path resolution checked in an isolated Windows deployment. |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Select the intended deployment
+
+The portable launcher always selects the adjacent `DocFlowData\config.yaml`.
+Keep `web.host` at `127.0.0.1` and the database at the generated absolute
+`DocFlowData\app_state.sqlite3` path. Restrict write access to the installation
+folder because the launcher runs code from its extracted runtime. For provider
+key precedence, see [portable setup](deployment-and-upgrades.md#try-a-portable-windows-deployment).
+
+For source deployments, use the following selection rules.
 
 Confirm which configuration file the service uses before making changes. Check
 the startup command and service environment for overrides. The startup option

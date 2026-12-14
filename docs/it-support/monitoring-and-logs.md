@@ -5,10 +5,15 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed role log rotation and web console output. 2026-11-13: offline regressions. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed role log rotation and web console output. 2026-11-13: offline regressions. |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Distinguish liveness and readiness
+
+For the EXE, check [local readiness](http://127.0.0.1:8765/health/ready)
+and look under `DocFlowData` for the role logs described below. If startup
+fails before logging begins, check console messages, free disk space,
+write access, another launcher using the folder and port 8765 availability.
 
 `GET /health/live` confirms that the web process can respond.
 `GET /health/ready` returns 503 until the current supervised run is ready.

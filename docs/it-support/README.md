@@ -5,8 +5,12 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-14 portable setup reviewed. 2026-10-10 — repository/source review; no live deployment check |
+| Applies to | Production application; SQLite schema 12 |
+
+For a single-file Windows installation, start with the
+[DocFlow.exe guide](deployment-and-upgrades.md#try-a-portable-windows-deployment).
+Run EXE commands from its folder. Python commands require a source checkout.
 
 Use these procedures to operate the Windows deployment. Application admins
 manage pipelines, forms and intake assignments through the app; coordinate
