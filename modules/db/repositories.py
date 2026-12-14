@@ -873,9 +873,11 @@ class DocumentRepository:
     def get(self, document_id: str) -> dict[str, Any] | None:
         return _row_to_dict(self.conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone())
 
-    def list_by_batch(self, batch_id: str) -> list[dict[str, Any]]:
+    def list_by_batch(self, batch_id: str, *, progress_only: bool = False) -> list[dict[str, Any]]:
+        """Omit paths and metadata when only computing workflow progress."""
+        columns = "id, parent_document_id, status, current_task_key, current_task_index" if progress_only else "*"
         rows = self.conn.execute(
-            "SELECT * FROM documents WHERE batch_id = ? ORDER BY created_at",
+            f"SELECT {columns} FROM documents WHERE batch_id = ? ORDER BY created_at",
             (batch_id,),
         ).fetchall()
         return [dict(row) for row in rows]
@@ -1073,14 +1075,17 @@ class TaskRunRepository:
         ).fetchall()
         return [dict(row) for row in rows]
 
-    def list_by_documents(self, document_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    def list_by_documents(
+        self, document_ids: list[str], *, progress_only: bool = False,
+    ) -> dict[str, list[dict[str, Any]]]:
         """Load task runs for a batch of documents in bounded SQL queries."""
+        columns = "document_id, task_key, task_index, status" if progress_only else "*"
         grouped: dict[str, list[dict[str, Any]]] = {document_id: [] for document_id in document_ids}
         for start in range(0, len(document_ids), 500):
             chunk = document_ids[start:start + 500]
             placeholders = ", ".join("?" for _ in chunk)
             rows = self.conn.execute(
-                f"SELECT * FROM task_runs WHERE document_id IN ({placeholders}) "
+                f"SELECT {columns} FROM task_runs WHERE document_id IN ({placeholders}) "
                 "ORDER BY document_id, task_index, started_at, rowid",
                 chunk,
             ).fetchall()

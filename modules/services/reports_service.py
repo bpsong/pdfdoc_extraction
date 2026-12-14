@@ -6,7 +6,9 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
+from modules.db.connection import atomic_transaction
 from modules.services.batch_service import BatchService
+from modules.services.processing_state_service import ProcessingStateService
 
 
 COMPLETED_DOCUMENT_STATUSES = {"completed", "review_completed"}
@@ -63,8 +65,19 @@ class ReportsService:
                     for status, count in sorted(review_counts.items())
                 ],
             },
-            "recent_batches": BatchService(self.conn).list_batches(limit=10),
+            "recent_batches": self._recent_batches(),
         }
+
+    def _recent_batches(self) -> list[dict[str, Any]]:
+        """Read batch status and active task progress from one SQLite snapshot."""
+        processing = ProcessingStateService(None, self.conn)
+        with atomic_transaction(self.conn):
+            batches = BatchService(self.conn).list_batches(limit=10)
+            for batch in batches:
+                if batch["status"] in {"completed", "completed_with_errors", "failed"} and batch["progress_percent"] == 100:
+                    continue
+                batch["progress_percent"] = processing.batch_progress(batch)
+        return batches
 
     def _count(self, table_name: str) -> int:
         """Return row count for a known report table."""

@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 import modules.api_router as api_router
 from modules.db.connection import connect
 from modules.services.startup_migration_service import initialize_database
-from modules.db.repositories import BatchRepository, DocumentRepository, ReviewRepository
+from modules.db.repositories import BatchRepository, DocumentRepository, ReviewRepository, TaskRunRepository
 from modules.services.batch_service import BatchService
+from modules.services.fan_in_service import FanInService
 from test.helpers_sqlite import TempConfig
 
 
@@ -119,3 +120,57 @@ def test_reports_summary_uses_sqlite_state(monkeypatch, tmp_path: Path) -> None:
     assert batch["total_documents"] == 2
     assert batch["original_filename"] == "2 files"
     assert batch["source_filename"] in {"invoice-a.pdf", "invoice-b.pdf"}
+    assert batch["progress_percent"] == 100
+
+
+def test_reports_match_processing_for_split_review_and_resume(monkeypatch, tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    client = _client(monkeypatch, config)
+    snapshot = {
+        "version": 1,
+        "steps": [
+            {"key": key, "category": key, "position": index}
+            for index, key in enumerate(("split", "extract", "review", "storage"))
+        ],
+    }
+    with connect(config) as conn:
+        created = BatchService(conn).create_ingestion_batch_with_documents(
+            source="watch_folder", files=[{"file_path": str(tmp_path / "pair.pdf")}],
+            metadata={"pipeline_snapshot": snapshot}, status="processing",
+        )
+        batch_id = created["batch"]["id"]
+        root = created["documents"][0]["id"]
+        docs = DocumentRepository(conn)
+        runs = TaskRunRepository(conn)
+
+        def start(document_id: str, key: str, index: int) -> str:
+            return runs.create_started(
+                batch_id=batch_id, document_id=document_id, task_key=key,
+                task_index=index, module_name="testing", class_name="Task",
+            )["id"]
+
+        runs.mark_completed(start(root, "split", 0))
+        for number, status in enumerate(("completed", "review_required")):
+            child = docs.create_child(
+                batch_id=batch_id, parent_document_id=root,
+                file_path=str(tmp_path / f"part-{number}.pdf"), status=status,
+            )
+        child_id = child["id"]
+        runs.mark_completed(start(child_id, "extract", 1))
+        runs.mark_paused(start(child_id, "review", 2))
+        fan_in = FanInService(conn)
+
+        def check(status: str, expected: int) -> None:
+            fan_in.recompute_batch(batch_id)
+            report = client.get("/api/reports/summary").json()["recent_batches"][0]
+            state = client.get(f"/api/batches/{batch_id}/processing-state").json()
+            assert report["status"] == state["batch"]["status"] == status
+            assert report["progress_percent"] == state["progress_percent"] == expected
+            assert "task_runs_by_document" not in report
+
+        check("review_required", 87)
+        docs.update_status(child_id, "resuming")
+        start(child_id, "storage", 3)
+        check("processing", 92)
+        docs.update_status(child_id, "failed")
+        check("completed_with_errors", 100)

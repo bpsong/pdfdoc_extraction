@@ -24,9 +24,9 @@ export function createView(deps) {
     function workflowState(batch) {
         const status = String(batch.status || "").toLowerCase();
         if (status.includes("review")) {
-            return '<span class="text-warning text-xs font-medium">Awaiting review</span>';
+            return `<span class="text-warning text-xs font-medium">Awaiting review · ${escapeHtml(batch.progress_percent ?? 0)}%</span>`;
         }
-        if (status.includes("complete")) {
+        if (status === "completed") {
             return '<span class="text-success text-xs font-medium">Processing complete</span>';
         }
         return `${escapeHtml(batch.progress_percent || 0)}%`;
@@ -109,6 +109,16 @@ export function createView(deps) {
         const body = document.getElementById("reports-recent-body");
         if (!Array.isArray(batches) || !batches.length) {
             body.innerHTML = '<tr><td colspan="5" class="text-center text-base-content/50 py-10">No recent batches</td></tr>';
+            return;
+        }
+        // Preserve keyboard focus and the modal's return target during progress updates.
+        if (body.rows.length === batches.length &&
+            batches.every((batch, index) => body.rows[index].dataset.batchId === batch.id)) {
+            batches.forEach((batch, index) => {
+                const cells = body.rows[index].cells;
+                cells[3].innerHTML = statusBadge(batch.status);
+                cells[4].innerHTML = workflowState(batch);
+            });
             return;
         }
         body.innerHTML = batches.map((batch) => `

@@ -569,7 +569,8 @@ def test_reports_page_includes_task_25_assets(monkeypatch) -> None:
     assert response.status_code == 200
     assert 'id="reports-workspace"' in response.text
     assert 'id="batch-detail-modal"' in response.text
-    assert "/static/js/reports/index.js?v=journey-lookup-1" in response.text
+    assert 'id="reports-updated"' in response.text
+    assert "/static/js/reports/index.js?v=reports-progress-1" in response.text
 
 
 @pytest.mark.parametrize("username", ["operator", "admin"])

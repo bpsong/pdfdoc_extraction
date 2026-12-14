@@ -2,6 +2,7 @@
 export function createPollingController({
     task,
     intervalMs,
+    idleIntervalMs = 0,
     windowRef = window,
     documentRef = document,
 }) {
@@ -32,8 +33,9 @@ export function createPollingController({
 
     function schedule() {
         clearTimer();
-        if (active && !stopped && !documentRef.hidden) {
-            timer = windowRef.setInterval(runNow, intervalMs);
+        const delay = active ? intervalMs : idleIntervalMs;
+        if (delay && !stopped && !documentRef.hidden) {
+            timer = windowRef.setInterval(runNow, delay);
         }
     }
 
@@ -48,7 +50,7 @@ export function createPollingController({
             return;
         }
         schedule();
-        if (active) {
+        if (active || idleIntervalMs) {
             void runNow();
         }
     }

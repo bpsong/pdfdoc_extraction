@@ -1,6 +1,7 @@
 {% extends "app_base.html" %}
 
 {% block header_actions %}
+<span id="reports-updated"></span>
 <button class="btn btn-outline btn-sm" id="reports-refresh-button" type="button">Refresh</button>
 {% endblock %}
 
@@ -170,5 +171,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/reports/index.js?v=journey-lookup-1"></script>
+<script type="module" src="/static/js/reports/index.js?v=reports-progress-1"></script>
 {% endblock %}

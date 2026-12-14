@@ -1,1 +1,1 @@
-import './controller.js?v=journey-lookup-1';
+import './controller.js?v=reports-progress-1';

@@ -12,6 +12,7 @@ from modules.db.connection import immediate_transaction, json_loads, managed_con
 from modules.db.repositories import BatchRepository, JobClaim, ProcessingJobRepository, ReviewRepository
 from modules.file_processor import FileProcessor
 from modules.resume_manager import ResumeManager
+from modules.services.fan_in_service import FanInService
 from modules.services.processing_lease import JobClaimLost, ProcessingLease
 from modules.services.processing_job_service import ProcessingJobService
 from modules.services.runtime_health_service import RuntimeHealthReporter
@@ -76,6 +77,7 @@ class ProcessingWorker:
                 document = WorkflowStateService(conn).transition_document(
                     document_id, "processing", reason="processing_job_claimed",
                 )
+                FanInService(conn).recompute_batch(str(job["batch_id"]))
 
         lease = ProcessingLease(self.config, claim, self.lease_seconds)
         if self.health_reporter is not None:
@@ -164,6 +166,7 @@ class ProcessingWorker:
             updated = ProcessingJobRepository(conn).mark_failed(lease.claim, error=error, retry_at=retry_at)
             if updated and updated["status"] == "failed":
                 WorkflowStateService(conn).transition_document(str(document["id"]), "failed", reason=reason)
+                FanInService(conn).recompute_batch(str(job["batch_id"]))
 
     def run(self) -> None:
         """Poll until shutdown is requested."""

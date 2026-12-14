@@ -16,6 +16,8 @@ from modules.db.repositories import DocumentRepository, JobClaim, ProcessingJobR
 from modules.services.processing_lease import ProcessingLease
 from modules.services.ingestion_assignment_service import IngestionAssignmentService
 from modules.services.processing_worker import ProcessingWorker
+from modules.services.processing_state_service import ProcessingStateService
+from modules.services.reports_service import ReportsService
 from modules.services.workflow_state_service import WorkflowStateService
 from modules.workflow_manager import RetryableWorkflowStartError
 from test.helpers_sqlite import TempConfig
@@ -126,6 +128,31 @@ def test_review_continuation_recovers_only_before_tasks_start(
             assert conn.execute("SELECT status FROM task_runs WHERE task_key = 'next'").fetchone()[0] == "failed"
 
 
+def test_reports_see_processing_during_worker_execution(tmp_path: Path) -> None:
+    config, created, _ = build_job(tmp_path)
+    batch_id = created["batch"]["id"]
+    observed = []
+
+    class ObserveProcessing(FakeProcessor):
+        def process_file(self, **kwargs: object) -> bool:
+            with managed_connect(config) as conn:
+                WorkflowStateService(conn).start_task(
+                    batch_id=batch_id, document_id="document-1", task_key="extract",
+                    task_index=0, module_name="testing", class_name="Extract",
+                )
+                row = ReportsService(conn).summary()["recent_batches"][0]
+                state = ProcessingStateService(config, conn).get_batch_state(batch_id)
+                assert state
+                observed.append((row["status"], row["progress_percent"], state["progress_percent"]))
+            return True
+
+    with managed_connect(config) as conn:
+        row = ReportsService(conn).summary()["recent_batches"][0]
+        assert (row["status"], row["progress_percent"]) == ("queued", 50)
+    assert ProcessingWorker(config, file_processor=ObserveProcessing()).run_once()
+    assert observed == [("processing", 75, 75)]
+
+
 def test_worker_claims_and_completes_one_queued_document(tmp_path):
     config, created, processor = build_job(tmp_path)
     worker = ProcessingWorker(config, file_processor=processor, worker_id="test-worker")
@@ -152,6 +179,8 @@ def test_worker_marks_workflow_failure_as_terminal(tmp_path):
     assert worker.run_once() is True
 
     with connect(config) as conn:
+        row = ReportsService(conn).summary()["recent_batches"][0]
+        assert (row["status"], row["failed_documents"], row["progress_percent"]) == ("failed", 1, 100)
         job = conn.execute("SELECT * FROM processing_jobs").fetchone()
         document = conn.execute(
             "SELECT status FROM documents WHERE id = 'document-1'"
@@ -178,6 +207,7 @@ def test_worker_retries_transient_start_failure_then_completes(tmp_path):
         assert job["status"] == "queued"
         assert job["attempt_count"] == 1
         assert conn.execute("SELECT status FROM documents").fetchone()[0] == "processing"
+        assert conn.execute("SELECT status FROM batches").fetchone()[0] == "processing"
         conn.execute("UPDATE processing_jobs SET available_at = '2000-01-01T00:00:00+00:00'")
 
     assert worker.run_once() is True

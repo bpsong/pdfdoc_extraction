@@ -1,5 +1,6 @@
-import { createView } from './view.js?v=journey-lookup-1';
-import { createApi } from './api.js?v=journey-lookup-1';
+import { createView } from './view.js?v=reports-progress-1';
+import { createApi } from './api.js?v=reports-progress-1';
+import { createPollingController } from '../polling.js?v=reports-progress-1';
 (function () {
     "use strict";
 
@@ -53,6 +54,34 @@ import { createApi } from './api.js?v=journey-lookup-1';
     }
 
 
+    const updated = document.getElementById("reports-updated");
+    const refresh = document.getElementById("reports-refresh-button");
+    const previous = document.getElementById("reports-binding-prev");
+    const next = document.getElementById("reports-binding-next");
+    const polling = createPollingController({
+        task: refreshReports,
+        intervalMs: 5000,
+        idleIntervalMs: 60000,
+    });
+
+    async function refreshReports() {
+        refresh.disabled = true;
+        try {
+            const batches = await loadReports();
+            const active = batches.some(batch =>
+                !["completed", "completed_with_errors", "failed", "cancelled"].includes(batch.status)
+            );
+            polling.setActive(active);
+            updated.textContent = `Last updated ${new Date().toLocaleTimeString()}`;
+        } catch (error) {
+            polling.setActive(false);
+            updated.textContent = "Refresh failed";
+            window.DocFlow.showToast(error.message || "Unable to load reports", "error");
+        } finally {
+            refresh.disabled = false;
+        }
+    }
+
     async function loadReports() {
         const bindingId = new URLSearchParams(window.location.search).get("ingress_binding_id");
         if (bindingId) {
@@ -63,22 +92,22 @@ import { createApi } from './api.js?v=journey-lookup-1';
             const result = await api.getBindingActivity(bindingId, offset);
             document.getElementById("reports-binding-path").textContent = `Binding ${bindingId} · page ${offset / 20 + 1}`;
             document.getElementById("reports-binding-rows").innerHTML = result.batches.map(batch => `<p class="py-3 border-b"><a href="/app/batches/${encodeURIComponent(batch.id)}">${escapeHtml(batch.created_at)} · ${escapeHtml(batch.status)}</a></p>`).join("") || '<p class="py-4">No batches on this page.</p>';
-            document.getElementById("reports-binding-prev").disabled = offset === 0;
-            document.getElementById("reports-binding-next").disabled = result.batches.length < 20;
-            return;
+            previous.disabled = offset === 0;
+            next.disabled = result.batches.length < 20;
+            return result.batches;
         }
         const payload = await api.getSummary();
         render(payload || {});
+        return payload?.recent_batches || [];
     }
 
-    document.getElementById("reports-refresh-button").addEventListener("click", () => {
-        loadReports().catch((error) => window.DocFlow.showToast(error.message || "Unable to load reports", "error"));
-    });
+    refresh.addEventListener("click", polling.runNow);
 
     ["prev", "next"].forEach(direction => document.getElementById(`reports-binding-${direction}`).addEventListener("click", () => {
+        if (refresh.disabled) return;
         const section = document.getElementById("reports-binding");
         section.dataset.offset = Math.max(0, Number(section.dataset.offset || 0) + (direction === "next" ? 20 : -20));
-        loadReports().catch(error => window.DocFlow.showToast(error.message, "error"));
+        void polling.runNow();
     }));
 
     document.getElementById("reports-recent-body").addEventListener("click", (event) => {
@@ -88,7 +117,8 @@ import { createApi } from './api.js?v=journey-lookup-1';
         }
     });
 
-    loadReports().catch((error) => {
-        window.DocFlow.showToast(error.message || "Unable to load reports", "error");
+    window.addEventListener("pagehide", event => {
+        if (!event.persisted) polling.stop();
     });
+    void polling.runNow();
 })();

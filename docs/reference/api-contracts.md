@@ -45,6 +45,9 @@ an approved extraction review. It is null when no continuation is active.
 In `GET /api/reports/summary`, each recent batch includes `source_filename`,
 one original PDF name from its root documents, or null when unavailable. The
 batch's existing `original_filename` label and ID remain available for lookup.
+For active batches, `recent_batches[].progress_percent` uses the same pinned
+pipeline steps and split-document rules as Processing. Read `status` alongside
+the percentage to distinguish a pending review or failed batch from success.
 
 In `GET /api/admin/summary`, `pipeline.current_template_count` counts the
 non-archived templates listed by default in the pipeline editor. A template

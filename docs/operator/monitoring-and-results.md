@@ -17,11 +17,20 @@ To find recent work:
 3. Click the filename to open that batch in processing. Click **Batch details**
    to inspect its documents and task history from Reports.
 
+**Recent Batches** uses the same pipeline steps as the processing dashboard
+to calculate progress. The percentage measures steps completed, with partial
+credit for a running or paused step. Check the status for reviews or failures.
+For example, **Awaiting review · 45%** means someone must review the document
+before the remaining steps can run.
+
+Reports refreshes every five seconds while a listed batch is active and once
+a minute when all listed batches are finished. Updates pause while the browser
+tab is hidden. Check **Last updated** or click **Refresh** for an immediate
+update. Reopen **Batch details** for a fresh snapshot of task history.
+
 Reports also summarises document statuses, submission sources, review activity,
-completed/failed totals and average processing time. These are activity summaries,
-not proof that a particular document's required output is correct. Click
-**Refresh** to update Reports. Recent Batches is not an exhaustive searchable
-archive; ask your administrator if older work is absent and you have its identifier.
+completed/failed totals and average processing time. Check the required output
+separately. If older work is absent, give your administrator the batch ID.
 
 On the dashboard, **Current step** identifies what a document is doing or
 waiting for, and **Last completed** identifies the latest finished step.

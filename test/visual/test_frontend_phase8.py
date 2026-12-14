@@ -95,6 +95,46 @@ def test_polling_suspends_when_hidden_and_never_overlaps() -> None:
     }
 
 
+def test_reports_polling_tracks_progress_and_slows_when_idle(
+    page: Page, visual_app: dict[str, str],
+) -> None:
+    """Exercise the rendered report with a deterministic clock and changing responses."""
+    from playwright.sync_api import Route, expect
+
+    states = [("processing", 25), ("review_required", 45), ("completed", 100)]
+    requests = []
+
+    def summary(route: Route) -> None:
+        status, progress = states[min(len(requests), len(states) - 1)]
+        requests.append(status)
+        route.fulfill(json={"recent_batches": [{
+            "id": "sample", "source": "watch_folder", "source_filename": "sample.pdf",
+            "status": status, "progress_percent": progress,
+            "created_at": "2026-01-02T00:00:00Z",
+        }]})
+
+    page.route("**/api/reports/summary", summary)
+    page.clock.install()
+    page.goto(f"{visual_app['base_url']}/app/reports")
+    row = page.locator("#reports-recent-body tr")
+    expect(row).to_contain_text("25%")
+    expect(page.locator("#reports-updated")).to_contain_text("Last updated")
+    row.get_by_role("button").focus()
+    page.clock.fast_forward(5000)
+    expect(row).to_contain_text("Awaiting review · 45%")
+    expect(row.get_by_role("button")).to_be_focused()
+    page.clock.fast_forward(5000)
+    expect(row).to_contain_text("Processing complete")
+    page.clock.fast_forward(10000)
+    assert len(requests) == 3
+    with page.expect_response("**/api/reports/summary"):
+        page.locator("#reports-refresh-button").click()
+    expect(page.locator("#reports-refresh-button")).to_be_enabled()
+    with page.expect_response("**/api/reports/summary"):
+        page.clock.fast_forward(60000)
+    assert len(requests) == 5
+
+
 def test_processing_controller_uses_shared_polling_boundary() -> None:
     source = (ROOT / "web/static/js/processing-overview/controller.js").read_text(
         encoding="utf-8"

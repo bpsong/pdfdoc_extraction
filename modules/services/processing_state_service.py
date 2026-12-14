@@ -133,6 +133,21 @@ class ProcessingStateService:
             return None
         return self._state_for_batch(batch)
 
+    def batch_progress(self, batch: dict[str, Any]) -> int:
+        """Compute the dashboard percentage without loading audit history or task outputs."""
+        snapshot, _ = self._pinned_snapshot(batch)
+        documents = self.documents.list_by_batch(str(batch["id"]), progress_only=True)
+        runs = self.task_runs.list_by_documents(
+            [str(document["id"]) for document in documents], progress_only=True,
+        )
+        children = _children_by_parent(documents)
+        split_position = _first_split_position(snapshot)
+        progress = []
+        for document in documents:
+            steps = _step_states(document, snapshot, runs[str(document["id"])], children, split_position)
+            progress.append({"progress_percent": _document_progress(document, steps)})
+        return _aggregate_progress(progress, batch)
+
     def list_active_state(self, *, limit: int = 10) -> dict[str, Any]:
         """Return processing state for recent batches."""
         batches = self.batches.list(limit=limit, offset=0)
@@ -247,11 +262,7 @@ class ProcessingStateService:
         review_continuation_status: str | None = None,
     ) -> dict[str, Any]:
         """Build one document's dynamic step-state payload."""
-        step_states = []
-        for step in snapshot.get("steps", []):
-            applicable = _step_applies_to_document(document, step, children_by_parent, split_position)
-            state = _document_step_state(document, step, task_runs, applicable)
-            step_states.append({**step, "state": state, "applicable": applicable})
+        step_states = _step_states(document, snapshot, task_runs, children_by_parent, split_position)
 
         current_step = _current_step(step_states, document)
         last_completed = _last_completed_step(step_states)
@@ -361,6 +372,22 @@ def _step_applies_to_document(
     if has_children:
         return position <= split_position
     return True
+
+
+def _step_states(
+    document: dict[str, Any],
+    snapshot: dict[str, Any],
+    task_runs: list[dict[str, Any]],
+    children_by_parent: dict[str, list[dict[str, Any]]],
+    split_position: int | None,
+) -> list[dict[str, Any]]:
+    """Apply the pinned workflow and split boundaries identically in both views."""
+    states = []
+    for step in snapshot.get("steps", []):
+        applicable = _step_applies_to_document(document, step, children_by_parent, split_position)
+        state = _document_step_state(document, step, task_runs, applicable)
+        states.append({**step, "state": state, "applicable": applicable})
+    return states
 
 
 def _document_step_state(
