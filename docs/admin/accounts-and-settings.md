@@ -5,7 +5,7 @@ and roles cannot be changed. IT support sets their initial passwords.
 
 ## Change a password
 
-> **Before you type:** Both account cards require your current **administrator** password in the first box. On the Operator card that box is labelled **Current Operator password**.
+You can reset the operator password without knowing the old operator password.
 
 1. Sign in as **admin** and click **Users**.
 2. Choose the account card.

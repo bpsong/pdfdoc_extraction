@@ -615,8 +615,10 @@ def test_admin_dashboard_audit_and_users_pages_include_assets(monkeypatch) -> No
     assert 'id="admin-audit-workspace"' in audit.text
     assert users.status_code == 200
     assert 'id="user-management"' in users.text
-    assert "Current admin password" in users.text
-    assert "Current Operator password" in users.text
+    for account in ("admin", "operator"):
+        form = users.text.split(f'data-user="{account}"', 1)[1].split("</form>", 1)[0]
+        assert "Current admin password" in form
+        assert 'name="current_admin_password"' in form
     assert "/static/js/admin_users.js" in users.text
     assert "/static/js/admin-audit/index.js?v=controller-modularization-7a" in audit.text
     assert 'id="admin-audit-pagination"' in audit.text
