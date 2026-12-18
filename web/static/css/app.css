@@ -1017,6 +1017,11 @@ main .badge:not(#failure-notification-badge) {
     display: none;
 }
 
+/* Keep the left-facing tooltip inside the pane when the source gets its own row. */
+.review-field-row.source-hidden .review-source-cell {
+    justify-content: flex-end;
+}
+
 .review-field-row.source-visible .review-source-reveal {
     display: none;
 }
@@ -2620,7 +2625,6 @@ main .badge:not(#failure-notification-badge) {
 
     .review-detail-route .review-field-row.source-hidden .review-source-cell {
         align-items: center;
-        justify-content: flex-end;
     }
 }
 

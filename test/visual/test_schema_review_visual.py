@@ -1141,11 +1141,23 @@ def test_review_visual_source_toggle_and_sidebar_preference(page: Page, visual_a
     for index in range(source_values.count()):
         assert not source_values.nth(index).is_visible()
     amount_row = page.locator('.review-field-row[data-field-path="invoice_amount"]')
-    assert amount_row.locator(".review-source-reveal").is_visible()
-    assert (amount_row.locator(".review-source-reveal").text_content() or "").strip() == ""
-    assert amount_row.locator(".review-source-reveal").get_attribute("aria-label") == "Show source value for Invoice amount"
+    reveal = amount_row.locator(".review-source-reveal")
+    reveal.wait_for(state="visible")
+    assert (reveal.text_content() or "").strip() == ""
+    assert reveal.get_attribute("aria-label") == "Show source value for Invoice amount"
     assert page.locator('input[data-field-path="invoice_amount"]').is_enabled()
-    amount_row.locator(".review-source-reveal").click()
+    for width in (1920, 1440, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        reveal.hover()
+        assert reveal.evaluate("""button => {
+            const tip = getComputedStyle(button, "::before");
+            const panel = button.closest(".review-fields-container").getBoundingClientRect();
+            const right = button.getBoundingClientRect().right - parseFloat(tip.right);
+            return button.dataset.tip === "Show source value" &&
+                right - parseFloat(tip.width) >= panel.left && right <= panel.right;
+        }""")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    reveal.click()
     assert amount_row.locator(".review-extracted-value").is_visible()
     assert (amount_row.locator(".review-extracted-value").text_content() or "").startswith("Source: ")
 
