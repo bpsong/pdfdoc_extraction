@@ -1,9 +1,34 @@
 """Regression checks for production UI page-load optimizations."""
 
 from pathlib import Path
+import re
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_editor_cache_version_reaches_every_import() -> None:
+    """A cached child can silently disable controls on an upgraded page."""
+    assets = ROOT / "web/static"
+    pending: list[Path] = []
+    for name in ("pipeline_config", "schema_editor"):
+        template = (ROOT / f"web/templates/{name}.html").read_text(encoding="utf-8")
+        assert 'href="/static/css/admin-editors.css?v=admin-6a"' in template
+        entry, = re.findall(r'type="module" src="/static/(.+?)\?v=admin-6a"', template)
+        pending.append(assets / entry)
+    seen: set[Path] = set()
+    while pending:
+        path = pending.pop().resolve()
+        if path in seen:
+            continue
+        seen.add(path)
+        source = path.read_text(encoding="utf-8")
+        for url in re.findall(r"""(?:from|import)\s+["'](\.[^"']+)["']""", source):
+            relative, _, query = url.partition("?")
+            assert query == "v=admin-6a", (path.name, relative)
+            pending.append(path.parent / relative)
+    assert {"controller.js", "gate-advisories.js", "admin-field-comparison.js",
+            "reuse.js", "task-editors.js"} <= {p.name for p in seen}
 
 
 def test_failure_notifications_are_cached_between_page_navigations() -> None:
@@ -51,13 +76,13 @@ def test_named_schema_route_resolves_to_versioned_template_identity() -> None:
     )
 
     assert "api.listTemplates()" in source
-    assert "schemas.find((schema) => schema.schema_key === currentName)" in source
+    assert "schemas.find((schema) => schema.schema_key === schemaStem(currentName))" in source
     assert "await loadSchema(selected.id)" in source
     assert "rememberSchemaName(currentName)" in source
     assert "function initialSchemaName()" in source
     assert "schemaStem(rememberedName) === schemaStem(routeName)" in source
     assert "api.getTemplate(templateId)" in source
-    assert "schema-editor/index.js?v=generic-rules-1" in template
+    assert "schema-editor/index.js?v=admin-6a" in template
 
 
 def test_processing_review_and_upload_feedback_surfaces_are_present() -> None:

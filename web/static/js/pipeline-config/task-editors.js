@@ -267,7 +267,7 @@ export function createPipelineTaskEditors(context) {
             { value: "List[float]", label: "List of numbers" },
             { value: "List[bool]", label: "List of yes / no" },
             { value: "Dict[str, Any]", label: "Object with defined fields" },
-            { value: "List[Any]", label: "List of objects" },
+            { value: "List[Any]", label: "Table (list of objects)" },
         ];
         const controls = fieldEntries.map(([fieldKey, field], fieldIndex) => {
             const fieldValue = field && typeof field === "object" ? field : {};
@@ -313,7 +313,7 @@ export function createPipelineTaskEditors(context) {
                         <summary class="extraction-field-summary">
                             <span class="font-medium">${escapeHtml(fieldValue.alias || fieldKey)}</span>
                             <span class="font-mono text-base-content/50">${escapeHtml(fieldKey)}</span>
-                            <span class="badge badge-ghost badge-xs">${escapeHtml(baseType)}</span>
+                            <span class="badge badge-ghost badge-xs">${isTable ? "Table" : escapeHtml(baseType)}</span>
                             ${required ? '<span class="badge badge-primary badge-xs">Required</span>' : ""}
                         </summary>
                         <div class="extraction-field-editor-content">
@@ -408,9 +408,14 @@ export function createPipelineTaskEditors(context) {
                         <input class="checkbox checkbox-primary checkbox-sm" type="checkbox" aria-label="Required field ${escapeHtml(itemKey)}" data-param-action="schema-draft-field-required" data-item-key="${escapeHtml(itemKey)}" ${required ? "checked" : ""}>
                     </label>
                     <button class="btn btn-ghost btn-square btn-sm text-error" type="button" aria-label="Remove field ${escapeHtml(itemKey)}" data-param-action="remove-schema-draft-field" data-item-key="${escapeHtml(itemKey)}">Remove</button>
-                    <input class="input input-bordered input-sm col-span-full min-w-0" aria-label="Alias for ${escapeHtml(itemKey)}" placeholder="Field alias" data-param-action="schema-draft-alias" data-item-key="${escapeHtml(itemKey)}" value="${controlValue(itemConfig.alias || "")}">
+                    <input class="input input-bordered input-sm col-span-full min-w-0" aria-label="Alias for ${escapeHtml(itemKey)}" placeholder="Label (alias)" data-param-action="schema-draft-alias" data-item-key="${escapeHtml(itemKey)}" value="${controlValue(itemConfig.alias || "")}">
+                    ${schemaKind !== "object" ? `
+                        <details class="column-options">
+                            <summary aria-label="Column options for ${escapeHtml(itemKey)}">Column options · Guidance${glmConstraints ? " and rules" : ""}</summary>
+                            <div class="column-settings">
+                    ` : ""}
                     <input class="input input-bordered input-sm col-span-full min-w-0" aria-label="Extraction guidance for ${escapeHtml(itemKey)}" placeholder="Extraction guidance (optional)" data-param-action="schema-draft-guidance" data-item-key="${escapeHtml(itemKey)}" value="${controlValue(itemConfig.description || "")}">
-                    ${glmConstraints ? `<input class="input input-bordered input-sm col-span-full min-w-0" type="number" min="1" step="1" aria-label="Schema position for ${escapeHtml(itemKey)}" data-param-action="schema-draft-order" data-item-key="${escapeHtml(itemKey)}" value="${escapeHtml(numberValue(itemConfig.schema_order ?? itemIndex + 1))}">` : ""}
+                    ${glmConstraints ? `<span class="col-span-full text-xs">Schema position · extraction only</span><input class="input input-bordered input-sm col-span-full min-w-0" type="number" min="1" step="1" aria-label="Schema position for ${escapeHtml(itemKey)}" data-param-action="schema-draft-order" data-item-key="${escapeHtml(itemKey)}" value="${escapeHtml(numberValue(itemConfig.schema_order ?? itemIndex + 1))}">` : ""}
                     ${glmConstraints && baseType === "str" ? `
                         <input class="input input-bordered input-sm col-span-full min-w-0" aria-label="Allowed values for ${escapeHtml(itemKey)}" placeholder="Allowed values (optional, comma-separated)" data-param-action="schema-draft-choices" data-item-key="${escapeHtml(itemKey)}" value="${controlValue(Array.isArray(itemConfig.choices) ? itemConfig.choices.join(", ") : "")}">
                         <select class="select select-bordered select-sm col-span-full min-w-0" aria-label="Value normalization for ${escapeHtml(itemKey)}" data-param-action="schema-draft-normalizer" data-item-key="${escapeHtml(itemKey)}">
@@ -418,6 +423,7 @@ export function createPipelineTaskEditors(context) {
                             <option value="iso_date" ${itemConfig.normalizer === "iso_date" ? "selected" : ""}>Normalize date to YYYY-MM-DD</option>
                         </select>
                     ` : ""}
+                    ${schemaKind !== "object" ? "</div></details>" : ""}
                 </div>
             `;
         }).join("");
@@ -441,7 +447,7 @@ export function createPipelineTaskEditors(context) {
                             ${rows || '<div class="empty-panel m-3">No fields yet. Add the first field to define the object.</div>'}
                         </div>
                         ${invalidKeys ? '<div class="mt-2 text-xs text-error">Field keys must be unique and cannot be empty.</div>' : ""}
-                        <button class="btn btn-outline btn-sm mt-3" type="button" data-param-action="add-schema-draft-field">Add field</button>
+                        <button class="btn btn-outline btn-sm mt-3" type="button" data-param-action="add-schema-draft-field">${isObject ? "Add field" : "Add column"}</button>
                         <div class="mt-8">
                             <div class="text-sm font-semibold">Object preview</div>
                             <div class="mt-1 text-xs text-base-content/55">Sample values using the configured types</div>
@@ -817,7 +823,7 @@ export function createPipelineTaskEditors(context) {
                         { value: "", label: "Select an exact published version" },
                         ...state.schemaVersions.map((version) => ({
                             value: version.id,
-                            label: versionLabel(version, "schema"),
+                            label: [version.template_name, versionLabel(version, "schema")].filter(Boolean).join(" · "),
                         })),
                     ],
                     "Publishing a newer review form does not change this exact selection.",

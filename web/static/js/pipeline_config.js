@@ -7,14 +7,19 @@ import {
     summaryText,
     taskKind,
     withoutHousekeeping,
-} from "./pipeline-config/model.js?v=liteparse-backend-3";
-import { deleteParam, getParam, setParam } from "./pipeline-config/parameters.js?v=liteparse-backend-3";
-import { createPipelineApi } from "./pipeline-config/api.js?v=liteparse-backend-3";
-import { buildPipelineYamlPreview } from "./pipeline-config/preview.js?v=liteparse-backend-3";
-import { createPipelineWorkspaceView } from "./pipeline-config/workspace-view.js?v=liteparse-backend-3";
-import { createPipelineTaskEditors } from "./pipeline-config/task-editors.js?v=liteparse-backend-3";
-import { createPipelineResourceBrowser } from "./pipeline-config/resource-browser.js?v=liteparse-backend-3";
-import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=liteparse-backend-3";
+} from "./pipeline-config/model.js?v=admin-6a";
+import { deleteParam, getParam, setParam } from "./pipeline-config/parameters.js?v=admin-6a";
+import { createPipelineApi } from "./pipeline-config/api.js?v=admin-6a";
+import { buildPipelineYamlPreview } from "./pipeline-config/preview.js?v=admin-6a";
+import { createPipelineWorkspaceView } from "./pipeline-config/workspace-view.js?v=admin-6a";
+import { createPipelineTaskEditors } from "./pipeline-config/task-editors.js?v=admin-6a";
+import { createPipelineResourceBrowser } from "./pipeline-config/resource-browser.js?v=admin-6a";
+import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=admin-6a";
+
+import { publishOnce, validationRevisionChanged } from "./admin-publication.js?v=admin-6a";
+import { createGateAdvisories, coverageSummary } from "./pipeline-config/gate-advisories.js?v=admin-6a";
+import { createSchemaEditorApi } from "./schema-editor/api.js?v=admin-6a";
+import { editorContext, visitEditor } from "./admin-editor-navigation.js?v=admin-6a";
 
 (function () {
     "use strict";
@@ -333,16 +338,50 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         templateDialog.classList.remove("flex");
     }
 
-    function openPublishDialog() {
+    let publicationRequest = 0;
+    async function openPublishDialog() {
         if (publishButton.disabled) {
             return;
         }
         publishDialog.classList.remove("hidden");
         publishDialog.classList.add("flex");
-        publishDialogConfirm.focus();
+        const request = ++publicationRequest;
+        workspace.inert = true;
+        publishDialogConfirm.disabled = true;
+        const summary = document.getElementById("pipeline-changes");
+        summary.textContent = "Checking the saved draft…";
+        const coverage = document.getElementById("pipeline-publish-coverage");
+        coverage.hidden = true;
+        document.getElementById("pipeline-technical-changes").open = false;
+        const technical = document.getElementById("pipeline-technical-diff");
+        technical.textContent = "Loading changes…";
+        publishForm.scrollTop = 0;
+        document.getElementById("pipeline-publish-dialog-title").focus({ preventScroll: true });
+        const [diff, reports] = await Promise.allSettled([api.getDiff(state.templateId), advisories.reports(state)]);
+        if (request !== publicationRequest) return;
+        const base = state.versions.find(v => v.id === state.baseVersionId);
+        const message = coverageSummary(reports.value);
+        coverage.hidden = !message;
+        coverage.textContent = message ? message + " · Advisory only. Check the selected form before publishing." : "";
+        const lines = [
+            `${state.template.name} (${state.template.template_key}) · r${state.revision} · ${base ? "base v" + base.version_number : "no base"}`,
+            "Server validation · " + validationSummary.textContent,
+            ...(state.validation.findings || []).map(f => f.severity + " · " + f.message),
+        ];
+        for (const gate of reports.value || []) {
+            lines.push(gate.title, ...gate.pinned.map(item => item.text));
+            if (gate.newer) lines.push("Available separately · " + gate.newer);
+        }
+        lines.push("Enabled · " + state.draft.steps.filter(s => s.enabled).map(s => s.key).join(" → "),
+            "Existing assignments retain their versions. Check intake and watch bindings separately.");
+        technical.textContent = diff.value?.text || (diff.value ? "No changes" : "Diff unavailable");
+        summary.textContent = lines.join("\n");
+        publishDialogConfirm.disabled = false;
     }
 
     function closePublishDialog() {
+        publicationRequest++;
+        workspace.inert = false;
         publishDialog.classList.add("hidden");
         publishDialog.classList.remove("flex");
         publishButton.focus();
@@ -531,8 +570,23 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
     }
 
     function renderEditorWithFocusRestore() {
+        const expanded = [...editorBody.querySelectorAll("details[open]")].map(d => d.querySelector("[data-field-key]")?.dataset.fieldKey).filter(Boolean);
+        const openOptions = [...editorBody.querySelectorAll(".column-options[open]")].map(options =>
+            options.closest(".row-schema-field").querySelector('[data-param-action="rename-schema-draft-field"]').dataset.itemKey);
+        const scroll = editorBody.querySelector(".row-schema-body")?.scrollTop;
         const focus = captureEditorFocus();
         renderEditor();
+        const rowPanel = editorBody.querySelector(".row-schema-body");
+        for (const key of openOptions) {
+            const input = rowPanel?.querySelector(`[data-item-key="${CSS.escape(key)}"]`);
+            const options = input?.closest(".row-schema-field").querySelector(".column-options");
+            if (options) options.open = true;
+        }
+        if (rowPanel && scroll) rowPanel.scrollTop = scroll;
+        for (const key of expanded) {
+            const details = editorBody.querySelector(`[data-field-key="${CSS.escape(key)}"]`)?.closest("details");
+            if (details) details.open = true;
+        }
         if (!focus) {
             return;
         }
@@ -568,7 +622,78 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         window.scrollTo(focus.windowScrollX, focus.windowScrollY);
     }
 
+    let returning = editorContext();
+    if (returning.pipeline) {
+        state.templateId = returning.pipeline;
+        showArchived.checked = true;
+    }
+    const advisories = createGateAdvisories(
+        document.getElementById("gate-advisories"), createSchemaEditorApi(window.DocFlow),
+        (form, gate) => {
+            const pipeline = state.templateId;
+            history.replaceState(null, "", "/app/admin/pipeline?" + new URLSearchParams({ pipeline, gate }));
+            pipelineAction("Opening Review Forms…", async () => {
+                await visitEditor({ pipeline, gate, form }, state.dirty,
+                    async () => { await saveDraft(); return !state.dirty; },
+                    () => { state.dirty = false; });
+                render();
+            });
+        },
+        index => {
+            draftList.querySelector(`[data-select-step="${index}"]`)?.click();
+            const gate = document.getElementById("gate-advisories");
+            gate.focus({ preventScroll: true });
+            gate.scrollIntoView({ block: "start" });
+        },
+    );
+    const stepJump = document.getElementById("pipeline-step-jump");
+    const pipelineState = document.getElementById("pipeline-state");
+    const autoAliases = new WeakSet();
+    stepJump.addEventListener("change", () => {
+        draftList.querySelector(`[data-select-step="${Number(stepJump.value)}"]`)?.click();
+        stepJump.focus();
+    });
+
+    async function pipelineAction(label, action) {
+        if (workspace.inert || state.loading) return;
+        const focus = document.activeElement;
+        workspace.inert = true;
+        const refresh = document.getElementById("pipeline-refresh-button");
+        refresh.disabled = true;
+        pipelineState.textContent = label;
+        try {
+            await action();
+        } catch (error) {
+            state.validation = null;
+            publishButton.disabled = true;
+            pipelineState.textContent = error.status === 409
+                ? "Stale revision. Copy your edits, then refresh before retrying."
+                : `Action failed · ${error.message}`;
+            window.DocFlow.showToast(error.message, "error");
+        } finally {
+            workspace.inert = false;
+            refresh.disabled = false;
+            if (focus?.isConnected) focus.focus({ preventScroll: true });
+        }
+    }
+
     function render() {
+        const steps = stepsOf(state.draft);
+        stepJump.replaceChildren(...steps.map((step, index) =>
+            new Option(`${index + 1}. ${step.label || step.key}`, index)));
+        stepJump.value = state.selectedIndex;
+        const diffButton = document.getElementById("pipeline-diff-button");
+        diffButton.textContent = state.dirty ? "Save and compare" : "Diff";
+        validateButton.textContent = state.dirty ? "Save and validate" : "Validate";
+        revisionLabel.textContent = state.template ? `Draft revision ${state.revision}` : "Draft revision —";
+        const status = state.template?.status === "archived" ? "Archived" : state.dirty ? "Unsaved" : state.validation
+            ? (state.validation.findings?.some(item => item.severity === "error") ? "Blocked" : "Validated")
+            : "Saved";
+        const live = state.versions.find(v => v.id === state.baseVersionId);
+        pipelineState.textContent = state.loading ? "Loading…" : state.template
+            ? `${state.template.name} · ${live ? "v" + live.version_number : "Unpublished"} · r${state.revision} · ${steps.filter(s => s.enabled !== false).length} enabled · ${status}`
+            : "Select or create a pipeline";
+        advisories.render(state);
         workspaceView.render(state);
         renderEditorWithFocusRestore();
         yamlPreview.textContent = buildPipelineYamlPreview(state.draft);
@@ -592,6 +717,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
 
     function markDirty() {
         state.dirty = true;
+        diffPreview.textContent = "Draft changed. Compare again.";
         state.validation = null;
         render();
     }
@@ -638,6 +764,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
     }
 
     async function loadPipelineConfig() {
+        advisories.clear();
         const generation = ++loadGeneration;
         const requestedId = state.templateId;
         state.loading = true;
@@ -650,8 +777,12 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
             if (generation !== loadGeneration) return;
             const templates = listPayload.templates || [];
             const templateId = templates.some(item => item.id === requestedId)
-                ? requestedId : templates[0]?.id || "";
+                ? requestedId : returning.pipeline ? "" : templates[0]?.id || "";
             if (!templateId) {
+                if (returning.pipeline) {
+                    window.DocFlow.showToast("Linked pipeline unavailable. Select a pipeline manually.", "warning");
+                    returning = {};
+                }
                 state.templateId = "";
                 state.templates = templates;
                 state.catalog = catalog.tasks || [];
@@ -686,6 +817,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
             renderTemplateOptions();
             state.template = payload.template;
             state.revision = payload.draft.revision;
+            state.hash = payload.draft.content_hash;
             state.baseVersionId = payload.draft.base_version_id;
             state.versions = payload.versions || [];
             state.schemaVersions = payload.schema_versions || [];
@@ -699,6 +831,12 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
             baseVersionLabel.textContent = state.baseVersionId ? `Base version ${state.versions.find((item) => item.id === state.baseVersionId)?.version_number || "—"}` : "No published base";
             versionHistoryLabel.textContent = state.versions.length ? `${state.versions.length} immutable version(s); latest v${state.versions[0].version_number}` : "No published versions";
             state.selectedIndex = stepsOf(state.draft).length ? 0 : -1;
+            if (returning.pipeline === templateId && returning.gate) {
+                const index = stepsOf(state.draft).findIndex(s => s.key === returning.gate && s.class === "ReviewGateTask");
+                if (index < 0) window.DocFlow.showToast("Linked review gate no longer exists. Check the draft steps.", "warning");
+                else state.selectedIndex = index;
+            }
+            returning = {};
             state.validation = null;
             state.dirty = false;
             state.paramsInvalid = false;
@@ -719,19 +857,20 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
 
     async function saveDraft() {
         if (state.paramsInvalid) {
-            window.DocFlow.showToast("Fix invalid Params JSON before saving.", "warning");
-            return;
+            throw new Error("Fix invalid Params JSON before saving.");
         }
         if (!state.templateId) {
             window.DocFlow.showToast("Select a pipeline template first.", "warning");
             return;
         }
+        if (!state.dirty) return render();
         const selectedKey = selectedStep()?.key;
         const payload = await api.saveDraft(state.templateId, {
             expected_revision: state.revision,
             definition: modelToDefinition(state.draft),
         });
         state.revision = payload.draft.revision;
+        state.hash = payload.draft.content_hash;
         state.draft = withoutHousekeeping(definitionToModel(payload.draft.definition));
         state.selectedIndex = stepsOf(state.draft).findIndex((step) => step.key === selectedKey);
         state.dirty = false;
@@ -747,6 +886,9 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         }
         if (state.dirty) await saveDraft();
         const validation = await api.validateDraft(state.templateId);
+        if (validationRevisionChanged(validation, state.revision)) {
+            throw new Error("Draft revision changed. Refresh before publishing.");
+        }
         state.validation = validation;
         render();
     }
@@ -755,6 +897,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         if (state.dirty) await saveDraft();
         const diff = await api.getDiff(state.templateId);
         diffPreview.textContent = diff.text || "No changes";
+        render();
     }
 
     async function publishDraftPipeline() {
@@ -762,8 +905,8 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
             return;
         }
         if (state.dirty) await saveDraft();
-        await api.publishDraft(state.templateId, state.revision);
-        window.DocFlow.showToast("Immutable pipeline version published", "success");
+        const result = await publishOnce(api, state.templateId, state.revision, state.hash, state.versions);
+        window.DocFlow.showToast(`Pipeline v${result.version.version_number} ${result.reconciled ? "confirmed in history" : "published"}`, "success");
         await loadPipelineConfig();
     }
 
@@ -891,6 +1034,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
                 return;
             }
             const path = JSON.parse(field.dataset.paramPath || "[]");
+            if (path[0] === "fields" && path[2] === "alias") autoAliases.delete(params.fields?.[path[1]]);
             setParam(params, path, parseControlValue(field));
             setParamsError("");
             markDirty();
@@ -982,8 +1126,16 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         }
         if (action === "add-extract-field") {
             const fields = ensureExtractFields(params);
-            fields[uniqueObjectKey("new_field", fields)] = { alias: "New field", type: "str" };
+            const key = uniqueObjectKey("new_field", fields);
+            fields[key] = { alias: "New field", type: "str" };
+            autoAliases.add(fields[key]);
             markDirty();
+            const input = editorBody.querySelector(`[data-param-action="rename-extract-field"][data-field-key="${key}"]`);
+            if (input) {
+                input.closest("details").open = true;
+                input.focus();
+                input.select();
+            }
             return true;
         }
         if (action === "remove-extract-field") {
@@ -1034,9 +1186,14 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         }
         if (action === "add-schema-draft-field") {
             const draft = state.fieldSchemaDraft || {};
-            draft[uniqueObjectKey("new_field", draft)] = { alias: "New field", type: "str" };
+            const key = uniqueObjectKey("new_field", draft);
+            draft[key] = { alias: "New field", type: "str" };
+            autoAliases.add(draft[key]);
             state.fieldSchemaDraft = draft;
             render();
+            const input = editorBody.querySelector(`[data-param-action="rename-schema-draft-field"][data-item-key="${key}"]`);
+            input.focus();
+            input.select();
             return true;
         }
         if (action === "remove-schema-draft-field") {
@@ -1222,6 +1379,9 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
             const newKey = uniqueObjectKey(field.value, fields, oldKey);
             if (newKey !== oldKey) {
                 fields[newKey] = fields[oldKey] || { alias: "New field", type: "str" };
+                if (autoAliases.has(fields[newKey])) {
+                    fields[newKey].alias = newKey.replace(/_/g, " ").replace(/^./, letter => letter.toUpperCase());
+                }
                 delete fields[oldKey];
                 field.dataset.fieldKey = newKey;
             }
@@ -1287,12 +1447,20 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         if (action === "rename-schema-draft-field") {
             const itemFields = state.fieldSchemaDraft || {};
             const oldKey = field.dataset.itemKey;
-            const newKey = uniqueObjectKey(field.value, itemFields, oldKey);
+            const key = field.value.trim();
+            if (!key || (key !== oldKey && Object.hasOwn(itemFields, key)) || key === "__proto__") {
+                field.value = oldKey;
+                field.focus();
+                field.select();
+                window.DocFlow.showToast("Choose a unique, non-empty key. Previous key retained.", "warning");
+                return true;
+            }
+            const newKey = uniqueObjectKey(key, itemFields, oldKey);
             if (newKey !== oldKey) {
-                const oldDefaultAlias = oldKey.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+                field.dataset.itemKey = newKey;
                 itemFields[newKey] = itemFields[oldKey] || { alias: "New field", type: "str" };
                 delete itemFields[oldKey];
-                if (itemFields[newKey] && (!itemFields[newKey].alias || itemFields[newKey].alias === "New field" || itemFields[newKey].alias === oldDefaultAlias)) {
+                if (autoAliases.has(itemFields[newKey])) {
                     itemFields[newKey].alias = newKey.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
                 }
             }
@@ -1321,6 +1489,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         }
         if (action === "schema-draft-alias") {
             const itemConfig = state.fieldSchemaDraft[field.dataset.itemKey] || {};
+            autoAliases.delete(itemConfig);
             itemConfig.alias = field.value;
             state.fieldSchemaDraft[field.dataset.itemKey] = itemConfig;
             render();
@@ -1478,6 +1647,24 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         }
     });
 
+    // Committing the key rebuilds the controls before the browser can advance Tab.
+    editorBody.addEventListener("keydown", event => {
+        if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+        const input = event.target;
+        const action = input.dataset.paramAction;
+        if (!["rename-extract-field", "rename-schema-draft-field"].includes(action)) return;
+        const nested = action === "rename-schema-draft-field";
+        if (input.value === (nested ? input.dataset.itemKey : input.dataset.fieldKey)) return;
+        event.preventDefault();
+        handleParamActionChange(input);
+        if (input.isConnected) return;
+        const next = nested
+            ? editorBody.querySelector(`[data-item-key="${CSS.escape(input.dataset.itemKey)}"][data-param-action="schema-draft-field-type"]`)
+            : editorBody.querySelector(`[data-field-key="${CSS.escape(input.dataset.fieldKey)}"]`)
+                ?.closest("details")?.querySelector("input[data-param-path]");
+        next?.focus();
+    });
+
     workspace.addEventListener("change", (event) => {
         const actionField = event.target.closest("[data-param-action]");
         if (actionField && handleParamActionChange(actionField)) {
@@ -1557,13 +1744,13 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         render();
     });
     document.getElementById("pipeline-save-draft-button").addEventListener("click", () => {
-        saveDraft().catch((error) => window.DocFlow.showToast(error.message, "error"));
+        pipelineAction("Saving…", saveDraft);
     });
     document.getElementById("pipeline-validate-button").addEventListener("click", () => {
-        validateDraftPipeline().catch((error) => window.DocFlow.showToast(error.message, "error"));
+        pipelineAction("Validating…", validateDraftPipeline);
     });
     document.getElementById("pipeline-diff-button").addEventListener("click", () => {
-        renderPipelineDiff().catch((error) => window.DocFlow.showToast(error.message, "error"));
+        pipelineAction("Comparing…", renderPipelineDiff);
     });
     document.getElementById("pipeline-add-task-button").addEventListener("click", addTaskFromCatalog);
     publishButton.addEventListener("click", () => {
@@ -1571,23 +1758,26 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
     });
     publishDialogCancel.addEventListener("click", closePublishDialog);
     publishDialog.addEventListener("click", (event) => {
-        if (event.target === publishDialog && !publishDialogConfirm.disabled) {
+        if (event.target === publishDialog && !publishDialogCancel.disabled) {
             closePublishDialog();
         }
     });
     publishDialog.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !publishDialogConfirm.disabled) {
+        if (event.key === "Escape" && !publishDialogCancel.disabled) {
             closePublishDialog();
         }
     });
     publishForm.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (publishDialogConfirm.disabled || publishDialog.classList.contains("hidden")) return;
         publishDialogCancel.disabled = true;
         publishDialogConfirm.disabled = true;
         try {
             await publishDraftPipeline();
             closePublishDialog();
         } catch (error) {
+            document.getElementById("pipeline-changes").textContent +=
+                `\nPublication unconfirmed. Check history before retrying. ${error.message}`;
             window.DocFlow.showToast(error.message, "error");
         } finally {
             publishDialogCancel.disabled = false;
@@ -1630,6 +1820,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
             templateSelect.value = state.templateId;
             return;
         }
+        history.replaceState(null, "", location.pathname);
         state.templateId = templateSelect.value;
         state.template = null;
         state.versions = [];
@@ -1753,7 +1944,7 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
     });
     document.addEventListener("click", (event) => {
         const link = event.target.closest("a[href]");
-        if (!link || !state.dirty || link.target || link.href === window.location.href) {
+        if (!link || !state.dirty || link.target || link.getAttribute("href").startsWith("#") || link.href === window.location.href) {
             return;
         }
         if (!window.confirm("Leave this page and discard unsaved pipeline changes?")) {
@@ -1761,6 +1952,12 @@ import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=litepa
         }
     });
 
+    window.addEventListener("pageshow", event => {
+        if (event.persisted && !state.dirty) {
+            returning = editorContext();
+            loadPipelineConfig().catch(error => window.DocFlow.showToast(error.message, "error"));
+        }
+    });
     loadPipelineConfig().catch((error) => {
         window.DocFlow.showToast(error.message || "Unable to load pipeline", "error");
     });

@@ -82,7 +82,7 @@ pipeline, including cloud splitting, before promising local-only processing.
 | **Yes / No** | A true/false fact | `boolean` |
 | **List of text/integers/numbers/yes-no** | Repeated simple values | `array` with the corresponding **Items** type |
 | **Object with defined fields** | Related values from one block | `object` with matching child keys |
-| **List of objects** | Repeated rows with columns | `array`, **Items** `object`, matching child keys |
+| **Table (list of objects)** | Repeated rows with columns | `array`, **Items** `object`, matching child keys |
 
 An extraction task allows at most 100 top-level fields and one table of objects.
 Object properties and table columns are flat: use text, integer, number or
@@ -124,15 +124,20 @@ These are example choices, not built-in invoice behaviour.
 | `currency` | Currency | Text | Printed currency. For local extraction, allowed values `SGD, USD, EUR` only if these cover your accepted documents. |
 | `invoice_total` | Invoice total | Number | Final printed amount payable, not subtotal; do not calculate a replacement. |
 | `customer` | Billed customer | Object with defined fields | Read the name and address from the same Bill To block. |
-| `line_items` | Invoice lines | List of objects | Read every actual item row across pages. Exclude repeated headings and totals. |
+| `line_items` | Invoice lines | Table (list of objects) | Read every actual item row across pages. Exclude repeated headings and totals. |
 
 For `customer`, click **Edit object properties**, use **Add field** for `name`
 and `address`, choose **Text**, enter aliases and clear guidance, then click
 **Done**. The child keys are `name` and `address`, not `customer.name`.
 
-For `line_items`, click **Edit row schema**, then **Add field** for
+GLM **Schema position** controls extraction order. Review form storage may
+sort field keys separately. Compare the saved form preview before release.
+
+For `line_items`, click **Edit row schema**, then **Add column** for
 `line_number` (Text), `description` (Text), `quantity` (Number) and `unit_price`
-(Number). Add guidance for wrapped descriptions, continuations and printed
+(Number). Each column shows its key, type, required setting and alias.
+Expand **Column options** for extraction guidance and any rules supported
+by the selected extractor. Add guidance for wrapped descriptions, continuations and printed
 line numbers. Click **Done**. Leave line number optional when it is absent on
 valid documents. Set other required fields according to your document policy;
 do not force the model to invent a value that is missing.

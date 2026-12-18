@@ -289,6 +289,23 @@ def test_independent_templates_stay_pinned_across_publication_and_archival(
         ).fetchone()
         assert pinned_dependency["schema_version_id"] == alpha_schema_v1["id"]
 
+        new_batch, _ = _assigned_batch(
+            IngestionAssignmentService(conn, config),
+            tmp_path,
+            filename="after-upgrade.pdf",
+            pipeline_version_id=alpha_v2["id"],
+        )
+        for batch, pipeline, form in (
+            (alpha_batch, alpha_v1, alpha_schema_v1),
+            (new_batch, alpha_v2, alpha_schema_v2),
+            (beta_batch, beta_v1, beta_schema_v1),
+        ):
+            resolved = PipelineDefinitionService(conn, config).load_for_document(
+                batch["documents"][0]["id"]
+            )
+            assert resolved.version_id == pipeline["id"]
+            assert resolved.definition["tasks"]["review"]["params"]["schema_version_id"] == form["id"]
+
         pipelines.update_template(
             alpha_template["id"],
             status="inactive",
@@ -352,3 +369,28 @@ def test_independent_templates_stay_pinned_across_publication_and_archival(
         alpha_v1["id"]
     }
     assert [run["task_key"] for run in resumed_runs] == ["review", "cleanup_task"]
+
+
+def test_shared_form_publication_preserves_both_dependencies(tmp_path) -> None:
+    """A second form version is available without moving either consumer."""
+    from modules.services.versioned_admin_service import VersionedAdminService
+
+    config = TempConfig(tmp_path / "shared.sqlite3")
+    initialize_database(config)
+    with connect(config) as conn:
+        admin = VersionedAdminService(conn, configured_secret_aliases={"phase13-api"})
+        form, first = _publish_schema(admin.schemas, key="shared", marker="Before")
+        for key in ("alpha", "beta"):
+            _publish_pipeline(admin.pipelines, key=key, definition=_definition(first["id"], key))
+        revision = admin.get_schema_template(form["id"])["draft"]["revision"]
+        saved = admin.schemas.save_draft(
+            form["id"], expected_revision=revision,
+            schema={"fields": {"supplier": {"type": "string", "label": "After"}}},
+            user="admin",
+        )
+        before = admin.schema_usage(form["id"])
+        new = admin.schemas.publish(form["id"], expected_revision=saved["revision"], user="admin")
+        assert new["version"]["id"] != first["id"]
+        assert before == admin.schema_usage(form["id"])
+        assert before["pipeline_template_count"] == 2
+        assert {d["schema_version_id"] for d in before["dependencies"]} == {first["id"]}

@@ -21,6 +21,41 @@ The offline smoke test uses a temporary installation and a synthetic
 environment key. It checks admin login, the paused binding and persistence
 after restart. It skips interactive key entry and provider calls.
 
+For changes to Pipeline or Review Forms, run this additional check from the
+repository root after the standard smoke test. Pass the actual candidate
+EXE path. Install Microsoft Edge on the test host and leave loopback port
+8765 free. The check refuses to start if the port is occupied.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m tools.smoke_admin_editors --exe .\dist\DocFlow.exe
+```
+
+This check copies the EXE into a fresh temporary folder and signs in through
+headless Edge. It creates a synthetic contract form, shares v1 between two
+pipelines, adds a table, publishes v2 and upgrades only the first pipeline.
+After restarting the EXE, it checks both selected versions and usage history.
+Separate temporary profiles exercise desktop and narrow layouts, keyboard
+focus, accessible action names, contrast and browser zoom. The script makes
+no document submissions and requires no real provider key. It never uses
+your existing Edge profile or installed DocFlowData.
+
+For upgrade coverage, add `--previous-exe` with the earlier package path.
+The check opens both editors on that version, replaces only the temporary
+EXE, and signs in again with the same browser cache and database. It checks
+the linked form header with unsaved changes, the difference warning before
+publication and navigation back to the selected gate. It also checks that
+refresh keeps an unchanged addition, a nested search result reveals the
+column below the header, column options expand and the 348 px sample table
+scrolls with the keyboard.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m tools.smoke_admin_editors --exe .\dist\DocFlow.exe --previous-exe .\dist\previous\DocFlow.exe
+```
+
+When changing either editor, update the asset version on its stylesheet,
+entry points and all imported modules together. Run the asset checks in
+`test/visual/test_ui_performance_assets.py` before packaging.
+
 Tests live under `test/` and are organized by the layer or behavior they cover;
 the test tree is the authoritative inventory. Prototype tests are isolated under
 `test/pipeline_visual_editor_prototype/`. Use the focused checks below, then

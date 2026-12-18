@@ -146,7 +146,8 @@ def test_pipeline_publish_uses_an_accessible_in_page_modal() -> None:
     assert "Publishing creates a new immutable version." in template
     assert "function openPublishDialog()" in source
     assert "function closePublishDialog()" in source
-    assert 'publishDialogConfirm.focus();' in source
+    assert 'document.getElementById("pipeline-publish-dialog-title").focus(' in source
+    assert 'publishDialogConfirm.focus(' not in source
     assert 'publishForm.addEventListener("submit"' in source
     assert 'window.confirm("Publish this immutable pipeline version?' not in source
 

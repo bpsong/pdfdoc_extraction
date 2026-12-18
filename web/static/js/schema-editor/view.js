@@ -73,18 +73,19 @@ export function createSchemaEditorView(elements, helpers) {
         }
         schemaList.innerHTML = visibleSchemas.map((schema) => `
             <button class="schema-list-item ${schema.id === currentId ? "active" : ""}" type="button" data-schema-id="${escapeHtml(schema.id)}">
-                <div class="flex items-center justify-between gap-2"><span class="font-medium text-sm truncate">${escapeHtml(schema.name)}</span><span class="badge badge-ghost badge-xs">${escapeHtml(schema.status)}</span></div>
+                <div class="flex items-center justify-between gap-2"><span class="font-medium text-sm">${escapeHtml(schema.name)}</span><span class="badge badge-ghost badge-xs">${escapeHtml(schema.status)}</span></div>
                 <div class="text-xs text-base-content/50 truncate">${escapeHtml(schema.schema_key)} · r${escapeHtml(schema.draft_revision || "—")} · v${escapeHtml(schema.latest_version || "—")}</div>
             </button>
         `).join("");
     }
 
-    function renderFieldRows(container, path) {
+    function renderFieldRows(container, path, columns = false) {
         const entries = fieldEntries(container);
         if (!entries.length && !path.length) {
             return '<div class="empty-panel">No fields</div>';
         }
         return entries.map(([key, config], index) => renderFieldRow(key, config, path, {
+            isColumn: columns,
             canMoveUp: index > 0,
             canMoveDown: index < entries.length - 1,
         })).join("");
@@ -198,18 +199,32 @@ export function createSchemaEditorView(elements, helpers) {
             : config.type === "string"
                 ? stringControls(config, fullPath)
                 : "";
+        const options = `
+                ${checkboxControl(fullPath, "readonly", "Read only", Boolean(config.readonly))}
+                ${movement.isColumn ? "" : extra}
+                <label class="form-control">
+                    <span class="label-text">Help</span>
+                    <input class="input input-bordered input-xs" data-field-prop="help" data-field-path="${escapeHtml(fullPath)}" value="${escapeHtml(config.help || "")}">
+                </label>
+                ${defaultControl(config, fullPath)}
+                ${limits}
+        `;
         const childContainer = config.type === "object"
             ? config.properties || {}
             : config.type === "array" && itemType(config) === "object"
                 ? (config.items && config.items.properties) || {}
                 : null;
+        const columnCount = config.type === "array" && childContainer
+            ? Object.keys(childContainer).length : null;
         return `
             <div class="schema-field-row" data-row-path="${escapeHtml(fullPath)}">
                 <details class="schema-field-details">
                     <summary class="schema-field-summary">
                         <span class="font-medium">${escapeHtml(fieldName)}</span>
                         <span class="font-mono text-base-content/50">${escapeHtml(key)}</span>
-                        <span class="badge badge-ghost badge-xs">${escapeHtml(config.type || "string")}</span>
+                        <span class="badge badge-ghost badge-xs">${columnCount !== null
+                            ? `Table · ${columnCount} ${columnCount === 1 ? "column" : "columns"}`
+                            : escapeHtml(config.type || "string")}</span>
                         ${config.required ? '<span class="badge badge-primary badge-xs">Required</span>' : ""}
                     </summary>
                     <div class="schema-field-editor-grid">
@@ -217,6 +232,7 @@ export function createSchemaEditorView(elements, helpers) {
                     <div class="schema-field-order-actions" role="group" aria-label="Reorder ${escapeHtml(fieldName)}">
                         <button class="btn btn-outline btn-xs" type="button" data-move-field="${escapeHtml(fullPath)}" data-move-direction="up" aria-label="Move ${escapeHtml(fieldName)} up" ${movement.canMoveUp ? "" : "disabled"}>Move up</button>
                         <button class="btn btn-outline btn-xs" type="button" data-move-field="${escapeHtml(fullPath)}" data-move-direction="down" aria-label="Move ${escapeHtml(fieldName)} down" ${movement.canMoveDown ? "" : "disabled"}>Move down</button>
+                        <span class="order-hint">Draft order only. Saving sorts fields by key.</span>
                     </div>
                     <button class="btn btn-outline btn-error btn-xs schema-delete-field" type="button" data-delete-field="${escapeHtml(fullPath)}" aria-label="Delete field ${escapeHtml(fieldName)}">Delete field</button>
                 </div>
@@ -237,22 +253,24 @@ export function createSchemaEditorView(elements, helpers) {
                     <input class="checkbox checkbox-xs" type="checkbox" data-field-prop="required" data-field-path="${escapeHtml(fullPath)}" ${config.required ? "checked" : ""}>
                     <span class="label-text">Required</span>
                 </label>
-                ${checkboxControl(fullPath, "readonly", "Read only", Boolean(config.readonly))}
-                ${extra}
-                <label class="form-control">
-                    <span class="label-text">Help</span>
-                    <input class="input input-bordered input-xs" data-field-prop="help" data-field-path="${escapeHtml(fullPath)}" value="${escapeHtml(config.help || "")}">
-                </label>
-                ${defaultControl(config, fullPath)}
-                ${limits}
+                ${movement.isColumn ? `
+                    ${config.type === "enum" || config.type === "array" ? extra : ""}
+                    <details class="column-options">
+                        <summary aria-label="Column options for ${escapeHtml(fieldName)}">Column options · Help, defaults and rules${config.readonly ? " · Read only" : ""}</summary>
+                        <div class="schema-field-editor-grid">${options}</div>
+                    </details>
+                ` : options}
                 ${childContainer ? `
                     <div class="schema-field-children">
                         <div class="flex items-center gap-2 mb-2">
-                            <button class="btn btn-outline btn-xs" type="button" data-add-child="${escapeHtml(fullPath)}" data-child-type="string">Add Field</button>
+                            <button class="btn btn-outline btn-xs" type="button" data-add-child="${escapeHtml(fullPath)}" data-child-type="string">${config.type === "array" ? "Add column" : "Add Field"}</button>
                             <button class="btn btn-outline btn-xs" type="button" data-add-child="${escapeHtml(fullPath)}" data-child-type="object">Add Object</button>
                             <button class="btn btn-outline btn-xs" type="button" data-add-child="${escapeHtml(fullPath)}" data-child-type="array">Add Array</button>
                         </div>
-                        ${renderFieldRows(childContainer, [...path, key])}
+                        ${renderFieldRows(childContainer, [...path, key], config.type === "array")}
+                        ${config.type === "array" && Object.keys(childContainer).length ? `
+                            <button class="btn btn-outline btn-xs" type="button" data-add-child="${escapeHtml(fullPath)}">Add next column</button>
+                        ` : ""}
                     </div>
                 ` : ""}
                     </div>
@@ -353,8 +371,11 @@ export function createSchemaEditorView(elements, helpers) {
         const { dirty } = getState();
         const findings = combinedFindings();
         const hasBlockingFinding = findings.length > 0;
-        saveButton.disabled = hasBlockingFinding;
-        validateButton.disabled = false;
+        const { currentId, currentTemplate } = getState();
+        const locked = !currentId || currentTemplate?.status === "archived";
+        saveButton.disabled = locked || hasBlockingFinding;
+        validateButton.disabled = locked;
+        validateButton.textContent = dirty ? "Save and validate" : "Validate";
         const invalidName = findings.some((finding) => finding.path === "name");
         const invalidTitle = findings.some((finding) => finding.path === "title");
         nameInput.setAttribute("aria-invalid", String(invalidName));
@@ -415,8 +436,18 @@ export function createSchemaEditorView(elements, helpers) {
 
     function renderFieldTreeWithFocusRestore() {
         const { draft } = getState();
+        const open = [...fieldTree.querySelectorAll("details[open]")].map(details => ({
+            path: details.closest("[data-row-path]").dataset.rowPath,
+            options: details.classList.contains("column-options"),
+        }));
         const focus = captureFieldTreeFocus();
         fieldTree.innerHTML = renderFieldRows(draft.fields || {}, []);
+        for (const { path, options } of open) {
+            const row = fieldTree.querySelector(`[data-row-path="${CSS.escape(path)}"]`);
+            const details = row?.querySelector(options
+                ? ":scope > details > .schema-field-editor-grid > .column-options" : ":scope > details");
+            if (details) details.open = true;
+        }
         if (!focus) {
             return;
         }
@@ -426,10 +457,10 @@ export function createSchemaEditorView(elements, helpers) {
         if (!restored) {
             return;
         }
-        let compactEditor = restored.closest("details.schema-field-details");
+        let compactEditor = restored.closest("details");
         while (compactEditor) {
             compactEditor.open = true;
-            compactEditor = compactEditor.parentElement?.closest("details.schema-field-details");
+            compactEditor = compactEditor.parentElement?.closest("details");
         }
 
         try {
@@ -458,8 +489,9 @@ export function createSchemaEditorView(elements, helpers) {
             currentVersions, currentUsage, dirty } = getState();
         const displayName = titleInput.value || nameInput.value || currentName || "New review form";
         detailTitle.textContent = `${dirty ? "* " : ""}${displayName}`;
+        detailHash.title = detailHash.dataset.hash || "";
         detailHash.textContent = currentName
-            ? `Stable key: ${currentName}${detailHash.dataset.hash ? ` · ${detailHash.dataset.hash}` : ""}`
+            ? `Stable key: ${currentName}${detailHash.dataset.hash ? ` · ${detailHash.dataset.hash.slice(0, 12)}` : ""}`
             : "";
         const listedName = schemas.find((schema) => schema.id === currentId)?.name
             || currentTemplate && currentTemplate.name
@@ -469,6 +501,7 @@ export function createSchemaEditorView(elements, helpers) {
         setBox(identityWarningBox, namesDiffer
             ? `The list name “${listedName}” and this draft title “${draftTitle}” differ. They remain unchanged; confirm the intended form before publishing.`
             : "");
+        duplicateButton.textContent = dirty ? "Save and publish…" : "Publish…";
         duplicateButton.disabled = !currentId || !currentRevision || currentTemplate && currentTemplate.status === "archived";
         exportButton.disabled = !currentId;
         statusSelect.disabled = !currentId;
@@ -477,9 +510,23 @@ export function createSchemaEditorView(elements, helpers) {
         versionHistory.innerHTML = currentVersions.length
             ? currentVersions.map((version) => `<div class="rounded-lg border border-base-300 p-2"><strong>Version ${escapeHtml(version.version_number)}</strong><div class="text-xs text-base-content/60">${escapeHtml(version.published_at || "")} · ${escapeHtml(String(version.content_hash || "").slice(0, 12))}</div></div>`).join("")
             : '<div class="empty-panel py-3">No published versions</div>';
-        dependencyUsage.innerHTML = currentUsage.dependency_count
-            ? `<strong>Used by ${escapeHtml(currentUsage.dependency_count)} published pipeline task(s)</strong>${(currentUsage.dependencies || []).map((item) => `<div class="mt-1 text-xs">${escapeHtml(item.pipeline_name)} v${escapeHtml(item.pipeline_version_number)} · ${escapeHtml(item.task_key)}</div>`).join("")}`
-            : '<span class="text-base-content/60">No published pipeline dependencies.</span>';
+        if (!currentUsage || currentUsage.unavailable) {
+            dependencyUsage.textContent = currentUsage ? "Usage unavailable. Refresh to retry." : "Checking usage…";
+            return;
+        }
+        const groups = new Map();
+        for (const row of currentUsage.dependencies || []) {
+            if (!groups.has(row.pipeline_template_id)) groups.set(row.pipeline_template_id, []);
+            groups.get(row.pipeline_template_id).push(row);
+        }
+        dependencyUsage.innerHTML = groups.size
+            ? `<strong>Used by ${groups.size} pipeline(s)</strong>
+               <p>${escapeHtml(currentUsage.dependency_count)} historical task references. Current intake may differ.</p>`
+                + [...groups.values()].map(rows => `<details>
+                    <summary>${escapeHtml(rows[0].pipeline_name)} · ${escapeHtml(rows[0].template_key)} · ${escapeHtml(rows[0].status)}</summary>
+                    ${rows.map(r => `<p>Pipeline v${escapeHtml(r.pipeline_version_number)} · ${escapeHtml(r.task_key)} → form v${escapeHtml(r.schema_version_number)}</p>`).join("")}
+                </details>`).join("")
+            : "No published pipeline dependencies.";
     }
 
     return { findingId, pathsMatch, renderSchemaList, renderFieldRows,

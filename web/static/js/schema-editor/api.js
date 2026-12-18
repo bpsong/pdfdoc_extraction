@@ -27,6 +27,8 @@ export function createSchemaEditorApi(docFlow, fetchImpl = globalThis.fetch) {
         businessValidatorCatalog: () => docFlow.apiGet('/api/admin/business-validators'),
         listTemplates: () => docFlow.apiGet(`${base}?include_archived=true`),
         getTemplate: (id) => docFlow.apiGet(templateUrl(id)),
+        usage: (id) => docFlow.apiGet(`${templateUrl(id)}/usage`),
+        version: (id, version) => docFlow.apiGet(`${templateUrl(id)}/versions/${encodeURIComponent(version)}`),
         createTemplate: (key, name, schema) => docFlow.apiPost(base, {
             schema_key: key, name, schema,
         }),

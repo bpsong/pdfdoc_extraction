@@ -502,7 +502,7 @@ def test_schema_editor_page_includes_task_17_assets(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert 'id="schema-editor-workspace"' in response.text
-    assert "/static/js/schema-editor/index.js?v=generic-rules-1" in response.text
+    assert "/static/js/schema-editor/index.js?v=admin-6a" in response.text
 
 
 def test_config_validation_page_includes_task_23_assets(monkeypatch) -> None:
@@ -544,7 +544,7 @@ def test_pipeline_config_page_includes_task_34_assets(monkeypatch) -> None:
     assert response.text.count('class="admin-panel ') == 9
     assert response.text.count('class="admin-panel-header"') == 6
     assert 'type="module"' in response.text
-    assert "/static/js/pipeline-config/index.js?v=liteparse-backend-3" in response.text
+    assert "/static/js/pipeline-config/index.js?v=admin-6a" in response.text
 
 
 def test_review_gate_and_split_pages_redirect_to_pipeline(monkeypatch) -> None:

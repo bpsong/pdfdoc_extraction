@@ -1,0 +1,248 @@
+/* Only the two versioned admin editors share these workspace controls. */
+#pipeline-config-workspace {
+    grid-template-columns: minmax(16rem, 30%) minmax(0, 1fr);
+    grid-template-areas:
+        "template template" "guide guide" "actions actions"
+        "draft editor" "validation validation" "active diff"
+        "yaml yaml" "bindings bindings";
+}
+#pipeline-config-workspace .pipeline-metadata-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: .75rem;
+}
+#pipeline-config-workspace .editor-bar {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    flex-wrap: wrap;
+    padding: .65rem .9rem;
+    border: 1px solid oklch(var(--b3));
+    border-radius: .5rem;
+}
+#pipeline-config-workspace .editor-bar,
+#schema-editor-workspace .schema-detail-panel > .admin-panel-header {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    background: oklch(var(--b1));
+    box-shadow: 0 3px 8px oklch(var(--bc) / .08);
+}
+#pipeline-state, #form-state {
+    font-size: .82rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    flex: 1 1 14rem;
+}
+#pipeline-config-workspace .pipeline-identity {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+#pipeline-form-notice, #pipeline-validation-coverage, #pipeline-publish-coverage {
+    margin-top: .35rem;
+    padding: .3rem .5rem;
+    border-left: .22rem solid #b45309;
+    background: #fffbeb;
+    color: #78350f;
+    font-size: .82rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+#pipeline-form-notice button {
+    margin-left: .65rem;
+    text-decoration: underline;
+    text-underline-offset: .14rem;
+}
+#gate-advisories { scroll-margin-top: 10rem; }
+#pipeline-technical-changes summary { cursor: pointer; font-weight: 600; }
+#pipeline-technical-diff {
+    padding: .75rem;
+    white-space: pre-wrap;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+#pipeline-config-workspace .step-jump {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem 1rem 0;
+    font-size: .85rem;
+}
+#pipeline-step-jump { flex: 1 1 12rem; }
+:is(#pipeline-config-workspace, #schema-editor-workspace) :is(.form-control, input, select, textarea, fieldset) {
+    min-width: 0;
+    max-width: 100%;
+    scroll-margin-top: 12rem;
+}
+:is(#pipeline-config-workspace, #schema-editor-workspace) :is(.admin-panel-title, .admin-panel-subtitle, .admin-panel-heading, .btn) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    height: auto;
+}
+#pipeline-config-workspace .pipeline-draft-panel .admin-panel-header,
+#pipeline-config-workspace .pipeline-draft-panel .admin-panel-actions { flex-wrap: wrap; }
+#pipeline-config-workspace .pipeline-form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+#schema-editor-workspace {
+    grid-template-columns: minmax(13rem, 23%) minmax(0, 1fr);
+}
+#schema-editor-workspace .schema-preview-panel { grid-column: 1 / -1; }
+#schema-editor-workspace.library-closed { grid-template-columns: minmax(0, 1fr); }
+#schema-editor-workspace.library-closed .schema-list-panel { display: none; }
+#schema-editor-workspace .schema-list-item { white-space: normal; overflow-wrap: anywhere; }
+#schema-editor-workspace .schema-list-item .font-medium { min-width: 0; }
+#schema-editor-workspace .schema-list-item .badge { flex: none; white-space: nowrap; overflow-wrap: normal; }
+:is(#schema-editor-workspace, #pipeline-config-workspace) .column-options {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+:is(#schema-editor-workspace, #pipeline-config-workspace) .column-options > summary {
+    cursor: pointer;
+    font-size: .875rem;
+    padding: .25rem;
+    color: oklch(var(--p));
+}
+#pipeline-config-workspace .column-settings { display: grid; gap: .5rem; padding-top: .5rem; }
+#schema-editor-workspace .schema-detail-panel > .admin-panel-header {
+    flex-wrap: wrap;
+}
+#schema-editor-workspace .schema-detail-panel > .flow-header {
+    position: static;
+}
+#schema-editor-workspace .schema-detail-panel > .admin-panel-header > .admin-panel-heading {
+    flex: 1 1 14rem;
+}
+#schema-editor-workspace .schema-detail-panel > .admin-panel-header > .admin-panel-actions,
+#pipeline-config-workspace .editor-bar > .admin-panel-actions {
+    flex-shrink: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+#schema-editor-workspace .schema-detail-panel :is(input, select, textarea, button, summary) {
+    scroll-margin-top: var(--form-header-space, 12rem);
+}
+#schema-editor-workspace .schema-field-order-actions {
+    flex-wrap: wrap;
+}
+#schema-editor-workspace .order-hint {
+    font-size: .78rem;
+    line-height: 1.4;
+}
+#pipeline-config-workspace .row-schema-drawer :is([data-param-action="close-field-schema"], [data-param-action="remove-schema-draft-field"]) {
+    width: auto;
+    white-space: nowrap;
+    padding-inline: .35rem;
+}
+#pipeline-config-workspace .row-schema-header > div { min-width: 0; overflow-wrap: anywhere; }
+#schema-order { overflow-wrap: anywhere; }
+@media (max-width: 990px) {
+    #pipeline-config-workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "template" "guide" "actions" "draft" "editor"
+            "validation" "active" "diff" "yaml" "bindings";
+    }
+    #schema-editor-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 540px), (max-width: 600px) {
+    #pipeline-config-workspace .editor-bar,
+    #schema-editor-workspace .schema-detail-panel > .admin-panel-header { position: static; }
+}
+
+:is(#pipeline-config-workspace, #schema-editor-workspace) [hidden] { display: none; }
+:is(#pipeline-config-workspace, #schema-editor-workspace) .editor-tool {
+    margin: .5rem 1rem;
+    padding: .8rem 1rem;
+    border-radius: .5rem;
+    border: 1px solid oklch(var(--b3));
+    background: oklch(var(--b2) / .6);
+    overflow-wrap: anywhere;
+    font-size: .875rem;
+}
+:is(#pipeline-config-workspace, #schema-editor-workspace) .editor-tool summary,
+#schema-dependency-usage summary { cursor: pointer; font-weight: 600; }
+:is(#pipeline-config-workspace, #schema-editor-workspace) .editor-tool > * + *,
+#schema-dependency-usage details { margin-top: .6rem; }
+#reuse .source-picker, #sample-content .sample-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+    gap: .65rem;
+}
+#reuse .source-picker label { display: grid; min-width: 0; gap: .25rem; }
+#reuse-fields > * {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    border-top: 1px solid oklch(var(--b3));
+    padding: .45rem 0;
+}
+#sample-content { overflow-wrap: anywhere; min-width: 0; }
+#sample-content.narrow { max-width: min(100%, 348px); }
+#sample-content .sample-table { overflow-x: auto; }
+#sample-content.narrow table { min-width: 36rem; table-layout: fixed; width: max(100%, var(--sample-min-width)); }
+#sample-content.narrow .sample-line {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#sample-content table { width: 100%; border-collapse: collapse; }
+#sample-content :is(th, td) {
+    vertical-align: top;
+    padding: .5rem;
+    text-align: left;
+    min-width: 7rem;
+    border: 1px solid oklch(var(--b3));
+}
+#sample-content small { display: block; }
+#form-confirm, #pipeline-publish-form {
+    max-height: 88vh;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+#form-confirm {
+    width: min(36rem, 94vw);
+    border-radius: .75rem;
+    padding: 1.5rem;
+    color: inherit;
+    background: oklch(var(--b1));
+}
+#form-confirm::backdrop { background: oklch(var(--bc) / .4); }
+#form-changes, #pipeline-changes {
+    margin: .8rem 0;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    font-size: .875rem;
+}
+
+#pipeline-config-workspace .pipeline-metadata-grid > :last-child {
+    grid-column: 1 / -1;
+}
+#pipeline-config-workspace .pipeline-metadata-grid > :nth-child(2) { min-width: 0; }
+#pipeline-config-workspace .pipeline-step-actions { padding-left: .75rem; }
+#pipeline-config-workspace .pipeline-step-main .truncate,
+#pipeline-config-workspace .pipeline-static-step .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#schema-editor-workspace .schema-field-actions { flex-wrap: wrap; }
+#schema-editor-workspace .schema-field-row .form-control { min-width: 0; }
+#schema-editor-workspace .schema-field-row { scroll-margin-top: var(--form-header-space, 12rem); }
+#schema-editor-workspace .schema-field-status:empty,
+#schema-editor-workspace .schema-action-guidance:empty { display: none; }
+@media (min-width: 1000px) {
+    #pipeline-config-workspace .pipeline-metadata-grid {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    #pipeline-config-workspace .pipeline-metadata-grid > :nth-child(2) {
+        grid-row: span 2;
+        align-content: start;
+    }
+    #pipeline-config-workspace .pipeline-metadata-grid > :last-child {
+        grid-column: 1;
+        align-items: end;
+    }
+}

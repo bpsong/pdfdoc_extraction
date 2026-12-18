@@ -31,7 +31,12 @@ export function createSchemaModel(getDraft) {
         return container;
     }
 
+    const generatedLabels = new WeakSet();
+
     function defaultField(type) {
+        if (type === "table") {
+            return { type: "array", label: "Items", required: false, items: { type: "object", properties: {} } };
+        }
         if (type === "object") {
             return { type, label: "Object", required: false, properties: {} };
         }
@@ -72,6 +77,7 @@ export function createSchemaModel(getDraft) {
         }
         const key = uniqueFieldKey(container, "new_field");
         container[key] = defaultField(type);
+        generatedLabels.add(container[key]);
         return key;
     }
 
@@ -102,6 +108,7 @@ export function createSchemaModel(getDraft) {
         }
         const findingPath = `${pathText}.${prop}`;
         const target = targetForProp(found.field, prop);
+        if (prop === "label") generatedLabels.delete(found.field);
         const propName = prop.startsWith("items.") ? prop.slice("items.".length) : prop;
         let renamedPath = "";
         if (prop === "key") {
@@ -114,6 +121,9 @@ export function createSchemaModel(getDraft) {
             }
             if (found.container[nextKey]) {
                 return { ok: false, finding: { path: findingPath, message: `Field key "${nextKey}" already exists at this level.` } };
+            }
+            if (generatedLabels.has(found.field)) {
+                found.field.label = nextKey.replace(/_/g, " ").replace(/^./, letter => letter.toUpperCase());
             }
             const entries = Object.entries(found.container);
             Object.keys(found.container).forEach((key) => delete found.container[key]);

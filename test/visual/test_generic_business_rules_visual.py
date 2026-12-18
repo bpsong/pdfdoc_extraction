@@ -131,7 +131,8 @@ def test_author_publish_bind_review_and_export_generic_documents(generic_app: di
             admin.screenshot(path=str(evidence / '02-author-mobile.png'), animations='disabled')
             assert admin.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
             with admin.expect_response(lambda response: response.url.endswith('/publish')) as published:
-                admin.get_by_role('button', name='Publish', exact=True).click()
+                admin.locator("#schema-duplicate-button").click()
+                admin.get_by_role("button", name="Publish form version", exact=True).click()
             assert published.value.status == 200
             version = published.value.json()['version']
             saved_schema = deepcopy(version['schema'])
@@ -249,7 +250,8 @@ def test_no_rules_author_publish_review_draft_and_export_without_catalog(
             expect(admin.locator('.business-rule-card')).to_have_count(0)
             expect(admin.locator('#schema-business-rules')).to_contain_text('No business rules configured')
             with admin.expect_response(lambda response: response.url.endswith('/publish')) as published:
-                admin.get_by_role('button', name='Publish', exact=True).click()
+                admin.locator("#schema-duplicate-button").click()
+                admin.get_by_role("button", name="Publish form version", exact=True).click()
             assert published.value.status == 200
             version = published.value.json()['version']
             assert version['format_version'] == 1 and 'business_validation' not in version['schema']

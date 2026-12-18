@@ -1,3 +1,3 @@
 /** Production entry point for the versioned pipeline editor. */
 
-import "../pipeline_config.js?v=liteparse-backend-3";
+import "../pipeline_config.js?v=admin-6a";

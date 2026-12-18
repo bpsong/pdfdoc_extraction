@@ -1,7 +1,12 @@
-import { createSchemaModel, emptySchema } from "./model.js?v=generic-rules-1";
-import { createSchemaEditorApi } from "./api.js?v=generic-rules-1";
-import { createSchemaEditorView } from "./view.js?v=generic-rules-1";
-import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker } from "./business-rules.js?v=generic-rules-1";
+import { createSchemaModel, emptySchema } from "./model.js?v=admin-6a";
+import { createSchemaEditorApi } from "./api.js?v=admin-6a";
+import { createSchemaEditorView } from "./view.js?v=admin-6a";
+import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker } from "./business-rules.js?v=admin-6a";
+
+import { createReuse } from "./reuse.js?v=admin-6a";
+import { createPreview } from "./preview.js?v=admin-6a";
+import { publishOnce, validationRevisionChanged } from "../admin-publication.js?v=admin-6a";
+import { editorContext, visitEditor } from "../admin-editor-navigation.js?v=admin-6a";
 
 (function () {
     "use strict";
@@ -11,6 +16,15 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         return;
     }
     const api = createSchemaEditorApi(window.DocFlow);
+    const formHeader = workspace.querySelector(".schema-detail-panel > .admin-panel-header");
+    function sizeHeader() {
+        const height = formHeader.offsetHeight;
+        formHeader.classList.toggle("flow-header", height > window.innerHeight / 4);
+        const offset = getComputedStyle(formHeader).position === "sticky" ? height : 0;
+        workspace.style.setProperty("--form-header-space", (offset + 12) + "px");
+    }
+    new ResizeObserver(sizeHeader).observe(formHeader);
+    window.addEventListener("resize", sizeHeader);
 
     const schemaList = document.getElementById("schema-list");
     const schemaSearchInput = document.getElementById("schema-search-input");
@@ -62,6 +76,14 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
     const LAST_SCHEMA_KEY = "docflow.lastSchemaTemplate";
     const fieldTypes = ["string", "number", "integer", "float", "boolean", "date", "datetime", "enum", "object", "array"];
     let schemas = [];
+    const context = editorContext();
+    let linkedId = context.form;
+    const returnButton = document.getElementById("schema-return");
+    returnButton.hidden = !context.pipeline || !context.gate;
+    returnButton.onclick = () => formAction("Returning…", async () => {
+        await visitEditor({ pipeline: context.pipeline, gate: context.gate }, dirty, saveSchema, () => { dirty = false; });
+        render();
+    });
     let currentId = "";
     let currentName = initialSchemaName();
     let currentRevision = 0;
@@ -168,8 +190,69 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         }),
     });
 
+    let generation = 0;
+    let baseId = "";
+    function target() {
+        const base = currentVersions.find(v => v.id === baseId);
+        const count = currentUsage?.pipeline_template_count;
+        const usage = count == null ? "Usage unavailable" : `${count} pipeline(s) in history`;
+        const summary = `${currentTemplate?.name || ""} (${currentName}) · r${currentRevision} · ${base ? "base v" + base.version_number : "no base"} · ${usage}`;
+        return { id: currentId, revision: currentRevision, draft, dirty, summary,
+            archived: currentTemplate?.status === "archived" };
+    }
+    const reuse = createReuse(api, target, (next, changed) => {
+        draft = next;
+        dirty = changed;
+        serverFindings = [];
+        validationState = "";
+        render();
+    }, context.pipeline);
+    const preview = createPreview(api, target);
+    let savedOrder = [];
+    let reordered = false;
+    const formState = document.getElementById("form-state");
+    const libraryToggle = document.getElementById("schema-toggle");
+    libraryToggle.addEventListener("click", () => {
+        const closed = workspace.classList.toggle("library-closed");
+        libraryToggle.setAttribute("aria-expanded", String(!closed));
+        libraryToggle.textContent = closed ? "Show library" : "Hide library";
+    });
+
+    function fieldOrder(fields, prefix = "") {
+        return Object.entries(fields || {}).flatMap(([key, field]) => {
+            const path = prefix + key;
+            return [path, ...fieldOrder(field.properties || field.items?.properties,
+                path + (field.type === "array" ? "[]." : "."))];
+        });
+    }
+
+    async function formAction(label, action) {
+        if (workspace.inert) return;
+        const focus = document.activeElement;
+        workspace.inert = true;
+        createButton.disabled = true;
+        importButton.disabled = true;
+        formState.textContent = label;
+        setBox(errorBox, "");
+        try {
+            await action();
+        } catch (error) {
+            formState.textContent = error.status === 409
+                ? "Stale revision. Copy your edits, then reload before retrying."
+                : "Action failed";
+            setBox(errorBox, error.message);
+        } finally {
+            workspace.inert = false;
+            createButton.disabled = false;
+            importButton.disabled = false;
+            if (validationState === "invalid" || action === validateSchema) validationResults.focus();
+            else if (focus?.isConnected && !confirmation.open) focus.focus({ preventScroll: true });
+        }
+    }
+
     function markDirty() {
         dirty = true;
+        reordered = false;
         serverFindings = [];
         validationState = "";
         render();
@@ -181,6 +264,24 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
             ...businessModel.findings()];
     }
 
+
+    function expandParents(control) {
+        for (let parent = control.closest("details"); parent; parent = parent.parentElement.closest("details")) {
+            parent.open = true;
+        }
+    }
+
+    function showFieldKey(input) {
+        if (!input) return;
+        expandParents(input);
+        sizeHeader();
+        input.focus({ preventScroll: true });
+        input.closest("[data-row-path]").scrollIntoView({ block: "start", behavior: "instant" });
+        // A long translated heading can fill the available height at high zoom.
+        if (input.getBoundingClientRect().bottom > window.innerHeight) {
+            input.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }
+    }
 
     function focusFinding(path) {
         if (path.includes("business_validation")) {
@@ -202,6 +303,7 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         const input = Array.from(fieldTree.querySelectorAll("[data-field-path][data-field-prop]"))
             .find((candidate) => pathsMatch(`${candidate.dataset.fieldPath}.${candidate.dataset.fieldProp}`, path));
         if (input) {
+            expandParents(input);
             input.scrollIntoView({ behavior: "smooth", block: "center" });
             input.focus();
         }
@@ -270,6 +372,14 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
 
 
     function render() {
+        reuse.compare();
+        preview.render();
+        formState.textContent = currentId
+            ? `r${currentRevision} · ${validationState === "invalid" ? "Check findings" : dirty ? "Unsaved" : validationState === "valid" ? "Validated" : "Saved"}`
+            : "Select or create a review form";
+        const changed = JSON.stringify(fieldOrder(draft.fields)) !== JSON.stringify(savedOrder);
+        document.getElementById("schema-order").textContent = reordered || changed
+            ? `${changed ? "Provisional order." : "The server sorted the field keys."} Saved order · ${savedOrder.join(" → ") || "No fields"}` : "";
         localFindings = collectClientFindings();
         renderSchemaList();
         renderMetadata();
@@ -279,6 +389,11 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         renderActionState();
         renderValidationSummary();
         const editable = Boolean(currentId) && currentTemplate?.status !== "archived";
+        for (const node of workspace.querySelectorAll(".schema-toolbar button, #schema-field-tree input, #schema-field-tree select, #schema-field-tree button")) {
+            if (!editable) node.disabled = true;
+            else if (node.hasAttribute("data-add-field")) node.disabled = false;
+        }
+        for (const node of [nameInput, titleInput, descriptionInput]) node.disabled = !editable;
         renderBusinessRules(businessRules, businessModel, combinedFindings(), editable);
         addBusinessRuleButton.disabled = !editable || !businessModel.catalogReady() || businessModel.rules().length >= 50;
         businessCatalogStatus.textContent = catalogError || (businessModel.catalogReady()
@@ -290,15 +405,21 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
     }
 
 
-    function applySchemaPayload(payload) {
+    function applySchemaPayload(payload, { afterSave = false } = {}) {
+        const keepSource = afterSave && currentId === payload.template.id;
         currentTemplate = payload.template;
         currentId = payload.template.id;
         currentName = payload.template.schema_key;
         currentRevision = payload.draft.revision;
         currentVersions = payload.versions || [];
-        currentUsage = payload.usage || { dependency_count: 0, dependencies: [] };
+        baseId = payload.draft.base_version_id;
+        currentUsage = payload.usage ?? null;
         rememberSchemaName(currentName);
         draft = payload.draft.schema || emptySchema();
+        savedOrder = fieldOrder(draft.fields);
+        reuse.reset({ keepSource });
+        preview.reset(currentVersions);
+        reordered = false;
         nameInput.value = currentName;
         titleInput.value = draft.title || "";
         descriptionInput.value = draft.description || payload.template.description || "";
@@ -317,15 +438,21 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
     }
 
     async function loadSchemas() {
+        const request = ++generation;
         const listPayload = await api.listTemplates();
+        if (generation !== request) return;
         schemas = listPayload.templates || [];
-        let selected = schemas.find((schema) => schema.id === currentId)
-            || schemas.find((schema) => schema.schema_key === currentName)
+        const linked = linkedId;
+        linkedId = "";
+        let selected = linked ? schemas.find(schema => schema.id === linked)
+            : schemas.find((schema) => schema.id === currentId)
+            || schemas.find((schema) => schema.schema_key === schemaStem(currentName))
             || schemas[0];
         if (selected) {
             await loadSchema(selected.id);
         } else {
             currentId = "";
+            if (linked) setBox(errorBox, "Linked form unavailable. Select a form from the library.");
             render();
         }
     }
@@ -347,11 +474,39 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
 
     async function loadSchema(templateId) {
         setBox(errorBox, "");
-        const payload = await api.getTemplate(templateId);
+        const request = ++generation;
+        const detail = workspace.querySelector(".schema-detail-panel");
+        detail.inert = true;
+        let payload;
+        try {
+            payload = await api.getTemplate(templateId);
+        } catch (error) {
+            if (request === generation) throw error;
+            return;
+        } finally {
+            if (request === generation) detail.inert = false;
+        }
+        if (request !== generation) return;
         applySchemaPayload(payload);
+        currentUsage = null;
+        renderMetadata();
+        try {
+            const usage = await api.usage(templateId);
+            if (request === generation) currentUsage = usage;
+        } catch {
+            if (request === generation) currentUsage = { unavailable: true };
+        }
+        if (request === generation) {
+            renderMetadata();
+            reuse.updateTarget();
+        }
     }
 
     async function saveSchema() {
+        if (!dirty) {
+            render();
+            return true;
+        }
         syncMeta();
         localFindings = collectClientFindings();
         if (pendingFindings.length || localFindings.length) {
@@ -363,15 +518,22 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         if (!currentId) {
             throw new Error("Create a review form template before saving.");
         }
+        await reuse.beforeSave();
         const submittedKey = nameInput.value.trim();
         if (submittedKey && submittedKey !== currentName) {
             await api.updateTemplate(currentId, { schema_key: submittedKey });
             currentName = submittedKey;
         }
+        const workingOrder = fieldOrder(draft.fields);
         const result = await api.saveDraft(currentId, currentRevision, draft);
         currentRevision = result.draft.revision;
         dirty = false;
-        await loadSchemas();
+        applySchemaPayload({ template: { ...currentTemplate, schema_key: currentName },
+            draft: result.draft, versions: currentVersions, usage: currentUsage }, { afterSave: true });
+        schemas = schemas.map(item => item.id === currentId
+            ? { ...item, schema_key: currentName, draft_revision: currentRevision } : item);
+        reordered = JSON.stringify(workingOrder) !== JSON.stringify(savedOrder);
+        render();
         if (window.DocFlow) {
             window.DocFlow.showToast("Review form draft saved", "success");
         }
@@ -388,10 +550,11 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
             validationResults.focus();
             return;
         }
-        if (dirty) {
-            if (!(await saveSchema())) return;
-        }
+        if (dirty && !(await saveSchema())) return;
         const result = await api.validateDraft(currentId);
+        if (validationRevisionChanged(result, currentRevision)) {
+            throw new Error("Draft revision changed. Reload before publishing.");
+        }
         serverFindings = result.findings || [];
         validationState = result.valid ? "valid" : "invalid";
         render();
@@ -405,7 +568,13 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
     }
 
     function addField(path, type) {
-        if (schemaModel.addField(path, type)) markDirty();
+        const key = schemaModel.addField(path, type);
+        if (!key) return;
+        markDirty();
+        const field = [...path, key].join(".");
+        const input = fieldTree.querySelector(`[data-field-path="${CSS.escape(field)}"][data-field-prop="key"]`);
+        showFieldKey(input);
+        input.select();
     }
 
     function focusFieldAction(pathText, action) {
@@ -415,11 +584,7 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
             ? preferred
             : row && (row.querySelector("[data-move-field]:not([disabled])") || row.querySelector("[data-delete-field]"));
         if (control) {
-            let compactEditor = control.closest("details.schema-field-details");
-            while (compactEditor) {
-                compactEditor.open = true;
-                compactEditor = compactEditor.parentElement?.closest("details.schema-field-details");
-            }
+            expandParents(control);
             control.focus();
         }
     }
@@ -447,6 +612,13 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         if (result.finding) pendingFindings.push(result.finding);
         if (!result.ok) return false;
         if (prop.endsWith("pattern")) patternResults.delete(findingPath);
+        const row = fieldTree.querySelector(`[data-row-path="${CSS.escape(pathText)}"]`);
+        if (row && result.renamedPath) {
+            row.querySelectorAll("[data-row-path]").forEach(child => {
+                child.dataset.rowPath = result.renamedPath + child.dataset.rowPath.slice(pathText.length);
+            });
+            row.dataset.rowPath = result.renamedPath;
+        }
         const active = document.activeElement;
         if (result.renamedPath && active?.dataset.fieldPath === pathText && active.dataset.fieldProp === "key") {
             active.dataset.fieldPath = result.renamedPath;
@@ -466,14 +638,7 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         markDirty();
         if (result.focusPath) {
             const nextInput = fieldTree.querySelector(`[data-row-path="${CSS.escape(result.focusPath)}"] [data-field-prop="key"]`);
-            if (nextInput) {
-                let compactEditor = nextInput.closest("details.schema-field-details");
-                while (compactEditor) {
-                    compactEditor.open = true;
-                    compactEditor = compactEditor.parentElement?.closest("details.schema-field-details");
-                }
-                nextInput.focus();
-            }
+            showFieldKey(nextInput);
         } else {
             const addControl = result.parentPath
                 ? fieldTree.querySelector(`[data-add-child="${CSS.escape(result.parentPath)}"]`)
@@ -491,6 +656,10 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
     schemaList.addEventListener("click", (event) => {
         const button = event.target.closest("[data-schema-id]");
         if (button && button.dataset.schemaId !== currentId && confirmDiscardChanges()) {
+            if (context.form) {
+                context.form = button.dataset.schemaId;
+                history.replaceState(null, "", location.pathname + "?" + new URLSearchParams(context));
+            }
             loadSchema(button.dataset.schemaId).catch((error) => setBox(errorBox, error.message));
         }
     });
@@ -639,8 +808,8 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         schemaSearch = event.target.value || "";
         renderSchemaList();
     });
-    saveButton.addEventListener("click", () => saveSchema().catch((error) => setBox(errorBox, error.message)));
-    validateButton.addEventListener("click", () => validateSchema().catch((error) => setBox(errorBox, error.message)));
+    saveButton.addEventListener("click", () => formAction("Saving…", saveSchema));
+    validateButton.addEventListener("click", () => formAction("Validating…", validateSchema));
     createButton.addEventListener("click", () => {
         if (!confirmDiscardChanges()) {
             return;
@@ -674,6 +843,10 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         try {
             const result = await api.createTemplate(schemaKey, name, emptySchema());
             currentId = result.template.id;
+            if (context.form) {
+                context.form = currentId;
+                history.replaceState(null, "", location.pathname + "?" + new URLSearchParams(context));
+            }
             currentName = result.template.schema_key;
             closeCreateModal();
             await loadSchemas();
@@ -684,16 +857,49 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
             createSubmitButton.disabled = false;
         }
     });
-    duplicateButton.addEventListener("click", async () => {
-        if (!currentId) {
+    const confirmation = document.getElementById("form-confirm");
+    duplicateButton.addEventListener("click", () => formAction("Preparing summary…", async () => {
+        if (!currentId || target().archived) return;
+        if (pendingFindings.length || collectClientFindings().length) {
+            validationState = "invalid";
+            render();
             return;
         }
+        const changes = [target().summary];
+        if (baseId) {
+            const base = (await api.version(currentId, baseId)).version.schema;
+            const keys = new Set([...Object.keys(base.fields || {}), ...Object.keys(draft.fields || {})]);
+            for (const key of keys) {
+                if (!Object.hasOwn(draft.fields, key)) changes.push("Remove " + key);
+                else if (!Object.hasOwn(base.fields, key)) changes.push("Add " + key);
+                else if (JSON.stringify(draft.fields[key]) !== JSON.stringify(base.fields[key])) changes.push("Update " + key);
+            }
+            if (JSON.stringify(draft.business_validation) !== JSON.stringify(base.business_validation)) changes.push("Update business rules");
+            if (base.title !== draft.title || base.description !== draft.description) changes.push("Update form details");
+            if (changes.length === 1) changes.push("No field changes detected. Unchanged publication is rejected.");
+        } else changes.push("First publication · " + fieldOrder(draft.fields).join(", "));
+        for (const item of currentUsage?.dependencies || []) {
+            changes.push(`${item.pipeline_name} v${item.pipeline_version_number} · ${item.task_key} keeps form v${item.schema_version_number}`);
+        }
+        if (dirty) changes.push("Confirmation saves the working draft first.");
+        document.getElementById("form-changes").textContent = changes.join("\n");
+        confirmation.returnValue = "";
+        confirmation.showModal();
+        render();
+    }));
+    confirmation.addEventListener("close", () => {
+        if (confirmation.returnValue === "publish") formAction("Publishing…", publishForm);
+    });
+
+    async function publishForm() {
         try {
             if (dirty && !(await saveSchema())) return;
-            const result = await api.publishDraft(currentId, currentRevision);
+            const result = await publishOnce(api, currentId, currentRevision, detailHash.dataset.hash, currentVersions);
             currentRevision = result.draft.revision;
             await loadSchemas();
-            window.DocFlow.showToast("Immutable review form version published", "success");
+            const message = `Form v${result.version.version_number} ${result.reconciled ? "confirmed in history" : "published"}. Pipeline versions unchanged.`;
+            formState.textContent = message;
+            window.DocFlow.showToast(message, "success");
         } catch (error) {
             if (Array.isArray(error.detail?.findings)) {
                 serverFindings = error.detail.findings;
@@ -703,11 +909,16 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
                 validationResults.focus();
                 return;
             }
+            formState.textContent = "Publication unconfirmed. Check history before retrying.";
             const conflict = window.DocFlowVersionedAdmin.conflictMessage(error);
             setBox(errorBox, `${conflict.message}${conflict.reloadRequired ? " Reload before continuing." : ""}`);
         }
-    });
+    }
     statusSelect.addEventListener("change", async () => {
+        if (dirty && !confirmDiscardChanges()) {
+            statusSelect.value = currentTemplate.status;
+            return;
+        }
         if (!currentId) return;
         try {
             await api.updateTemplate(currentId, { status: statusSelect.value });
@@ -718,8 +929,8 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
         }
     });
     importButton.addEventListener("click", () => {
-        if (currentId) importFile.click();
-        else window.DocFlow.showToast("Select a review form before importing.", "warning");
+        if (!currentId) window.DocFlow.showToast("Select a review form before importing.", "warning");
+        else if (confirmDiscardChanges()) importFile.click();
     });
     importFile.addEventListener("change", async () => {
         const file = importFile.files && importFile.files[0];
@@ -737,6 +948,9 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
     exportButton.addEventListener("click", () => {
         if (!currentId) return;
         window.location.href = api.exportDraftUrl(currentId);
+    });
+    window.addEventListener("pageshow", event => {
+        if (event.persisted && !dirty) loadSchemas().catch(error => setBox(errorBox, error.message));
     });
     window.addEventListener("beforeunload", (event) => {
         if (!dirty) {
@@ -761,17 +975,7 @@ import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker
             return;
         }
         const row = fieldTree.querySelector(`[data-row-path="${CSS.escape(button.dataset.outlinePath)}"]`);
-        if (row) {
-            const details = row.querySelector(".schema-field-details");
-            if (details) {
-                details.open = true;
-            }
-            row.scrollIntoView({ behavior: "smooth", block: "start" });
-            const input = row.querySelector("[data-field-prop='key']");
-            if (input) {
-                input.focus({ preventScroll: true });
-            }
-        }
+        showFieldKey(row?.querySelector("[data-field-prop='key']"));
     });
 
     fieldSearchInput.addEventListener("input", (event) => {

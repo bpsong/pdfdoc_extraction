@@ -42,10 +42,13 @@ be used to connect individual fields.
    `Check the supplier, invoice reference, date, total and every line against the PDF.`
 4. Add and configure fields using the procedures below. Replace every temporary
    field key. **Find a field** and the field outline help navigate large forms.
-5. Click **Save draft**, then **Validate**. Selecting **Validate** with unsaved
-   edits saves them first. Read every finding and click a finding to reach its
+   Choose a nested result to expand its parent groups or table and focus
+   its key below the editor heading. This works with the library hidden too.
+5. Click **Save draft**, then **Validate**. **Save and validate** writes unsaved
+   changes before checking the draft. Read every finding and click a finding to reach its
    control. Correct errors, save and validate again.
-6. Click **Publish**. Confirm the new numbered version under **Version history
+6. Click **Publish**, check the form identity, proposed changes and usage,
+   then confirm **Publish form version**. Verify the result under **Version history
    & dependencies**. The first publication creates version 1. Set **Lifecycle**
    to **Active** when ready; a form must be published before activation.
 7. Open the intended pipeline draft, choose **Review Gate**, then choose this
@@ -58,10 +61,56 @@ be used to connect individual fields.
 Publishing the form alone does not connect it to a pipeline. Editing its draft
 does not change a published version or a document already accepted.
 
+## Reuse extraction fields and preview a draft
+
+![Standalone Review Forms library with field reuse and sample preview](assets/review-form-workspace.png)
+
+**Review Forms** works independently of **Pipeline**. Use **Hide library** to
+make room for wide tables. **Used by** counts distinct pipelines across their
+published history. Expand a pipeline to see its versions and gate references.
+An unavailable usage report leaves the number unknown.
+
+The source configuration determines which fields appear. For example, a
+legal contract can have a counterparty group, a list of jurisdictions and
+a table of obligations. A field such as `obligations[].notice_days` can be
+an optional integer. The preview shows wrapping and optional blanks using
+the configured types. It requires no particular field key or document category.
+
+1. Create a form or select its current draft. Expand **Use extraction fields**.
+2. Choose the source pipeline, saved draft revision or published version and
+   enabled extraction task. Check paths, data types and required settings. Existing
+   fields, custom labels, help and rules stay in place. Check renames and
+   type differences manually. A new table includes its listed columns.
+   **Refresh comparison** reads the selected source again and reports the
+   draft revision or published version. A checked addition stays selected
+   only when the source revision or version, task, path and proposed field
+   still match. Read the message above the buttons before reselecting fields.
+   You can edit, save or validate the same form without losing unchanged
+   selections. Switching extraction tasks clears them. If validation reports
+   a newer revision, reload the draft and review the changes before publishing.
+3. Select additions and click **Apply selected**. **Cancel** closes the
+   comparison. **Undo additions** removes unchanged additions before saving.
+   If the source changes, undo the additions and refresh the comparison.
+   If another admin saved the target, record local edits and reload.
+4. Open **Preview with sample data**. Compare the working draft with an
+   exact published version. Values are synthetic and the preview runs no
+   lookups or validation. Use a test document to verify the real review.
+   Set **Preview width** to **Narrow review pane (348 px)** to check how a
+   wide table scrolls and where long single-line values may be clipped.
+   Focus the table and use the left and right arrow keys to scroll.
+   Return to **Full width** to read the examples. Width affects only this preview.
+5. Save explicitly. Move controls affect the working order. Storage sorts
+   mapping keys, including nested columns. Check the saved order before
+   publishing. A published form becomes available to active pipelines only
+   through explicit version selection in each gate.
+
+If publication times out, check version history before trying again. A
+successful form publication remains available if a later pipeline change fails.
+
 ## Add and configure one field
 
-Click **String**, **Number**, **Boolean**, **Enum**, **Object** or **Array** to
-add a top-level field. Expand the new field's card. For a type absent from the
+Click **Text**, **Number**, **Integer**, **Yes/No**, **Enum**, **Group**,
+**List** or **Table** to add a top-level field. The new key takes focus. For a type absent from the
 toolbar, add a field and change its **Type** list.
 
 | Setting | How to choose it |
@@ -136,7 +185,7 @@ does not create evidence that is absent from the PDF.
 
 ### Group related values
 
-1. Add **Object**, set **Key** to `customer` and **Label** to `Billed customer`.
+1. Add **Group**, set **Key** to `customer` and **Label** to `Billed customer`.
 2. Inside the object click **Add Field**. Set the child's **Key** to `name`,
    **Label** to `Customer name` and **Type** to `string`.
 3. Click **Add Field** inside the same object again. Set **Key** to `address`,
@@ -152,9 +201,13 @@ to read additional address lines.
 
 ### Add repeating invoice lines
 
-1. Add **Array**, set **Key** to `line_items` and **Label** to `Invoice lines`.
-2. Set **Items** to `object`. Child-field buttons appear inside the array.
-3. Use **Add Field** inside the array for each column:
+1. Add **Table**, set **Key** to `line_items` and **Label** to `Invoice lines`.
+2. Check that **Items** is `object`.
+3. Choose **Add column** inside the table. Use **Add next column** below
+   the expanded fields to continue entering columns. Open **Column options**
+   for read-only settings, help, defaults and type-specific rules. Check the column count
+   on the collapsed table. **Move up** and **Move down** affect the draft
+   only. Saving sorts keys, so check the saved sample before publishing.
 
 | Child key | Type | Label and recommended check |
 | --- | --- | --- |
@@ -183,7 +236,9 @@ extraction and before exports or reference-file updates that need approved value
 
 1. In **Pipeline**, choose the intended draft and its **Review Gate** task.
 2. Choose the exact **Published review form version**. Check the form name and
-   version number; publishing another form version does not update this choice.
+   version number. Publishing another form version does not update this choice.
+   Multiple differences from one source appear together. Collapse a group
+   after checking it. Publication still shows every advisory.
 3. Set the controls below. Start local extraction with **Entire document** and
    editable fields. Use **Always require review** during initial acceptance
    testing so that you can inspect the whole form on every test PDF.

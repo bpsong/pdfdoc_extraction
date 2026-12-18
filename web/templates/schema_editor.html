@@ -1,5 +1,9 @@
 {% extends "app_base.html" %}
 
+{% block head %}
+<link href="/static/css/admin-editors.css?v=admin-6a" rel="stylesheet" />
+{% endblock %}
+
 {% block header_actions %}
 <button id="schema-import-button" class="btn btn-outline btn-sm" type="button">Import</button>
 <button id="schema-create-button" class="btn btn-primary btn-sm" type="button">New Review Form</button>
@@ -7,7 +11,7 @@
 
 {% block content %}
 <div id="schema-editor-workspace" class="schema-editor-workspace" data-schema-name="{{ schema_name|default('') }}" data-versioned="true">
-    <section class="admin-panel schema-list-panel">
+    <section id="schema-library" class="admin-panel schema-list-panel">
         <div class="admin-panel-header">
             <div class="admin-panel-heading">
                 <h2 class="admin-panel-title">Review Forms</h2>
@@ -28,15 +32,20 @@
         <div class="admin-panel-header">
             <div class="admin-panel-heading">
                 <h2 id="schema-detail-title" class="admin-panel-title">Review form draft</h2>
+                <div id="form-state" role="status"></div>
                 <p id="schema-detail-hash" class="admin-panel-subtitle"></p>
             </div>
             <div class="admin-panel-actions">
+                <button id="schema-return" type="button" class="btn btn-outline btn-sm" hidden>Return to pipeline</button>
+                <button id="schema-toggle" aria-expanded="true" aria-controls="schema-library" class="btn btn-ghost btn-sm" type="button">Hide library</button>
+                <button id="schema-validate-button" class="btn btn-outline btn-sm" type="button" disabled>Validate</button>
                 <button id="schema-export-button" class="btn btn-ghost btn-sm" type="button" disabled>Export</button>
                 <button id="schema-duplicate-button" class="btn btn-outline btn-sm" type="button" disabled>Publish</button>
                 <button id="schema-save-button" class="btn btn-primary btn-sm" type="button" disabled>Save draft</button>
             </div>
         </div>
 
+        <div id="schema-order" class="px-3 text-sm" role="status"></div>
         <div id="schema-warning" class="alert alert-warning hidden text-sm"></div>
         <div id="schema-identity-warning" class="alert alert-warning hidden text-sm"></div>
         <div id="schema-error" class="alert alert-error hidden text-sm"></div>
@@ -46,7 +55,7 @@
         <div class="schema-meta-grid">
             <label class="form-control">
                 <span class="label-text">Stable key</span>
-                <input id="schema-name-input" class="input input-bordered input-sm" type="text" placeholder="invoice-review" />
+                <input id="schema-name-input" class="input input-bordered input-sm" type="text" placeholder="document-review" />
             </label>
             <label class="form-control">
                 <span class="label-text">Title</span>
@@ -71,14 +80,48 @@
             </div>
         </div>
 
+        <details id="reuse" class="editor-tool">
+            <summary>Use extraction fields</summary>
+            <p id="reuse-target"></p>
+            <div class="source-picker">
+                <label>Pipeline<select id="reuse-source" class="select select-bordered select-sm"></select></label>
+                <label>Source<select id="reuse-version" class="select select-bordered select-sm"></select></label>
+                <label>Extraction task<select id="reuse-task" class="select select-bordered select-sm"></select></label>
+            </div>
+            <p>Choose additions by path. A new table includes all its columns. Check possible renames manually.</p>
+            <div id="reuse-fields"></div>
+            <p id="reuse-feedback" role="status"></p>
+            <div class="admin-panel-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="reuse-refresh">Refresh comparison</button>
+                <button type="button" class="btn btn-primary btn-sm" id="reuse-apply" disabled>Apply selected</button>
+                <button type="button" class="btn btn-outline btn-sm" id="reuse-undo" disabled>Undo additions</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="reuse-cancel">Cancel</button>
+            </div>
+        </details>
+        <details id="sample" class="editor-tool">
+            <summary>Preview with sample data</summary>
+            <label>Preview source <select id="sample-version" class="select select-bordered select-sm"></select></label>
+            <label>Preview width
+                <select id="sample-width" class="select select-bordered select-sm">
+                    <option value="full">Full width</option>
+                    <option value="narrow">Narrow review pane (348 px)</option>
+                </select>
+            </label>
+            <p id="sample-width-hint" hidden>Approximate review width. Scroll wide tables sideways to check hidden columns. Single-line values may be clipped.</p>
+            <p id="sample-state" role="status"></p>
+            <div id="sample-content"></div>
+        </details>
+
         <div class="schema-toolbar">
             <div class="basis-full text-xs text-base-content/60">Add a top-level field. Use nested Add buttons inside object fields for child fields.</div>
-            <button class="btn btn-outline btn-xs" type="button" data-add-field="string" title="Add top-level string field">String</button>
+            <button class="btn btn-outline btn-xs" type="button" data-add-field="string" title="Add top-level string field">Text</button>
             <button class="btn btn-outline btn-xs" type="button" data-add-field="number">Number</button>
-            <button class="btn btn-outline btn-xs" type="button" data-add-field="boolean">Boolean</button>
+            <button class="btn btn-outline btn-xs" type="button" data-add-field="boolean">Yes/No</button>
             <button class="btn btn-outline btn-xs" type="button" data-add-field="enum">Enum</button>
-            <button class="btn btn-outline btn-xs" type="button" data-add-field="object">Object</button>
-            <button class="btn btn-outline btn-xs" type="button" data-add-field="array">Array</button>
+            <button class="btn btn-outline btn-xs" type="button" data-add-field="object">Group</button>
+            <button class="btn btn-outline btn-xs" type="button" data-add-field="array">List</button>
+            <button class="btn btn-outline btn-xs" type="button" data-add-field="table">Table</button>
+            <button class="btn btn-outline btn-xs" type="button" data-add-field="integer">Integer</button>
         </div>
 
         <div class="schema-field-navigation hidden" id="schema-field-navigation">
@@ -122,9 +165,6 @@
             <div class="admin-panel-heading">
                 <h2 class="admin-panel-title">Version history &amp; dependencies</h2>
             </div>
-            <div class="admin-panel-actions">
-                <button id="schema-validate-button" class="btn btn-outline btn-sm" type="button" disabled>Validate</button>
-            </div>
         </div>
         <div id="schema-validation-results" class="schema-validation-results text-sm" role="status" aria-live="polite" tabindex="-1"></div>
         <div id="schema-version-history" class="space-y-2 p-3 text-sm"></div>
@@ -135,6 +175,15 @@
         </details>
     </section>
 </div>
+<dialog id="form-confirm" class="admin-confirm" aria-labelledby="form-confirm-heading">
+    <h2 id="form-confirm-heading" class="font-semibold">Publish review form?</h2>
+    <div id="form-changes"></div>
+    <p>Existing pipelines keep their selected versions. Upgrade each gate separately.</p>
+    <form method="dialog" class="modal-action">
+        <button class="btn btn-outline btn-sm" value="cancel">Cancel</button>
+        <button class="btn btn-primary btn-sm" value="publish">Publish form version</button>
+    </form>
+</dialog>
 <input id="schema-import-file" type="file" accept=".yaml,.yml,.json,application/yaml,application/json" class="hidden">
 
 <div id="schema-create-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-base-content/40 p-4" role="dialog" aria-modal="true" aria-labelledby="schema-create-title">
@@ -146,7 +195,7 @@
             <label class="form-control">
                 <span class="label-text">Stable key</span>
                 <input id="schema-create-key" class="input input-bordered" type="text" value="new-review-form" autocomplete="off" required>
-                <span class="label-text-alt">Use a durable lowercase key, for example insurance-review.</span>
+                <span class="label-text-alt">Use a durable lowercase key, for example document-review.</span>
             </label>
             <label class="form-control">
                 <span class="label-text">Review form name</span>
@@ -163,5 +212,5 @@
 
 {% block scripts %}
 <script src="/static/js/versioned_admin_view_models.js?v=1" defer></script>
-<script type="module" src="/static/js/schema-editor/index.js?v=generic-rules-1"></script>
+<script type="module" src="/static/js/schema-editor/index.js?v=admin-6a"></script>
 {% endblock %}

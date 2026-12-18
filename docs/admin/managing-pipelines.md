@@ -65,10 +65,42 @@ and availability save separately; changing them does not publish task edits.
 **YAML Preview** shows the definition in a technical format; you do not need to
 edit it to configure supported task forms.
 
+## Compare a Review Gate with extraction
+
+![Pipeline with a synthetic draft, step selector and editing actions](assets/pipeline-draft-workspace.png)
+
+Choose a step in **Editing draft** or use the step selector above the
+properties. **Back to steps** returns to the ordered list. **Save and compare**
+writes pending edits before generating the diff. After saving, verify the
+draft revision in the action bar. Resolve a conflict by recording your edits
+and refreshing the draft before reapplying them.
+
+A Review Gate compares the exact selected form version with declared fields
+from enabled upstream extraction and CSV lookup steps. Expand **Compare saved
+form draft** to inspect a separate candidate. A missing table or column is
+advisory. Unknown outputs need manual checking. Server validation and existing
+publication rules still apply.
+
+From any step, check the difference count in the action bar. Choose
+**View step** for the affected gate. A missing table with four missing
+columns counts as five differences. A successful validation can still show
+these differences. If coverage is unknown, check the version and retry
+before relying on the comparison.
+
+The publication dialog starts with the summary. Check each gate's form
+name, stable key and version. Expand **Technical changes** to inspect the
+full diff. Cancel to edit the draft or choose another version.
+
+Use **Open in Review Forms** to edit the shared form separately. Save the
+pipeline first if you want to reuse its changes. Publish the form, then
+**Return to pipeline**, select the exact version, validate and check the
+pipeline publication summary. Other gates and earlier assignments keep their
+versions. Check version history before retrying an interrupted publication.
+
 ## Release a tested version
 
 1. **Save the draft.** Use **Save Draft** for task changes. After editing the pipeline name or description, leave the field and wait for the save message.
-2. **Check the settings.** Click **Validate**. It saves pending edits before checking them. Resolve blocking findings and read the warnings.
+2. **Check the settings.** Click **Validate** or **Save and validate**. The latter saves pending edits before checking them. Resolve blocking findings and read the warnings.
 3. **Publish.** Use **Diff** to inspect changes against a published version when available. Click **Publish**, confirm **Publish version** and record the version number. If you changed a review form, publish and activate it first and choose its version in **Review Gate** before publishing the pipeline.
 4. **Make a controlled upload possible.** For a new pipeline, click **Activate for uploads** in the agreed test window. Keep routine watch folders paused.
 5. **Run a sample.** Choose the published version on **Upload & Process**. Check its pages, review decisions and actual files against the expected outcome.

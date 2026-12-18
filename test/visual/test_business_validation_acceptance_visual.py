@@ -222,7 +222,8 @@ def test_author_date_and_typed_conditional_rules_publish_and_reopen(
             page.get_by_label('Rule 6: Required fields', exact=True).select_option(['/po_number', '/invoice_number'])
             page.get_by_label('Rule 6: Severity', exact=True).select_option('blocking')
             with page.expect_response(lambda response: response.url.endswith('/publish')) as published:
-                page.get_by_role('button', name='Publish', exact=True).click()
+                page.locator("#schema-duplicate-button").click()
+                page.get_by_role("button", name="Publish form version", exact=True).click()
             assert published.value.status == 200
             page.reload()
             expect(page.get_by_label('Rule 5: Allow same day', exact=True)).not_to_be_checked()

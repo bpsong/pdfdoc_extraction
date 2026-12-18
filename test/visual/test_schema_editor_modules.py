@@ -126,10 +126,10 @@ def test_schema_entry_loads_all_modules_with_matching_asset_version() -> None:
     template = (ROOT / "web/templates/schema_editor.html").read_text(encoding="utf-8")
     entry = (MODULE_ROOT / "index.js").read_text(encoding="utf-8")
     controller = (ROOT / "web/static/js/schema-editor/controller.js").read_text(encoding="utf-8")
-    assert "/static/js/schema-editor/index.js?v=generic-rules-1" in template
-    assert 'import "./controller.js?v=generic-rules-1"' in entry
-    assert controller.count("?v=generic-rules-1") == 4
-    assert './business-rules.js?v=generic-rules-1' in controller
+    assert "/static/js/schema-editor/index.js?v=admin-6a" in template
+    assert 'import "./controller.js?v=admin-6a"' in entry
+    assert controller.count("?v=admin-6a") == 8
+    assert './business-rules.js?v=admin-6a' in controller
     assert "fetch(" not in controller
     assert "window.DocFlow.apiGet(" not in controller
     assert "window.DocFlow.apiPost(" not in controller

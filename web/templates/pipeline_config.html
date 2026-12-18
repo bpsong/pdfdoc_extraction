@@ -1,17 +1,20 @@
 {% extends "app_base.html" %}
 
+{% block head %}
+<link href="/static/css/admin-editors.css?v=admin-6a" rel="stylesheet" />
+{% endblock %}
+
 {% block header_actions %}
 <button class="btn btn-outline btn-sm" id="pipeline-import-button" type="button">Import</button>
 <button class="btn btn-outline btn-sm" id="pipeline-export-button" type="button" disabled>Export</button>
 <button class="btn btn-outline btn-sm" id="pipeline-refresh-button" type="button">Refresh</button>
-<button class="btn btn-primary btn-sm" id="pipeline-publish-button" type="button" disabled title="Save and validate the draft before publishing">Publish</button>
 {% endblock %}
 
 {% block content %}
 <div class="pipeline-config-workspace" id="pipeline-config-workspace">
     <section class="admin-panel pipeline-template-panel" aria-labelledby="pipeline-template-heading">
         <div class="p-4">
-            <div class="grid gap-3 lg:grid-cols-[minmax(14rem,1fr)_2fr_auto]">
+            <div class="pipeline-metadata-grid">
                 <label class="form-control">
                     <span class="label-text" id="pipeline-template-heading">Pipeline template</span>
                     <select id="pipeline-template-select" class="select select-bordered select-sm">
@@ -23,7 +26,7 @@
                     <label class="form-control"><span class="label-text">Document type</span><input id="pipeline-template-document-type" class="input input-bordered input-sm"></label>
                     <label class="form-control sm:col-span-2"><span class="label-text">Description</span><input id="pipeline-template-description" class="input input-bordered input-sm"></label>
                 </div>
-                <div class="flex flex-wrap content-end gap-2">
+                <div class="flex flex-wrap items-end gap-2">
                     <button id="pipeline-template-create" class="btn btn-outline btn-sm" type="button">New</button>
                     <button id="pipeline-template-clone" class="btn btn-outline btn-sm" type="button" disabled>Clone</button>
                     <label class="form-control min-w-36">
@@ -50,6 +53,18 @@
             </div>
         </div>
     </section>
+    <div class="editor-bar">
+        <div class="pipeline-identity">
+            <div id="pipeline-state" role="status"></div>
+            <div id="pipeline-form-notice" hidden></div>
+        </div>
+        <div class="admin-panel-actions">
+            <button class="btn btn-outline btn-sm" id="pipeline-save-draft-button" type="button">Save Draft</button>
+            <button class="btn btn-outline btn-sm" id="pipeline-validate-button" type="button">Validate</button>
+            <button class="btn btn-outline btn-sm" id="pipeline-diff-button" type="button">Diff</button>
+            <button class="btn btn-primary btn-sm" id="pipeline-publish-button" type="button" disabled title="Save and validate the draft before publishing">Publish</button>
+        </div>
+    </div>
     <section class="admin-panel pipeline-guide-panel">
         <div class="p-4">
             <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -83,8 +98,6 @@
             </div>
             <div class="admin-panel-actions">
                 <button class="btn btn-outline btn-sm" id="pipeline-reset-button" type="button" title="Discard draft edits and restore the latest published version. This does not change pipeline availability.">Reset draft to published version</button>
-                <button class="btn btn-outline btn-sm" id="pipeline-save-draft-button" type="button">Save Draft</button>
-                <button class="btn btn-outline btn-sm" id="pipeline-validate-button" type="button">Validate</button>
             </div>
         </div>
         <div class="pipeline-add-row">
@@ -99,12 +112,17 @@
     </section>
 
     <section class="admin-panel pipeline-editor-panel">
+        <div class="step-jump">
+            <select id="pipeline-step-jump" aria-label="Edit draft step" class="select select-bordered select-sm"></select>
+            <a class="link" href="#pipeline-draft-summary">Back to steps</a>
+        </div>
         <div class="admin-panel-header">
             <div class="admin-panel-heading">
                 <h2 class="admin-panel-title" id="pipeline-editor-title">Step Parameters</h2>
                 <p class="admin-panel-subtitle" id="pipeline-editor-subtitle">Select a draft step</p>
             </div>
         </div>
+        <div id="gate-advisories" class="editor-tool" tabindex="-1" hidden></div>
         <div class="card-body p-4 pipeline-editor-body" id="pipeline-editor-body">
             <div class="empty-panel">No step selected</div>
         </div>
@@ -124,10 +142,9 @@
             <div class="admin-panel-heading">
                 <h2 class="admin-panel-title">Validation</h2>
                 <p class="admin-panel-subtitle" id="pipeline-validation-summary">Not validated</p>
+                <p id="pipeline-validation-coverage" role="status" hidden></p>
             </div>
-            <div class="admin-panel-actions">
-                <button class="btn btn-outline btn-sm" id="pipeline-diff-button" type="button">Diff</button>
-            </div>
+
         </div>
         <div class="pipeline-validation-results" id="pipeline-validation-results">
             <div class="empty-panel">No validation run</div>
@@ -199,7 +216,13 @@
     aria-describedby="pipeline-publish-dialog-description"
 >
     <form id="pipeline-publish-form" class="w-full max-w-lg rounded-box border border-base-300 bg-base-100 p-6 shadow-lg">
-        <h2 id="pipeline-publish-dialog-title" class="text-lg font-semibold">Publish immutable pipeline version?</h2>
+        <h2 id="pipeline-publish-dialog-title" class="text-lg font-semibold" tabindex="-1">Publish immutable pipeline version?</h2>
+        <p id="pipeline-publish-coverage" role="status" hidden></p>
+        <div id="pipeline-changes" class="text-sm" role="status"></div>
+        <details id="pipeline-technical-changes">
+            <summary>Technical changes</summary>
+            <pre id="pipeline-technical-diff"></pre>
+        </details>
         <p id="pipeline-publish-dialog-description" class="mt-2 text-sm text-base-content/70">
             Publishing creates a new immutable version. Existing batches keep their assigned version.
         </p>
@@ -213,5 +236,5 @@
 
 {% block scripts %}
 <script src="/static/js/versioned_admin_view_models.js?v=1" defer></script>
-<script type="module" src="/static/js/pipeline-config/index.js?v=liteparse-backend-3"></script>
+<script type="module" src="/static/js/pipeline-config/index.js?v=admin-6a"></script>
 {% endblock %}

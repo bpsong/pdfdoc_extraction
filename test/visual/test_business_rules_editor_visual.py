@@ -89,12 +89,14 @@ def test_conditional_enum_choice_feedback_and_publication(
             equals.fill('Rejected')
             expect(equals).to_have_attribute('aria-invalid', 'true')
             expect(page.get_by_role('button', name='Save draft', exact=True)).to_be_disabled()
-            page.get_by_role('button', name='Publish', exact=True).click()
+            page.locator("#schema-duplicate-button").click()
+            expect(page.locator("#form-confirm")).not_to_be_visible()
             expect(page.locator('#schema-version-history')).to_contain_text('No published versions')
             equals.fill('Approved')
             expect(equals).not_to_have_attribute('aria-invalid', 'true')
             with page.expect_response(lambda response: response.url.endswith('/publish')) as published:
-                page.get_by_role('button', name='Publish', exact=True).click()
+                page.locator("#schema-duplicate-button").click()
+                page.get_by_role("button", name="Publish form version", exact=True).click()
             assert published.value.status == 200
             page.reload()
             expect(equals).to_have_value('Approved')
@@ -144,7 +146,8 @@ def test_author_repair_publish_reload_and_mobile_rules(
             expect(tolerance).to_have_attribute("aria-invalid", "true")
             expect(page.get_by_role("button", name="Save draft", exact=True)).to_be_disabled()
             # Publish must not silently publish the older saved draft when local edits are invalid.
-            page.get_by_role("button", name="Publish", exact=True).click()
+            page.locator("#schema-duplicate-button").click()
+            expect(page.locator("#form-confirm")).not_to_be_visible()
             expect(page.locator("#schema-version-history")).to_contain_text("No published versions")
             tolerance.fill("0.02")
             page.locator("#schema-business-title").scroll_into_view_if_needed()
@@ -156,7 +159,8 @@ def test_author_repair_publish_reload_and_mobile_rules(
             assert saved.value.status == 200
             expect(page.locator("#schema-draft-revision")).to_have_text("Draft revision 2")
             with page.expect_response(lambda response: response.url.endswith("/publish")) as published:
-                page.get_by_role("button", name="Publish", exact=True).click()
+                page.locator("#schema-duplicate-button").click()
+                page.get_by_role("button", name="Publish form version", exact=True).click()
             assert published.value.status == 200
             expect(page.locator("#schema-version-history")).to_contain_text("Version 1")
             page.reload()
@@ -169,7 +173,8 @@ def test_author_repair_publish_reload_and_mobile_rules(
             # The backend's bounded decimal format is stricter than a finite JS number.
             tolerance.fill("1e100")
             with page.expect_response(lambda response: response.url.endswith("/publish")) as rejected:
-                page.get_by_role("button", name="Publish", exact=True).click()
+                page.locator("#schema-duplicate-button").click()
+                page.get_by_role("button", name="Publish form version", exact=True).click()
             assert rejected.value.status == 422
             expect(tolerance).to_have_attribute("aria-invalid", "true")
             expect(page.locator("#schema-error")).to_contain_text("Publication blocked")

@@ -85,7 +85,7 @@ def test_production_extract_field_types_are_complete_and_ordered() -> None:
         '{ value: "List[float]", label: "List of numbers" }',
         '{ value: "List[bool]", label: "List of yes / no" }',
         '{ value: "Dict[str, Any]", label: "Object with defined fields" }',
-        '{ value: "List[Any]", label: "List of objects" }',
+        '{ value: "List[Any]", label: "Table (list of objects)" }',
     ]
 
     option_positions = [source.index(option) for option in expected_options]
