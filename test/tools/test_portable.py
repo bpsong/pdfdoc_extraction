@@ -8,7 +8,7 @@ import bcrypt
 import pytest
 import yaml
 
-from modules.config_manager import ConfigManager
+from modules.config_manager import ConfigManager, ConfigurationError
 from modules.db.connection import managed_connect
 from modules.db.repositories import UserRepository
 from modules.services.ingress_binding_service import IngressBindingService
@@ -83,3 +83,10 @@ def test_environment_key_is_opt_in(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     settings["pipeline_secrets"] = {ALIAS: "explicit"}
     config_path.write_text(yaml.safe_dump(settings), encoding="utf-8")
     assert ConfigManager(config_path).get("pipeline_secrets")[ALIAS] == "explicit"
+    settings["pipeline_secrets"] = None
+    config_path.write_text(yaml.safe_dump(settings), encoding="utf-8")
+    assert ConfigManager(config_path).get("pipeline_secrets")[ALIAS] == "synthetic-placeholder"
+    settings["pipeline_secrets"] = []
+    config_path.write_text(yaml.safe_dump(settings), encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="Invalid pipeline secret aliases"):
+        ConfigManager(config_path)

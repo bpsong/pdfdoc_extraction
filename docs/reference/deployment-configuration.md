@@ -80,7 +80,9 @@ and values to 16 KiB per part. Exceeding a header limit returns HTTP 413.
   number. The default is 5 seconds and portable setup specifies 2.
 - **use_llamacloud_environment** defaults to `false`. When explicitly `true`,
   a nonblank `LLAMA_CLOUD_API_KEY` supplies the `llamacloud-primary` alias
-  unless YAML defines it. Portable setup enables this option. Ordinary EXE
+  unless YAML defines it. For this lookup, an omitted or null
+  `pipeline_secrets` setting means no aliases have been defined.
+  Portable setup enables this option. Ordinary EXE
   launches prefer the inherited variable over the saved Windows key.
 - **pipeline_secrets:** Maps administrator-visible aliases to deployment-owned
   provider credentials. Pipeline drafts store only `$secret` aliases, never

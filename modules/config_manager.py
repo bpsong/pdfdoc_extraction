@@ -137,7 +137,10 @@ class ConfigManager:
         if values.get("use_llamacloud_environment") is True:
             key = os.environ.get("LLAMA_CLOUD_API_KEY", "").strip()
             if key:
-                aliases = values.setdefault("pipeline_secrets", {})
+                aliases = values.get("pipeline_secrets")
+                if aliases is None:
+                    aliases = {}
+                    values["pipeline_secrets"] = aliases
                 if not isinstance(aliases, dict):
                     self._fail("Invalid pipeline secret aliases.")
                 aliases.setdefault("llamacloud-primary", key)
