@@ -9,7 +9,7 @@ export function pointerParts(pointer) {
         ? pointer.slice(1).split('/').map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~')) : [];
 }
 
-function valueSignature(value) {
+export function valueSignature(value) {
     return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
         ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item);
 }

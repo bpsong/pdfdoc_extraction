@@ -10,12 +10,12 @@ Record or bookmark the batch address if you need to return later.
 
 To find recent work:
 
-1. Open **Reports** and find **Recent Batches**.
+1. Open **Batches & Reports** and find **Recent Batches**.
 2. Find a source filename in the **Batch** column. Multi-file batches show one
    representative source PDF. Use the submission time, source and batch ID to
    distinguish repeated filenames.
-3. Click the filename to open that batch in processing. Click **Batch details**
-   to inspect its documents and task history from Reports.
+3. Click the filename to open that batch in processing. Click **Task history**
+   to inspect its documents and task history from Batches & Reports.
 
 **Recent Batches** uses the same pipeline steps as the processing dashboard
 to calculate progress. The percentage measures steps completed, with partial
@@ -23,12 +23,12 @@ credit for a running or paused step. Check the status for reviews or failures.
 For example, **Awaiting review · 45%** means someone must review the document
 before the remaining steps can run.
 
-Reports refreshes every five seconds while a listed batch is active and once
+Batches & Reports refreshes every five seconds while a listed batch is active and once
 a minute when all listed batches are finished. Updates pause while the browser
 tab is hidden. Check **Last updated** or click **Refresh** for an immediate
-update. Reopen **Batch details** for a fresh snapshot of task history.
+update. Reopen **Task history** for a fresh snapshot of task history.
 
-Reports also summarises document statuses, submission sources, review activity,
+Batches & Reports also summarises document statuses, submission sources, review activity,
 completed/failed totals and average processing time. Check the required output
 separately. If older work is absent, give your administrator the batch ID.
 
@@ -43,7 +43,22 @@ not restart processing.
 
 Read across the document row from Status to Action. Here the document is Completed and Extraction is available.
 
+From split or extraction results, use **Back to batch** when the batch is known. **Back to Batches & Reports** also works when you opened a direct link without a batch.
+
 ## Decide what needs attention
+
+Start with the summary above the pipeline. It separates documents currently
+marked **Failed** from earlier failed attempts. **Open Review Queue** takes
+you to the queue. Match the filename and check ownership before claiming it.
+A failed document can show **100%** because processing has stopped. Read the
+outcome beside the percentage. **No current step** and **No step history
+available** on a completed historical row mean there is no active work or
+recorded step history to show.
+
+The bell counts failure alerts across batches. **Clear failure alerts for
+everyone** resets the indicator for both accounts, including other sessions
+when they refresh. The failure records remain available in **Failures**.
+Clearing does not retry processing. Later failures can raise new alerts.
 
 | Status or step state | Meaning and next action |
 | --- | --- |
@@ -70,8 +85,9 @@ or a reliable time remaining. Long scans, larger documents, local model loading
 and tables can take longer. Ask your administrator for the normal range for this pipeline;
 report an unchanged step beyond that range with its time and document identifier.
 
-**View failure details** or **Open Failure** can remain available because an
-earlier failed attempt is recorded. Compare that evidence with the document's
+**View failure details** can remain available for an earlier failed attempt.
+**Open Failure** in a queue row identifies a document currently marked
+**Failed**. Compare the evidence with the document's
 current status and latest task history before deciding to resubmit.
 
 ## Check documents created by splitting
@@ -79,16 +95,22 @@ current status and latest task history before deciding to resubmit.
 From the batch dashboard click **View Split Results** when offered (or its
 **Split** action). Find the source PDF and inspect each child row's page range,
 category and status. Click **Extraction** for the individual child. A source
-row's **View Extraction** can open a child rather than the whole original;
-check the filename and pages after opening it.
+row's **View Extraction** identifies its target beneath the link. Check the
+filename or page range before opening it. **Download All** is unavailable on
+this screen.
 
+**Split succeeded** means the source was divided. The batch counts each child
+that needs review or has failed once, without counting the source again.
+If all children fail, the **Uploaded** stage still lists the source and
+counts the failures against the split documents.
 Each child continues separately and may need its own review. One can finish
-while another is waiting or failed. The original's status reflects that wider
-outcome; finishing the split decision does not finish all children.
+while another is waiting or failed. **Split succeeded** describes only the
+split operation. A child without a recorded failure may still need review.
 
 | Split Results display | How to read it |
 | --- | --- |
-| **Documents Created**, **Successful Children**, **Failed Children** | Counts of generated child documents/outcomes, not a count of PDFs you originally submitted. |
+| **Documents Created** | Total child documents generated. |
+| **Children without a recorded failure** and **failed children** | The two counts divide generated children by failure status. Check the rows for outstanding work. |
 | **originals continued** | Original PDFs that continued as one document rather than producing children. |
 | **No split needed — processing the original document** | The splitter identified a single document; follow the original's remaining extraction/review. |
 | **Single-page PDF / Operator chose not to split** | The manual step continued the original without creating children. |

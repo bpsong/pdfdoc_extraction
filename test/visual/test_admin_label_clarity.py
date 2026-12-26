@@ -19,10 +19,10 @@ def test_validation_results_name_the_checked_target() -> None:
     template = (ROOT / "web/templates/config_validation.html").read_text(encoding="utf-8")
     source = (ROOT / "web/static/js/config-validation/view.js").read_text(encoding="utf-8")
 
-    assert "Selected target" in template
+    assert "Check global pipeline configuration" in template
     assert "Check config.yaml" in template
-    assert "Target: ${state.target}" in source
-    assert "${state.target}: ${summary.errors > 0 ? \"blocked\" : \"ready\"}" in source
+    assert 'href="/app/admin/pipeline"' in template
+    assert 'getElementById("validation-source-label").textContent = state.target' in source
 
 
 def test_reports_explain_batch_actions_and_review_state() -> None:

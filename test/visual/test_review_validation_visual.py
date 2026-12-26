@@ -69,7 +69,7 @@ def login_review(page: Page, app: dict[str, Any], *, operator: bool = False) -> 
     if operator:
         page.locator('select[name="username"]').select_option('operator')
     page.locator('input[name="password"]').fill('OperatorPass1!' if operator else 'AdminPassword1!')
-    page.get_by_role('button', name='Login', exact=True).click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     page.wait_for_url('**/app/upload')
     page.goto(f"{app['base']}/app/review/{app['review']}")
     expect(page.locator('#review-document-title')).to_have_text('synthetic-invoice.pdf')
@@ -92,7 +92,15 @@ def test_review_header_fits_when_scrollbar_reserves_viewport_space(validation_ap
             widths = page.evaluate('({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})')
             assert widths['client'] < 390
             assert widths['scroll'] <= widths['client']
-            page.locator('input[data-field-path="items.0.line_total"]').fill('30')
+            page.set_viewport_size({'width': 683, 'height': 384})
+            amount = page.locator('input[data-field-path="items.0.line_total"]')
+            amount.fill('30')
+            amount.evaluate("e => e.scrollIntoView({block: 'center'})")
+            assert amount.evaluate("""e => {
+                const rect = e.getBoundingClientRect();
+                return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === e;
+            }""")
+            page.set_viewport_size({'width': 390, 'height': 844})
             with page.expect_response(lambda response: response.url.endswith('/complete')) as accepted:
                 page.locator('#review-complete-button').click()
             assert accepted.value.status == 200
@@ -230,13 +238,14 @@ def test_multiple_rules_stale_async_rows_blocking_warning_drafts_and_mobile(
             expect(page.locator('#review-complete-button')).to_be_disabled()
             quantity.fill('4')
             saved_responses[0][0].fulfill(json=saved_responses[0][1])
-            page.get_by_text('Draft saved', exact=True).wait_for()
+            expect(page.locator('#review-draft-status')).to_have_text('Unsaved changes')
             expect(quantity).to_have_value('4')
             expect(status).to_contain_text('revalidation needed')
             page.unroute('**/draft', hold_save)
             quantity.fill('3')
             with page.expect_response(lambda response: response.url.endswith('/draft')):
                 page.locator('#review-save-button').click()
+            expect(page.locator('#review-draft-status')).to_have_text('Draft saved')
             page.reload()
             expect(amount).to_have_value('31')
             expect(summary).to_contain_text('2 failed')

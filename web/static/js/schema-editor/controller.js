@@ -1,12 +1,12 @@
-import { createSchemaModel, emptySchema } from "./model.js?v=admin-6a";
-import { createSchemaEditorApi } from "./api.js?v=admin-6a";
-import { createSchemaEditorView } from "./view.js?v=admin-6a";
-import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker } from "./business-rules.js?v=admin-6a";
+import { createSchemaModel, emptySchema } from "./model.js?v=recovery-1";
+import { createSchemaEditorApi } from "./api.js?v=recovery-1";
+import { createSchemaEditorView } from "./view.js?v=recovery-1";
+import { createBusinessRulesModel, renderBusinessRules, renderBusinessRulePicker } from "./business-rules.js?v=recovery-1";
 
-import { createReuse } from "./reuse.js?v=admin-6a";
-import { createPreview } from "./preview.js?v=admin-6a";
-import { publishOnce, validationRevisionChanged } from "../admin-publication.js?v=admin-6a";
-import { editorContext, visitEditor } from "../admin-editor-navigation.js?v=admin-6a";
+import { createReuse } from "./reuse.js?v=recovery-1";
+import { createPreview } from "./preview.js?v=recovery-1";
+import { publishOnce, validationRevisionChanged } from "../admin-publication.js?v=recovery-1";
+import { editorContext, visitEditor } from "../admin-editor-navigation.js?v=recovery-1";
 
 (function () {
     "use strict";
@@ -375,7 +375,7 @@ import { editorContext, visitEditor } from "../admin-editor-navigation.js?v=admi
         reuse.compare();
         preview.render();
         formState.textContent = currentId
-            ? `r${currentRevision} · ${validationState === "invalid" ? "Check findings" : dirty ? "Unsaved" : validationState === "valid" ? "Validated" : "Saved"}`
+            ? `Draft r${currentRevision} · ${validationState === "invalid" ? "Check findings" : dirty ? "Unsaved" : validationState === "valid" ? "Validated" : "Saved"}`
             : "Select or create a review form";
         const changed = JSON.stringify(fieldOrder(draft.fields)) !== JSON.stringify(savedOrder);
         document.getElementById("schema-order").textContent = reordered || changed
@@ -425,7 +425,7 @@ import { editorContext, visitEditor } from "../admin-editor-navigation.js?v=admi
         descriptionInput.value = draft.description || payload.template.description || "";
         detailHash.dataset.hash = payload.draft.content_hash || "";
         statusSelect.value = payload.template.status || "inactive";
-        setBox(warningBox, currentVersions.length ? "Publishing this draft creates a new immutable version. Existing pipelines keep their exact schema version." : "Publish this draft before activating it or selecting it in a pipeline.");
+        setBox(warningBox, currentVersions.length ? "Publishing this draft creates a new immutable version. Existing pipelines keep their selected review form version." : "Publish this draft before activating it or selecting it in a pipeline.");
         dirty = false;
         pendingFindings = [];
         localFindings = [];

@@ -67,7 +67,7 @@ def login(page: Page, url: str, user: str) -> None:
     page.goto(url + '/login')
     page.locator('select[name="username"]').select_option(user)
     page.locator('input[name="password"]').fill('AdminPassword1!' if user == 'admin' else 'OperatorPass1!')
-    page.get_by_role('button', name='Login', exact=True).click()
+    page.get_by_role('button', name='Sign in', exact=True).click()
     page.wait_for_url('**/app/upload')
 
 

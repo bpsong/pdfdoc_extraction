@@ -1,6 +1,6 @@
 # Archive pipelines and clean processing history
 
-Sign in as **admin** and open **Pipeline**. Archiving stops future use of a
+Sign in as **admin** and open **Pipelines**. Archiving stops future use of a
 pipeline while retaining its history and files. **Clean up processing data**
 removes eligible finished history while retaining physical files. The actions
 are independent: an active, inactive or archived pipeline can have history
@@ -12,7 +12,7 @@ maintenance belongs with [IT support](../it-support/backup-and-restore.md).
 
 ## Find a pipeline or change its name
 
-1. Click **Pipeline** in the left menu.
+1. Click **Pipelines** in the left menu.
 2. At the top of the page, open the **Pipeline template** dropdown and choose
    the pipeline. Wait for its name and task list to finish loading.
 3. If the pipeline is missing, tick **Show archived** beneath the pipeline
@@ -33,7 +33,7 @@ and task settings cannot be edited.
 > can still finish, and its history remains available unless you clean it up
 > separately.
 
-1. Open **Pipeline** and choose the pipeline in **Pipeline template**.
+1. Open **Pipelines** and choose the pipeline in **Pipeline template**.
 2. If you have unsaved task changes, click **Save Draft** in **Editing draft**.
    To discard only your unsaved changes instead, click **Refresh** at the top
    and accept the discard confirmation. **Reset draft to published version**
@@ -42,11 +42,11 @@ and task settings cannot be edited.
 3. In **Availability status**, choose **Inactive**. Wait for the save message
    and check that the dropdown shows **Inactive**. This stops new intake;
    existing work continues. You do not need to click Publish.
-4. Click **Archive pipeline** beneath the pipeline details. A confirmation
+4. Open **Pipeline maintenance** and click **Archive pipeline**. A confirmation
    window opens with the pipeline name, retained history, and linked watch folders.
 5. Read any red messages. If enabled watch folders are listed, click **Cancel**,
    follow [Pause linked watch folders](#pause-linked-watch-folders), then return
-   to **Pipeline**, choose the same pipeline, and click **Archive pipeline** again.
+   to **Pipelines**, choose the same pipeline, and click **Archive pipeline** again.
 6. Check the pipeline name and the consequences in the window. Click
    **Archive pipeline** inside the window to confirm, or **Cancel** to leave
    the pipeline unchanged. You do not need to type its name for archiving.
@@ -54,7 +54,7 @@ and task settings cannot be edited.
    **Archived** and **Show archived** is ticked. The selected pipeline stays
    visible, but its editing controls are disabled.
 
-To find it on a later visit, open **Pipeline**, tick **Show archived**, and choose
+To find it on a later visit, open **Pipelines**, tick **Show archived**, and choose
 it from **Pipeline template**. Untick **Show archived** to hide archived entries
 again. If a message says the list could not refresh after a successful archive,
 click **Refresh**; the pipeline has already been archived.
@@ -70,7 +70,7 @@ Pausing is the simplest option when you want a folder to stop sending new files
 to the pipeline. Files already accepted for processing continue. Files waiting
 in the folder stay there.
 
-1. Click **Watch folders** in the left menu.
+1. Click **Watch Folders** in the left menu.
 2. In **Search folders or pipelines**, enter the pipeline name or a folder path
    shown in the archive window. Leave the status filter on **All statuses** so
    you can see both enabled and paused folders.
@@ -79,7 +79,7 @@ in the folder stay there.
 5. In **Confirm change**, read the message and click **Confirm**.
 6. Check that the row's status changes to **paused** and its action becomes
    **Resume**. Repeat for every enabled folder using this pipeline.
-7. Return to **Pipeline**, choose the pipeline, and retry **Archive pipeline**.
+7. Return to **Pipelines**, choose the pipeline, and retry **Archive pipeline**.
 
 A paused folder keeps its pipeline settings, and its path remains reserved in
 DocFlow. If you want a different outcome, use these alternatives:
@@ -96,10 +96,10 @@ These actions do not delete the folder or its PDFs.
 
 > **Before deleting history.** Save any records you still need and arrange a backup with IT support. Deletion is permanent. The preview shows which finished batches qualify. Files on disk stay in place.
 
-1. Click **Pipeline** in the left menu.
+1. Click **Pipelines** in the left menu.
 2. Choose the pipeline in **Pipeline template**. For an archived pipeline, tick
    **Show archived** first. Check the **Name** field to confirm your selection.
-3. Click **Clean up processing data** beneath the pipeline details.
+3. Open **Pipeline maintenance** and click **Clean up processing data**.
 4. In **Finished before (UTC, exclusive)**, choose a date using the date field.
    Choose today or an earlier date; future dates are not accepted.
    Only batches whose processing activity finished before that date can qualify.
@@ -123,8 +123,8 @@ These actions do not delete the folder or its PDFs.
 10. Check for **Processing data cleaned up** and review the deleted counts.
     **Files deleted: 0** confirms that files on disk were left in place. Click
     **Done** to close the window.
-11. Open **Reports** from the left menu to check the remaining history. Deleted
-    batches no longer appear. Open **Audit Log** to inspect the recorded admin
+11. Open **Batches & Reports** from the left menu to check the remaining history. Deleted
+    batches no longer appear. Open **Admin Audit Log** to inspect the recorded admin
     cleanup event if needed.
 
 ### Understand the excluded batches
@@ -165,7 +165,7 @@ Cleanup removes the selected batches' processing records: document history,
 processing steps, extraction results, completed reviews, split decisions, CSV
 lookup revisions and candidate evidence, and the app's links to their files.
 
-Deleted history disappears from **Reports**, batch/document pages, review pages,
+Deleted history disappears from **Batches & Reports**, batch/document pages, review pages,
 and processing timelines. Application PDF/artifact links for removed records
 stop resolving. Cleanup cannot be undone in the app; recovery requires an
 appropriate database backup and a planned restore that accounts for newer work.
@@ -176,7 +176,7 @@ Cleanup retains:
 - Watch-folder settings and health information. Cleanup does not pause,
   disconnect, retire, or delete a watch-folder setting.
 - Original audit records, even when the processing history they describe has
-  been removed. A new event in **Audit Log** records the cleanup cutoff and
+  been removed. A new event in **Admin Audit Log** records the cleanup cutoff and
   record counts.
 - Physical source/split PDFs, archives, CSV/JSON exports, and other files.
   The result shows **Files deleted: 0**. Accepted web-upload PDFs stay on disk

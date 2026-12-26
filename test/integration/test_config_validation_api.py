@@ -161,6 +161,9 @@ def test_validation_endpoints_reject_invalid_payload_shape(tmp_path: Path, monke
 
     assert response.status_code == 400
     assert response.json()["detail"] == "payload.config must be an object"
+    for text in ("invalid: [", "- list"):
+        response = client.post("/api/config/validation", json={"yaml_text": text})
+        assert response.status_code == 400
 
 
 def test_post_config_validation_accepts_yaml_text_alias(tmp_path: Path, monkeypatch) -> None:

@@ -73,6 +73,7 @@ def _open(page: Page, visual_app: dict[str, str], data: dict[str, Any]) -> None:
     page.goto(f"{visual_app['base_url']}/app/admin/pipeline")
     page.locator("#pipeline-template-select").select_option(data["template_id"])
     expect(page.locator("#pipeline-template-name")).to_have_value("Cleanup visual pipeline")
+    page.locator("#pipeline-maintenance summary").click()
     expect(page.locator("#pipeline-cleanup-button")).to_be_enabled()
 
 

@@ -9,15 +9,17 @@
 {% block content %}
 <div class="app-workspace" id="review-queue-workspace" data-operator="{{ username|default('') }}">
     <p>Review documents that need attention. Completed reviews are available in History.</p>
-    <div class="flex items-center gap-2 flex-wrap" aria-label="Review views">
+    <div class="flex items-center gap-2 flex-wrap" role="group" aria-label="Review status">
+        <strong>Status</strong>
         <button class="btn btn-primary btn-sm review-filter" data-filter="active" type="button">Needs review <span id="review-count-active">0</span></button>
         <button class="btn btn-outline btn-sm review-filter" data-filter="completed" type="button">History <span id="review-count-completed">0</span></button>
     </div>
-    <div id="review-ownership" class="flex items-center gap-2 flex-wrap" aria-label="Ownership filters">
+    <div id="review-ownership" class="flex items-center gap-2 flex-wrap" role="group" aria-label="Ownership filters">
+        <strong>Ownership</strong>
         <button class="btn btn-outline btn-sm review-filter" data-filter="active" type="button">All active</button>
         <button class="btn btn-outline btn-sm review-filter" data-filter="unclaimed" type="button">Unclaimed <span id="review-count-unclaimed">0</span></button>
-        <button class="btn btn-outline btn-sm review-filter" data-filter="mine" type="button">Assigned to me <span id="review-count-mine">0</span></button>
-        <button class="btn btn-outline btn-sm review-filter" data-filter="others" type="button">Claimed by others <span id="review-count-others">0</span></button>
+        <button class="btn btn-outline btn-sm review-filter" data-filter="mine" type="button">Claimed by this account <span id="review-count-mine">0</span></button>
+        <button class="btn btn-outline btn-sm review-filter" data-filter="others" type="button">Claimed by other accounts <span id="review-count-others">0</span></button>
     </div>
     <div class="app-filter-bar">
         <select id="review-pipeline" class="select select-bordered select-sm" aria-label="Pipeline"><option value="">All pipelines</option></select>
@@ -29,6 +31,7 @@
             </svg>
             <input type="search" class="grow" id="review-search-input" placeholder="Search documents..." aria-label="Search documents" />
         </label>
+        <button class="btn btn-outline btn-sm" id="review-clear" type="button">Clear filters</button>
     </div>
 
     <section id="review-queue-region" class="app-table-region app-queue-table-region" role="region" aria-labelledby="review-queue-table-heading" aria-busy="true">
@@ -63,5 +66,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/review-queue/index.js?v=journey-lookup-1"></script>
+<script type="module" src="/static/js/review-queue/index.js?v=work-1"></script>
 {% endblock %}

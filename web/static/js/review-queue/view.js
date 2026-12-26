@@ -73,7 +73,9 @@ export function createView(deps) {
 
     function renderFilters() {
         document.querySelectorAll(".review-filter").forEach((button) => {
-            const active = button.dataset.filter === state.filter;
+            const active = button.closest("#review-ownership")
+                ? button.dataset.filter === state.filter
+                : button.dataset.filter === (state.filter === "completed" ? "completed" : "active");
             button.classList.toggle("btn-primary", active);
             button.classList.toggle("btn-outline", !active);
             button.setAttribute("aria-pressed", String(active));
@@ -99,30 +101,43 @@ export function createView(deps) {
         const body = document.getElementById("review-queue-body");
         const items = state.items;
         if (!items.length) {
-            body.innerHTML = '<tr><td colspan="6" class="text-center text-base-content/50 py-10">No review items</td></tr>';
+            const filtered = state.search || state.pipeline || !["active", "completed"].includes(state.filter);
+            const empty = state.filter === "completed" ? "No completed reviews yet." : "No documents need review.";
+            const selected = Array.from(document.querySelectorAll(".review-filter"))
+                .find(button => button.dataset.filter === state.filter);
+            const filters = [
+                selected?.firstChild.textContent.trim(),
+                state.pipeline && document.getElementById("review-pipeline").selectedOptions[0]?.textContent,
+                state.search && "document search",
+            ].filter(Boolean);
+            const message = filtered
+                ? `No matches for ${escapeHtml(filters.join(" · "))}. Choose Clear filters to see all outstanding work.`
+                : empty;
+            body.innerHTML = `<tr><td colspan="6" class="text-center py-10">${message}</td></tr>`;
             return;
         }
 
         body.innerHTML = items.map((item) => {
             const labels = item.review_field_labels || [];
-            const labelText = item.review_kind === "manual_split" ? "—" : labels.length ? labels.slice(0, 3).join(", ") : titleCase(item.reason);
+            const labelText = item.review_kind === "manual_split" ? "Choose split boundaries" : labels.length ? labels.slice(0, 3).join(", ") : titleCase(item.reason);
             const extra = labels.length > 3 ? ` +${labels.length - 3}` : "";
             const document = item.document || {};
             const createdAt = docFlow.formatDateTime(item.created_at);
             return `
-                <tr class="hover">
+                <tr class="hover" data-queue-item>
                     <td class="px-4 py-3">
                         <a class="font-medium text-primary" href="/app/review/${encodeURIComponent(item.id)}">${escapeHtml(documentLabel(item))}</a>${item.review_kind === "manual_split" ? ' <span class="badge badge-outline badge-sm">Manual split</span>' : ""}
-                        ${item.review_kind === "manual_split" ? `<div class="text-xs text-base-content/50">${escapeHtml(item.metadata?.page_count || "")} pages · Choose split boundaries</div>` : ""}
+                        ${item.review_kind === "manual_split" ? `<div class="text-xs text-base-content/50">${escapeHtml(item.metadata?.page_count || "")} pages</div>` : ""}
                         <div class="mt-1">${actionButtons(item)}</div>
                     </td>
-                    <td>${escapeHtml(item.pipeline_name || "Unassigned")}</td>
-                    <td class="max-w-sm">
+                    <td data-label="Pipeline">${escapeHtml(item.pipeline_name || "Unassigned")}</td>
+                    <td class="max-w-sm" data-label="Fields to check">
                         <span class="text-sm">${escapeHtml(labelText)}${escapeHtml(extra)}</span>
+                        ${item.reason && (labels.length || item.review_kind === "manual_split") ? `<div class="text-xs">${escapeHtml(titleCase(item.reason))}</div>` : ""}
                     </td>
-                    <td>${item.review_kind === "manual_split" ? '<span class="badge badge-ghost badge-sm">Manual task</span>' : confidenceBadge(item.lowest_confidence)}</td>
-                    <td>${escapeHtml(createdAt)}</td>
-                    <td>${statusBadge(item.status === "completed" ? "completed" : activeOwner(item) ? "in_review" : "pending")}<div class="text-xs">${escapeHtml(item.status === "completed" ? "" : activeOwner(item) ? `Claimed by ${activeOwner(item)}` : "Unclaimed")}</div></td>
+                    <td data-label="Review signal">${item.review_kind === "manual_split" ? '<span class="badge badge-ghost badge-sm">Manual task</span>' : confidenceBadge(item.lowest_confidence)}</td>
+                    <td data-label="Queued at">${escapeHtml(createdAt)}</td>
+                    <td data-label="Status">${statusBadge(item.status === "completed" ? "completed" : activeOwner(item) ? "in_review" : "pending")}<div class="text-xs">${escapeHtml(item.status === "completed" ? "" : activeOwner(item) ? `Claimed by ${activeOwner(item)}` : "Unclaimed")}</div></td>
                 </tr>
             `;
         }).join("");

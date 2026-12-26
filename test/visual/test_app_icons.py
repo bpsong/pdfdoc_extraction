@@ -32,4 +32,4 @@ def test_users_navigation_link_has_a_decorative_icon() -> None:
 
     assert '<svg class="w-4 h-4 shrink-0"' in users_link
     assert 'aria-hidden="true"' in users_link
-    assert "<span>Users</span>" in users_link
+    assert "<span>Account Passwords</span>" in users_link

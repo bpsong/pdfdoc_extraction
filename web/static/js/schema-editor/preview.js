@@ -1,4 +1,4 @@
-import { describe } from "../admin-field-comparison.js?v=admin-6a";
+import { describe } from "../admin-field-comparison.js?v=recovery-1";
 
 // Examples depend only on the declared structure, never a key or document type.
 function sample(field, index, longText = false) {
@@ -95,7 +95,7 @@ export function createPreview(api, target) {
             if (generation !== request) return;
             const label = version ? `Published v${version.version_number} · saved order`
                 : `Draft r${revision} · ${dirty ? "provisional order" : "saved order"}`;
-            status.textContent = `${label} · Synthetic examples only. No live review or validation.`;
+            status.textContent = `${label} · Synthetic examples only. This preview does not validate the form or change a live review.`;
             output.append(renderFields((version ? version.schema : draft).fields));
         } catch {
             if (generation === request) status.textContent = "Preview unavailable. Choose a version again.";

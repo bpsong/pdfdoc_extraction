@@ -1,7 +1,7 @@
 /** Manage provisional CSV lookup decisions and render their server evidence. */
 
-import { reviewPointer } from './validation.js?v=durable-review-1';
-import { scrollReviewTarget } from './validation-view.js?v=durable-review-1';
+import { reviewPointer } from './validation.js?v=recovery-1';
+import { scrollReviewTarget } from './validation-view.js?v=recovery-1';
 
 const MODES = {case_sensitive: "Case-sensitive text", case_insensitive: "Case-insensitive text", numeric: "Numeric"};
 const OUTCOMES = {matched: "Unique match", no_match: "No match", multiple_matches: "Multiple matches"};
@@ -313,6 +313,9 @@ export function createLookupReview(panel, state, model, revalidate) {
         revalidate();
     });
 
-    return { active, load, changed, request, start, accept, fail, canComplete, render,
+    const hasProposals = () => actions.size > 0 || adoptions.size > 0
+        || [...choices.values()].some(choice => choice.record || choice.reason);
+
+    return { active, load, changed, request, start, accept, fail, canComplete, render, hasProposals,
         canCheck: () => active() && canEdit() && !pending, pending: () => pending, focusStatus: () => status.focus() };
 }

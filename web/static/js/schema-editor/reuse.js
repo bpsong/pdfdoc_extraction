@@ -1,5 +1,5 @@
-import { createPipelineApi } from "../pipeline-config/api.js?v=admin-6a";
-import { isExtractor, compareFields, describe, addSelected } from "../admin-field-comparison.js?v=admin-6a";
+import { createPipelineApi } from "../pipeline-config/api.js?v=recovery-1";
+import { isExtractor, compareFields, describe, addSelected } from "../admin-field-comparison.js?v=recovery-1";
 
 /** Reads saved sources only. Applying edits never calls a write endpoint. */
 export function createReuse(forms, getTarget, replace, linkedPipeline) {

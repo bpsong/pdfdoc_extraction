@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=controller-modularization-7a';
-import { createApi } from './api.js?v=controller-modularization-7a';
+import { createView } from './view.js?v=work-1';
+import { createApi } from './api.js?v=work-1';
 (function () {
     "use strict";
 
@@ -28,7 +28,7 @@ import { createApi } from './api.js?v=controller-modularization-7a';
 
     const api = createApi(window.DocFlow);
     const { formatDateTime, shortText, jsonBlock, renderRows, renderPagination, renderDetail } = createView({ tableBody, countBadge, detailTitle, detailSubtitle, detailBody, sourceLink, state, docFlow: window.DocFlow, pdfRuntime: window.DocFlowPdfViewer });
-    async function openFailure(documentId) {
+    async function openFailure(documentId, focus = false) {
         if (!documentId) {
             return;
         }
@@ -39,6 +39,7 @@ import { createApi } from './api.js?v=controller-modularization-7a';
         try {
             const payload = await api.getDetail(documentId);
             renderDetail(payload || {});
+            if (focus) detailTitle.focus();
         } catch (error) {
             detailBody.innerHTML = `<div class="empty-panel text-error lg:col-span-2">${escapeHtml(error.message || "Unable to load failure")}</div>`;
             window.DocFlow.showToast(error.message || "Unable to load failure", "error");
@@ -77,7 +78,7 @@ import { createApi } from './api.js?v=controller-modularization-7a';
         if (!button) {
             return;
         }
-        openFailure(button.dataset.failureDocument);
+        openFailure(button.dataset.failureDocument, true);
     });
 
     workspace.addEventListener("click", (event) => {

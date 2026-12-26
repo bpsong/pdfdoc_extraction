@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=review-continuation-2';
-import { createApi } from './api.js?v=review-continuation-2';
+import { createView } from './view.js?v=stability-1';
+import { createApi } from './api.js?v=stability-1';
 import { createPollingController } from '../polling.js?v=frontend-hardening-8';
 (function () {
     "use strict";
@@ -25,7 +25,7 @@ import { createPollingController } from '../polling.js?v=frontend-hardening-8';
     let refreshInFlight = false;
     let polling = null;
     let previousProcessingSnapshot = null;
-    let previousFailureContent = null;
+    let notificationRequest = 0;
 
 
 
@@ -181,19 +181,24 @@ import { createPollingController } from '../polling.js?v=frontend-hardening-8';
         if (!clearFailureNotificationsButton || !window.DocFlow || !window.DocFlow.refreshFailureNotifications) {
             return;
         }
+        const request = ++notificationRequest;
         const payload = await window.DocFlow.refreshFailureNotifications({ force: true });
+        if (request !== notificationRequest) return;
         const count = Number(payload && payload.count ? payload.count : 0);
         clearFailureNotificationsButton.classList.toggle("hidden", count <= 0);
     }
 
     if (clearFailureNotificationsButton) {
         clearFailureNotificationsButton.addEventListener("click", async () => {
+            clearFailureNotificationsButton.disabled = true;
             try {
                 await api.clearFailureNotifications();
-                window.DocFlow.showToast("Error notification cleared", "success");
+                window.DocFlow.showToast("Failure alerts cleared for everyone", "success");
                 await updateFailureNotificationControl();
             } catch (error) {
-                window.DocFlow.showToast(error.message || "Unable to clear error notification", "error");
+                window.DocFlow.showToast(error.message || "Unable to clear failure alerts", "error");
+            } finally {
+                clearFailureNotificationsButton.disabled = false;
             }
         });
     }

@@ -13,8 +13,8 @@ def test_editor_cache_version_reaches_every_import() -> None:
     pending: list[Path] = []
     for name in ("pipeline_config", "schema_editor"):
         template = (ROOT / f"web/templates/{name}.html").read_text(encoding="utf-8")
-        assert 'href="/static/css/admin-editors.css?v=admin-6a"' in template
-        entry, = re.findall(r'type="module" src="/static/(.+?)\?v=admin-6a"', template)
+        assert 'href="/static/css/admin-editors.css?v=recovery-1"' in template
+        entry, = re.findall(r'type="module" src="/static/(.+?)\?v=recovery-1"', template)
         pending.append(assets / entry)
     seen: set[Path] = set()
     while pending:
@@ -25,7 +25,7 @@ def test_editor_cache_version_reaches_every_import() -> None:
         source = path.read_text(encoding="utf-8")
         for url in re.findall(r"""(?:from|import)\s+["'](\.[^"']+)["']""", source):
             relative, _, query = url.partition("?")
-            assert query == "v=admin-6a", (path.name, relative)
+            assert query == "v=recovery-1", (path.name, relative)
             pending.append(path.parent / relative)
     assert {"controller.js", "gate-advisories.js", "admin-field-comparison.js",
             "reuse.js", "task-editors.js"} <= {p.name for p in seen}
@@ -45,10 +45,10 @@ def test_failure_notifications_are_cached_between_page_navigations() -> None:
     assert "Date.now() - cached.cachedAt < FAILURE_NOTIFICATION_CACHE_TTL_MS" in app_source
     assert "writeFailureNotificationCache(count)" in app_source
     assert "refreshFailureNotifications({ force: true })" in processing_source
-    assert "app.js?v=review-status-vocabulary" in base_template
-    assert 'vendor.css?v=tailwind-3.4.17-daisyui-4.12.10-r3-lookup-1' in base_template
+    assert "app.js?v=safeguards-1" in base_template
+    assert 'vendor.css?v=tailwind-3.4.17-daisyui-4.12.10-governance-1' in base_template
     login = (ROOT / 'web/templates/login.html').read_text(encoding='utf-8')
-    assert 'vendor.css?v=tailwind-3.4.17-daisyui-4.12.10-r3-lookup-1' in login
+    assert 'vendor.css?v=tailwind-3.4.17-daisyui-4.12.10-governance-1' in login
 
 
 def test_admin_dashboard_renders_independent_requests_as_they_complete() -> None:
@@ -64,7 +64,7 @@ def test_admin_dashboard_renders_independent_requests_as_they_complete() -> None
     assert "Promise.allSettled([" in source
     assert "loadSummary()," in source
     assert "loadSettings()," in source
-    assert "admin-dashboard/index.js?v=journey-lookup-1" in template
+    assert "admin-dashboard/index.js?v=recovery-1" in template
 
 
 def test_named_schema_route_resolves_to_versioned_template_identity() -> None:
@@ -82,7 +82,7 @@ def test_named_schema_route_resolves_to_versioned_template_identity() -> None:
     assert "function initialSchemaName()" in source
     assert "schemaStem(rememberedName) === schemaStem(routeName)" in source
     assert "api.getTemplate(templateId)" in source
-    assert "schema-editor/index.js?v=admin-6a" in template
+    assert "schema-editor/index.js?v=recovery-1" in template
 
 
 def test_processing_review_and_upload_feedback_surfaces_are_present() -> None:

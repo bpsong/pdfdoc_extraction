@@ -20,7 +20,7 @@ from test.helpers_sqlite import TempConfig
 
 
 pytest.importorskip("playwright.sync_api")
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 SYNTHETIC_SECRET = "SYNTHETIC_CONFIG_SECRET_MUST_NOT_RENDER"
@@ -127,9 +127,14 @@ def test_validation_page_and_api_hide_secrets_from_admin_and_operator(validation
                 assert response.status == 200
                 assert SYNTHETIC_SECRET not in response.text()
                 page.goto(f"{validation_server}/app/settings/validation")
-                page.wait_for_function("document.querySelector('#validation-errors-count')?.textContent === '0'")
-                page.locator("#validation-raw-toggle").click()
-                assert page.locator("#validation-raw-json").is_visible()
+                expect(page.locator("#validation-errors-count")).to_have_text("0")
+                toggle = page.locator("#validation-raw-toggle")
+                toggle.press("Enter")
+                details = page.get_by_role("region", name="Raw validation details")
+                toggle.press("Tab")
+                expect(details).to_be_focused()
+                details.press("Shift+Tab")
+                expect(toggle).to_be_focused()
                 assert "[REDACTED]" in page.locator("#validation-raw-json").inner_text()
                 assert SYNTHETIC_SECRET not in page.locator("body").inner_text()
                 EVIDENCE_PATH.parent.mkdir(parents=True, exist_ok=True)

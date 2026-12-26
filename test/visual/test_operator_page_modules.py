@@ -24,7 +24,7 @@ def _run_module(path: str, expression: str) -> Any:
     """
     result = subprocess.run(
         ["node", "-e", script], cwd=ROOT, check=True,
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     return json.loads(result.stdout)
 
@@ -116,17 +116,17 @@ def test_watch_folder_transport_preserves_same_origin_and_csrf() -> None:
 def test_operator_entries_share_one_release_version() -> None:
     for template_name, folder, version in (
         ("upload_process", "upload-process", "pipeline-cleanup-1"),
-        ("processing_overview", "processing-overview", "review-continuation-2"),
-        ("reports", "reports", "reports-progress-1"),
-        ("failures", "failures", "controller-modularization-7a"),
-        ("review_queue", "review-queue", "journey-lookup-1"),
-        ("extraction_results", "extraction-results", "controller-modularization-7a"),
-        ("task_catalog", "task-catalog", "controller-modularization-7a"),
-        ("admin_dashboard", "admin-dashboard", "journey-lookup-1"),
-        ("admin_audit", "admin-audit", "controller-modularization-7a"),
-        ("config_validation", "config-validation", "controller-modularization-7a"),
-        ("split_results", "split-results", "manual-split-1"),
-        ("watch_folders", "watch-folders", "controller-modularization-7a"),
+        ("processing_overview", "processing-overview", "stability-1"),
+        ("reports", "reports", "work-1"),
+        ("failures", "failures", "work-1"),
+        ("review_queue", "review-queue", "work-1"),
+        ("extraction_results", "extraction-results", "work-1"),
+        ("task_catalog", "task-catalog", "checks-1"),
+        ("admin_dashboard", "admin-dashboard", "recovery-1"),
+        ("admin_audit", "admin-audit", "governance-1"),
+        ("config_validation", "config-validation", "stability-1"),
+        ("split_results", "split-results", "split-summary-1"),
+        ("watch_folders", "watch-folders", "editors-1"),
     ):
         template = (ROOT / "web/templates" / f"{template_name}.html").read_text(encoding="utf-8")
         entry = (ROOT / "web/static/js" / folder / "index.js").read_text(encoding="utf-8")
@@ -162,3 +162,105 @@ def test_split_results_links_original_and_escapes_classification() -> None:
     assert 'No extraction' not in result['single']
     assert 'No split needed' not in result['pending']
     assert result['continuing'] == '1 original continued'
+
+
+def test_processing_attention_and_step_history() -> None:
+    """Keep action, failure history and recorded progress independent."""
+    result = _run_module("processing-overview/view.js", """
+        const tableBody = {dataset: {}};
+        const failureNotice = {classList: {toggle() {}}};
+        const view = module.createView({tableBody, failureNotice,
+            docFlow: {statusBadgeClass: () => '', statusLabel: status => status}});
+        const docs = [
+            {id: 'one', status: 'failed', progress_percent: 100},
+            {id: 'two', status: 'review_required'},
+            {id: 'three', status: 'completed', task_runs: [{status: 'failed'}]},
+            {id: 'four', status: 'completed'},
+            {id: 'five', status: 'resuming', review_continuation_status: 'queued'},
+            {id: 'six', status: 'pending'},
+        ];
+        view.renderFailureNotice([{documents: docs}]);
+        return [failureNotice.innerHTML, ...docs.map(doc => {
+            view.renderRows([{documents: [doc]}]);
+            return tableBody.innerHTML;
+        })];
+    """)
+    notice, failed, review, recovered, completed, queued, pending = result
+    assert "1 currently failed" in notice and "1 awaiting review" in notice
+    assert "Earlier failures" in notice and "document_id=three" in notice
+    assert "100%" in failed and "Failed" in failed and "Open Failure" in failed
+    assert "/app/review" in review and "/three/extraction" in recovered
+    assert "No current step" in completed and "No step history available" in completed
+    assert "Pending" not in completed and "Pending" in pending
+    assert "Review saved" in queued and "Waiting for worker" in queued
+
+
+def test_ingestion_preserves_source_failure_and_success() -> None:
+    results = _run_module("processing-overview/view.js", """
+        const view = module.createView({});
+        const documents = [
+            {id: "source", status: "completed"},
+            {id: "a", parent_document_id: "source", status: "completed"},
+            {id: "b", parent_document_id: "source", status: "completed"},
+        ];
+        const success = view.ingestionStep({documents});
+        documents.push({id: "other", status: "failed"});
+        return [success, view.ingestionStep({documents})];
+    """)
+    assert results[0]["counts"]["failed"] == 0
+    assert "failed" not in results[0]["detail"]
+    assert results[1]["counts"]["failed"] == 1
+    assert "1 source failed" in results[1]["detail"]
+
+
+def test_parent_summary_does_not_duplicate_child_work() -> None:
+    """A real fan-in root can mirror a pending review or all failed children."""
+    results = _run_module("processing-overview/view.js", """
+        const tableBody = {dataset: {}};
+        const failureNotice = {classList: {toggle() {}}};
+        const view = module.createView({tableBody, failureNotice,
+            docFlow: {statusBadgeClass: () => '', statusLabel: s => s}});
+        return ['review_required', 'failed'].map(status => {
+            const states = [{batch: {id: 'b'}, documents: [
+                {id: 'source', status},
+                {id: 'a', parent_document_id: 'source', status},
+                {id: 'b', parent_document_id: 'source', status: 'failed'},
+            ]}];
+            view.renderFailureNotice(states);
+            view.renderRows(states);
+            return [failureNotice.innerHTML, tableBody.innerHTML, view.ingestionStep(states[0])];
+        });
+    """)
+    (mixed, rows, mixed_step), (failed, _, failed_step) = results
+    assert mixed_step["counts"]["failed"] == 1
+    assert failed_step["counts"]["failed"] == 2
+    assert failed_step["detail"] == "1 source, 2 split documents, 2 split documents failed"
+    assert "1 currently failed · 1 awaiting review" in mixed
+    assert "2 currently failed · 0 awaiting review" in failed
+    assert rows.count('href="/app/review"') == 1
+    assert "Split succeeded" in rows and "/app/batches/b/split-results" in rows
+
+
+def test_split_child_outcomes_and_manual_states() -> None:
+    result = _run_module("split-results/view.js", """
+        const tableBody = {}, successful = {}, failed = {};
+        const view = module.createView({tableBody, successful, failed, totalFiles: {}, documentsCreated: {},
+            docFlow: {statusBadgeClass: () => '', statusLabel: s => s}});
+        view.renderSummary({successful: 1, failed: 1});
+        view.renderSources([{status: 'review_required', split_outcome: 'split_completed', extraction_document_id: 'second', children: [
+            {document_id: 'first', status: 'failed'}, {document_id: 'second', filename: 'part.pdf',
+            pages: [1,3], page_start: 1, page_end: 3, status: 'review_required', split_provider: 'manual'}]}]);
+        const mixed = tableBody.innerHTML;
+        view.renderSources([]);
+        return [successful.textContent, failed.textContent, mixed, tableBody.innerHTML,
+            view.childRows({split_outcome:'skipped', skip_reason:'single_page'}),
+            view.childRows({split_outcome:'manual_review_pending'}),
+            view.childRows({split_outcome:'skipped', skip_reason:'operator_no_split'})];
+    """)
+    success, failed, mixed, empty, single, pending, skipped = result
+    assert success == "1 child without a recorded failure" and failed == "1 failed child"
+    assert "Split succeeded" in mixed and "Review required" in mixed
+    assert "Pages 1, 3" in mixed and "Manual split" in mixed
+    assert "/second/extraction" in mixed and mixed.count("part.pdf") == 2
+    assert "No split results" in empty and "Single-page PDF" in single
+    assert "Waiting for manual split" in pending and "Operator chose not to split" in skipped

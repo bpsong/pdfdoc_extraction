@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=controller-modularization-7a';
-import { createApi } from './api.js?v=controller-modularization-7a';
+import { createView } from './view.js?v=governance-1';
+import { createApi } from './api.js?v=governance-1';
 (function () {
     "use strict";
 
@@ -17,7 +17,6 @@ import { createApi } from './api.js?v=controller-modularization-7a';
         sortBy: "created_at",
         sortDir: "desc",
     };
-    const escapeHtml = window.DocFlow.escapeHtml;
 
     function queryString() {
         const params = new URLSearchParams();
@@ -40,24 +39,18 @@ import { createApi } from './api.js?v=controller-modularization-7a';
         return text ? `?${text}` : "";
     }
 
-
-
-
-
-
-
     const api = createApi(window.DocFlow);
-    const { targetLabel, renderTable, renderPagination, renderDetail, renderEventTypeOptions } = createView({ state, docFlow: window.DocFlow });
+    const { renderTable, renderPagination, renderDetail, renderEventTypeOptions } = createView({ state, docFlow: window.DocFlow });
     async function loadAudit() {
         const payload = await api.list(queryString());
         state.events = payload.events || [];
         state.total = Number(payload.total || 0);
         state.limit = Number(payload.limit || state.limit);
         state.offset = Number(payload.offset || 0);
-        state.selectedId = state.events[0] ? state.events[0].id : null;
+        state.selectedId = null;
         renderEventTypeOptions();
         renderTable();
-        renderDetail(state.events[0] || null);
+        renderDetail(null);
         renderPagination();
     }
 
@@ -92,9 +85,16 @@ import { createApi } from './api.js?v=controller-modularization-7a';
             return;
         }
         state.selectedId = button.dataset.auditId;
-        const selected = state.events.find((item) => item.id === state.selectedId) || null;
+        const selected = state.events.find((item) => String(item.id) === state.selectedId) || null;
         renderTable();
         renderDetail(selected);
+        document.querySelector(".admin-audit-detail-panel").focus();
+    });
+    document.getElementById("admin-audit-back").addEventListener("click", () => {
+        const opener = Array.from(workspace.querySelectorAll("[data-audit-id]"))
+            .find((button) => button.dataset.auditId === state.selectedId);
+        renderDetail(null);
+        opener?.focus();
     });
     document.getElementById("admin-audit-prev").addEventListener("click", () => {
         state.offset = Math.max(0, state.offset - state.limit);

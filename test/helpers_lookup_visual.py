@@ -75,7 +75,7 @@ def login_lookup(page: Page, base: str, *, admin: bool) -> None:
     page.goto(base + "/login")
     page.locator('select[name="username"]').select_option("admin" if admin else "operator")
     page.locator('input[name="password"]').fill("AdminPassword1!" if admin else "OperatorPass1!")
-    page.get_by_role("button", name="Login", exact=True).click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.wait_for_url("**/app/upload")
 
 

@@ -2,24 +2,41 @@
 
 {% block header_actions %}
 <button class="btn btn-outline btn-sm" id="admin-refresh-button" type="button">Refresh</button>
-<button class="btn btn-primary btn-sm" id="admin-save-settings-button" type="button">Save Settings</button>
+<a class="btn btn-primary btn-sm" href="#admin-settings">Edit settings</a>
 {% endblock %}
 
 {% block content %}
+<dialog id="settings-leave" class="settings-dialog" aria-labelledby="settings-leave-title" aria-describedby="settings-leave-help">
+    <h2 id="settings-leave-title">Discard unsaved settings?</h2>
+    <p id="settings-leave-help">Stay to keep editing. Leaving discards your changes.</p>
+    <form method="dialog">
+        <button class="btn btn-primary btn-sm" value="stay" autofocus>Stay</button>
+        <button class="btn btn-outline btn-sm" value="discard">Discard and leave</button>
+    </form>
+</dialog>
+<dialog id="settings-conflict" class="settings-dialog" aria-labelledby="settings-conflict-title" aria-describedby="settings-conflict-help">
+    <h2 id="settings-conflict-title"></h2>
+    <p id="settings-conflict-help"></p>
+    <form method="dialog">
+        <button class="btn btn-outline btn-sm" value="cancel" autofocus>Cancel</button>
+        <button class="btn btn-outline btn-sm" value="remote">Use saved value</button>
+        <button class="btn btn-primary btn-sm" value="local">Keep my edit</button>
+    </form>
+</dialog>
 <div class="app-workspace" id="admin-dashboard-workspace">
     <div class="page-grid admin-summary-grid">
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Config Health</div>
+            <div class="stat-title">Global configuration</div>
             <div class="stat-value text-2xl" id="admin-config-health">Loading</div>
             <div class="stat-desc" id="admin-config-summary">Active configuration</div>
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Schema Validation</div>
+            <div class="stat-title">Review form checks</div>
             <div class="stat-value text-2xl" id="admin-schema-health">Loading</div>
             <div class="stat-desc" id="admin-schema-summary">Schemas</div>
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Pipeline templates</div>
+            <div class="stat-title">Named pipeline templates</div>
             <div class="stat-value text-2xl" id="admin-pipeline-health">—</div>
             <a class="stat-desc link whitespace-normal" href="/app/admin/pipeline">View active and inactive templates</a>
         </div>
@@ -34,12 +51,12 @@
         <section class="card bg-base-100 shadow-sm admin-health-panel">
             <div class="panel-header">
                 <div>
-                    <h2 class="font-semibold">Configuration Health</h2>
+                    <h2 class="font-semibold">Global configuration history</h2>
                     <p class="text-xs text-base-content/50" id="admin-config-source">Active config</p>
                 </div>
                 <span class="badge badge-ghost" id="admin-draft-status">No draft</span>
             </div>
-            <div class="overflow-x-auto">
+            <div>
                 <table class="table table-sm admin-health-table">
                     <tbody>
                         <tr>
@@ -69,9 +86,9 @@
                     <h2 class="font-semibold">Recent Admin Activity</h2>
                     <p class="text-xs text-base-content/50">Latest governance events</p>
                 </div>
-                <a class="btn btn-outline btn-sm" href="/app/admin/audit">Audit Log</a>
+                <a class="btn btn-outline btn-sm" href="/app/admin/audit">Admin Audit Log</a>
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" role="region" aria-label="Recent admin activity" tabindex="0">
                 <table class="table table-sm">
                     <thead>
                         <tr>
@@ -97,23 +114,27 @@
                 </div>
             </div>
             <div class="card-body p-4 admin-shortcut-grid">
-                <a class="btn btn-outline btn-sm" href="/app/admin/pipeline">Pipeline</a>
+                <a class="btn btn-outline btn-sm" href="/app/admin/pipeline">Pipelines</a>
                 <a class="btn btn-outline btn-sm" href="/app/schemas">Review Forms</a>
                 <a class="btn btn-outline btn-sm" href="/app/admin/tasks">Task Catalog</a>
-                <a class="btn btn-outline btn-sm" href="/app/settings/validation">Validation</a>
+                <a class="btn btn-outline btn-sm" href="/app/settings/validation">Configuration Checks</a>
             </div>
         </section>
 
-        <section class="card bg-base-100 shadow-sm admin-settings-panel">
+        <section class="card bg-base-100 shadow-sm admin-settings-panel" id="admin-settings" aria-labelledby="settings-heading" tabindex="-1">
             <div class="panel-header">
                 <div>
-                    <h2 class="font-semibold">Non-secret Settings</h2>
-                    <p class="text-xs text-base-content/50">Allow-listed runtime settings</p>
+                    <h2 class="font-semibold" id="settings-heading">Application settings</h2>
+                    <p class="text-xs text-base-content/50">Applies across the application. Saving leaves published pipelines and forms unchanged.</p>
                 </div>
                 <span class="badge badge-outline" id="admin-settings-count">0 keys</span>
             </div>
             <div class="card-body p-4 admin-settings-groups" id="admin-settings-groups">
                 <div class="empty-panel">Loading settings</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 p-4 border-t border-base-200">
+                <button class="btn btn-primary btn-sm" id="admin-save-settings-button" type="button" disabled>Save Settings</button>
+                <p id="admin-settings-feedback" role="status"></p>
             </div>
         </section>
     </div>
@@ -121,5 +142,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/admin-dashboard/index.js?v=journey-lookup-1"></script>
+<script type="module" src="/static/js/admin-dashboard/index.js?v=recovery-1"></script>
 {% endblock %}

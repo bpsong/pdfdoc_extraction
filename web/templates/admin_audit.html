@@ -35,20 +35,19 @@
     </section>
 
     <div class="admin-audit-layout">
-        <section class="app-table-region">
+        <section class="app-table-region" aria-label="Admin events">
             <table class="table table-sm admin-audit-table">
                 <thead>
                     <tr>
                         <th><button class="btn btn-ghost btn-xs" data-audit-sort="created_at" type="button">Time <span aria-hidden="true"></span></button></th>
                         <th><button class="btn btn-ghost btn-xs" data-audit-sort="user" type="button">User <span aria-hidden="true"></span></button></th>
-                        <th><button class="btn btn-ghost btn-xs" data-audit-sort="event_type" type="button">Event <span aria-hidden="true"></span></button></th>
-                        <th>Target</th>
-                        <th></th>
+                        <th><button class="btn btn-ghost btn-xs" data-audit-sort="event_type" type="button">Event and target <span aria-hidden="true"></span></button></th>
+                        <th><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody id="admin-audit-body">
                     <tr>
-                        <td colspan="5" class="text-center text-base-content/50 py-4">Loading audit events</td>
+                        <td colspan="4" class="text-center text-base-content/50 py-4">Loading audit events</td>
                     </tr>
                 </tbody>
             </table>
@@ -61,15 +60,21 @@
             </div>
         </section>
 
-        <section class="card bg-base-100 shadow-sm admin-audit-detail-panel">
+        <section class="card bg-base-100 shadow-sm admin-audit-detail-panel" tabindex="-1" aria-labelledby="admin-audit-detail-title" hidden>
             <div class="panel-header">
                 <div>
                     <h2 class="font-semibold" id="admin-audit-detail-title">Event Details</h2>
-                    <p class="text-xs text-base-content/50" id="admin-audit-detail-subtitle">Select an event</p>
+                    <p class="text-sm" id="admin-audit-detail-target"></p>
+                    <p class="text-xs" id="admin-audit-detail-subtitle">Select an event</p>
                 </div>
             </div>
-            <div class="card-body p-0">
-                <pre class="admin-audit-json" id="admin-audit-detail-json">Select an audit event to view details.</pre>
+            <div class="p-4">
+                <code class="text-xs" id="admin-audit-code"></code>
+                <details id="admin-audit-record">
+                    <summary class="cursor-pointer py-3">Raw event record</summary>
+                    <pre tabindex="0" role="region" aria-label="Event JSON" class="admin-audit-json" id="admin-audit-detail-json"></pre>
+                </details>
+                <button type="button" class="btn btn-outline btn-sm" id="admin-audit-back">Back to event</button>
             </div>
         </section>
     </div>
@@ -77,5 +82,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/admin-audit/index.js?v=controller-modularization-7a"></script>
+<script type="module" src="/static/js/admin-audit/index.js?v=governance-1"></script>
 {% endblock %}

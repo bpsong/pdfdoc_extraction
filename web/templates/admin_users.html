@@ -1,22 +1,30 @@
 {% extends "app_base.html" %}
 {% block content %}
 <section class="space-y-6" id="user-management">
-  <div id="user-message" class="alert hidden"></div>
+  <div role="status" id="user-message" class="alert hidden"></div>
   <div class="grid gap-6 lg:grid-cols-2">
     {% for account in ['admin', 'operator'] %}
-    <form class="card bg-base-100 border border-base-200 shadow-sm user-password-form" data-user="{{ account }}">
+    <form aria-labelledby="{{ account }}-heading" aria-describedby="{{ account }}-effect" class="card bg-base-100 border border-base-200 shadow-sm user-password-form" data-user="{{ account }}">
       <div class="card-body">
-        <h2 class="card-title">{{ account|capitalize }}</h2>
+        <h2 class="card-title" id="{{ account }}-heading">{{ account|capitalize }} password</h2>
+        <p class="text-sm" id="{{ account }}-effect">
+          Your current admin password verifies that you authorize this change.
+          {% if account == 'admin' %}
+          Changing it ends all admin sessions, including this one. Sign in again with the new password.
+          {% else %}
+          Changing the operator password ends all operator sessions. Your admin session stays active.
+          {% endif %}
+        </p>
         <label class="form-control"><span class="label-text">Current admin password</span>
           <input name="current_admin_password" type="password" class="input input-bordered" required autocomplete="current-password">
         </label>
-        <label class="form-control"><span class="label-text">New password</span>
+        <label class="form-control"><span class="label-text">New {{ account }} password</span>
           <input name="new_password" type="password" class="input input-bordered" required autocomplete="new-password">
         </label>
-        <label class="form-control"><span class="label-text">Confirm new password</span>
+        <label class="form-control"><span class="label-text">Confirm new {{ account }} password</span>
           <input name="confirmation" type="password" class="input input-bordered" required autocomplete="new-password">
         </label>
-        <p class="text-xs text-base-content/60">12–72 UTF-8 bytes with uppercase, lowercase, number, and symbol.</p>
+        <p class="text-xs text-base-content/80">Use 12–72 UTF-8 bytes with uppercase and lowercase letters, a number and a symbol. Choose a different password from the current one.</p>
         <button class="btn btn-primary" type="submit">Change {{ account }} password</button>
       </div>
     </form>

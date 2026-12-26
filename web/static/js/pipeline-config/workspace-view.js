@@ -68,7 +68,7 @@ export function createPipelineWorkspaceView(elements, helpers) {
         else if (state.dirty) elements.publishHelp.textContent = "Save Draft, then Validate, before publishing.";
         else if (!state.validation) elements.publishHelp.textContent = "Validate the saved draft before publishing.";
         else if (errors > 0) elements.publishHelp.textContent = "Resolve blocking validation findings before publishing.";
-        else elements.publishHelp.textContent = "Server validation passed. Review changes before publishing.";
+        else elements.publishHelp.textContent = "Ready to publish. Review the changes before confirming.";
         elements.publishButton.title = elements.publishButton.disabled
             ? elements.publishHelp.textContent : "Review changes and publish a version";
 

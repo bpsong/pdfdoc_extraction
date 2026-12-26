@@ -1,7 +1,7 @@
 # Configure document extraction
 
 Extraction means reading facts from a PDF, such as a supplier name or an invoice total. Decide with your process owner which facts you need. IT support can tell you which reading methods are ready to use.
-Configure extraction under **Pipeline**, then add a matching review form and
+Configure extraction under **Pipelines**, then add a matching review form and
 output steps. Changing the review form alone does not change extraction.
 
 Go directly to [method selection](#choose-the-extraction-method),
@@ -57,7 +57,7 @@ pipeline, including cloud splitting, before promising local-only processing.
 
 ## Define the fields
 
-1. Open **Pipeline**, choose the pipeline draft and its extraction task.
+1. Open **Pipelines**, choose the pipeline draft and its extraction task.
 2. Under **Extraction fields**, click **Add field** and expand its card.
 3. Replace the temporary **Field key** with a stable name such as
    `invoice_number`. Use the same spelling, case and grouping in the review form.

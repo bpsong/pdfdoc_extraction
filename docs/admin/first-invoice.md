@@ -10,7 +10,7 @@ Use one test invoice with a clearly printed total, for example **125.00**. You w
 
 ## 2. Tell the app what to read
 
-1. Open **Pipeline** and click **New**. Enter a unique **Stable pipeline key**, such as `invoice-total-test`, and a **Pipeline name**, such as `Invoice total test`. Click **Create pipeline**.
+1. Open **Pipelines** and click **New**. Enter a unique **Stable pipeline key**, such as `invoice-total-test`, and a **Pipeline name**, such as `Invoice total test`. Click **Create pipeline**.
 2. Under **Editing draft**, click **Add task**, choose **Lite Parse Extract**, then click **Add**. Open the task to see **Step Parameters**. Enter the **Ollama host** and **Model** supplied by IT support. Leave **Selected pages** empty to read the whole invoice.
    New LiteParse steps select **OCRia-nano**. Confirm IT has provisioned Nano
    on the processing worker if your test invoice is a scan.

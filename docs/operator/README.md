@@ -10,8 +10,8 @@ Give the app your PDFs. It reads information such as invoice totals. When it nee
 | --- | --- |
 | **Upload & Process** | Send PDFs for processing. |
 | **Review Queue** | Check values or choose where to split a PDF. |
+| **Batches & Reports** | Find a batch by filename and open its dashboard. |
 | **Failures** | Read what went wrong with a processing step. |
-| **Reports** | Find a batch by filename and open its dashboard. |
 
 ## Find the right guide
 
@@ -31,7 +31,7 @@ Give the app your PDFs. It reads information such as invoice totals. When it nee
 <details>
 <summary>What's new in November 2026</summary>
 
-- **Find your batch by filename.** In **Reports**, open **Recent Batches** and click the source PDF name. For several PDFs submitted together, one filename represents the batch. **Batch details** shows the other documents and their history. [Find your batch](monitoring-and-results.md#find-your-batch).
+- **Find your batch by filename.** In **Batches & Reports**, open **Recent Batches** and click the source PDF name. For several PDFs submitted together, one filename represents the batch. **Task history** shows the other documents and their history. [Find your batch](monitoring-and-results.md#find-your-batch).
 - **Pick up a review from the document row.** In **Review Queue**, look just below the filename for **Claim & review**, **Continue review** or the split action offered for that item. [Open a review](reviewing-extracted-data.md#open-and-claim-a-review).
 - **Check a supplier against a register.** Some pipelines compare invoice details with a spreadsheet-style file called a CSV. If several suppliers match, compare the choices with the PDF and record why you picked one. The accepted supplier code can appear in the finished files, including leading zeros such as `00042`. [Resolve a lookup](reviewing-extracted-data.md#resolve-a-csv-reference-lookup).
 - **Recover an interrupted upload.** Keep the original tab open while the app checks whether it received your PDFs. Follow the existing batch if it appears. If the app asks you to retry, use the same files and pipeline version in that tab. [Recover your upload](submitting-documents.md#if-transfer-is-cancelled-or-acceptance-is-uncertain).
@@ -43,7 +43,7 @@ Give the app your PDFs. It reads information such as invoice totals. When it nee
 | Situation | Where to go |
 | --- | --- |
 | New PDFs ready to submit | Upload & Process, or the incoming folder approved for that document type |
-| You need to find an earlier batch | Reports, then Recent Batches. Click the source filename. |
+| You need to find an earlier batch | Batches & Reports, then Recent Batches. Click the source filename. |
 | A person must check values or choose page boundaries | Review Queue; check whether the item is extraction review or Manual split |
 | A supplier lookup is holding release | [Resolve the CSV reference lookup](reviewing-extracted-data.md#resolve-a-csv-reference-lookup) in the claimed review |
 | A document cannot finish | Its failure link or Failures; compare recorded errors with current progress |

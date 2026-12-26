@@ -143,6 +143,7 @@ def test_pipeline_availability_preserves_unsaved_draft(
         window.availabilityToasts = [];
         window.DocFlow.showToast = (message, kind) => window.availabilityToasts.push([message, kind]);
     }""")
+    page.locator("#pipeline-maintenance summary").click()
     page.locator("#pipeline-archive-button").click()
     assert ["Save or discard draft changes before archiving this pipeline.", "warning"] in page.evaluate("window.availabilityToasts")
     expect(page.locator("#pipeline-lifecycle-dialog")).to_have_js_property("open", False)

@@ -60,7 +60,7 @@ export function createSchemaEditorView(elements, helpers) {
         const { schemas, schemaSearch, currentId } = getState();
         schemaCount.textContent = String(schemas.length);
         if (!schemas.length) {
-            schemaList.innerHTML = '<div class="empty-panel">No schemas</div>';
+            schemaList.innerHTML = '<div class="empty-panel">No review forms</div>';
             return;
         }
         const visibleSchemas = schemas.filter((schema) => {
@@ -68,13 +68,13 @@ export function createSchemaEditorView(elements, helpers) {
             return haystack.includes(schemaSearch.toLowerCase());
         });
         if (!visibleSchemas.length) {
-            schemaList.innerHTML = '<div class="empty-panel">No matching schemas</div>';
+            schemaList.innerHTML = '<div class="empty-panel">No matching review forms</div>';
             return;
         }
         schemaList.innerHTML = visibleSchemas.map((schema) => `
             <button class="schema-list-item ${schema.id === currentId ? "active" : ""}" type="button" data-schema-id="${escapeHtml(schema.id)}">
                 <div class="flex items-center justify-between gap-2"><span class="font-medium text-sm">${escapeHtml(schema.name)}</span><span class="badge badge-ghost badge-xs">${escapeHtml(schema.status)}</span></div>
-                <div class="text-xs text-base-content/50 truncate">${escapeHtml(schema.schema_key)} · r${escapeHtml(schema.draft_revision || "—")} · v${escapeHtml(schema.latest_version || "—")}</div>
+                <div class="text-xs text-base-content/70">${escapeHtml(schema.schema_key)} · Draft r${escapeHtml(schema.draft_revision || "—")} · ${schema.latest_version ? `Published v${escapeHtml(schema.latest_version)}` : "Unpublished"}</div>
             </button>
         `).join("");
     }
@@ -506,10 +506,15 @@ export function createSchemaEditorView(elements, helpers) {
         exportButton.disabled = !currentId;
         statusSelect.disabled = !currentId;
         revisionLabel.textContent = currentRevision ? `Draft revision ${currentRevision}` : "Revision —";
-        latestVersionLabel.textContent = currentVersions.length ? `Latest version ${currentVersions[0].version_number}` : "No published version";
+        latestVersionLabel.textContent = currentVersions.length ? `Latest published v${currentVersions[0].version_number}` : "No published version";
         versionHistory.innerHTML = currentVersions.length
             ? currentVersions.map((version) => `<div class="rounded-lg border border-base-300 p-2"><strong>Version ${escapeHtml(version.version_number)}</strong><div class="text-xs text-base-content/60">${escapeHtml(version.published_at || "")} · ${escapeHtml(String(version.content_hash || "").slice(0, 12))}</div></div>`).join("")
             : '<div class="empty-panel py-3">No published versions</div>';
+        const publication = document.getElementById("form-publication");
+        const count = currentUsage?.pipeline_template_count;
+        const usage = count == null ? (currentUsage?.unavailable ? "Usage unavailable" : "Checking usage…")
+            : `Historical use in ${count} pipeline${count === 1 ? "" : "s"}`;
+        publication.textContent = currentId ? `${latestVersionLabel.textContent} · ${usage}` : "";
         if (!currentUsage || currentUsage.unavailable) {
             dependencyUsage.textContent = currentUsage ? "Usage unavailable. Refresh to retry." : "Checking usage…";
             return;
@@ -520,7 +525,7 @@ export function createSchemaEditorView(elements, helpers) {
             groups.get(row.pipeline_template_id).push(row);
         }
         dependencyUsage.innerHTML = groups.size
-            ? `<strong>Used by ${groups.size} pipeline(s)</strong>
+            ? `<strong>Used by ${groups.size} pipeline${groups.size === 1 ? "" : "s"} in history</strong>
                <p>${escapeHtml(currentUsage.dependency_count)} historical task references. Current intake may differ.</p>`
                 + [...groups.values()].map(rows => `<details>
                     <summary>${escapeHtml(rows[0].pipeline_name)} · ${escapeHtml(rows[0].template_key)} · ${escapeHtml(rows[0].status)}</summary>

@@ -1,5 +1,5 @@
-import { createApi } from './api.js?v=controller-modularization-7a';
-import { createView } from './view.js?v=controller-modularization-7a';
+import { createApi } from './api.js?v=editors-1';
+import { createView } from './view.js?v=editors-1';
 (() => {
     "use strict";
     const $ = id => document.getElementById(id);

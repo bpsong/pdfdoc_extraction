@@ -77,6 +77,10 @@ export function createView(deps) {
                 }
                 return String(a.label || "").localeCompare(String(b.label || ""));
             });
+        if (state.selectedId && !tasks.some((task) => task.id === state.selectedId)) {
+            state.selectedId = null;
+            renderDetail();
+        }
         if (!tasks.length) {
             body.innerHTML = '<tr><td colspan="6" class="text-center text-base-content/50 py-10">No matching tasks</td></tr>';
             return;
@@ -84,7 +88,8 @@ export function createView(deps) {
         body.innerHTML = tasks.map((task) => `
             <tr class="hover cursor-pointer ${task.id === state.selectedId ? "bg-primary/10" : ""}" data-task-id="${escapeHtml(task.id)}">
                 <td class="px-4 py-3">
-                    <div class="font-medium text-primary">${escapeHtml(task.label)}</div>
+                    <button type="button" class="task-choice font-medium text-primary" aria-controls="task-details"
+                        aria-pressed="${task.id === state.selectedId}">${escapeHtml(task.label)}</button>
                     <div class="text-xs text-base-content/50">${escapeHtml(task.docstring_summary || "No summary available")}</div>
                 </td>
                 <td>${escapeHtml(task.category)}</td>
@@ -98,8 +103,12 @@ export function createView(deps) {
         body.querySelectorAll("[data-task-id]").forEach((row) => {
             row.addEventListener("click", () => {
                 state.selectedId = row.dataset.taskId;
-                renderTable();
+                body.querySelectorAll("[data-task-id]").forEach((candidate) => {
+                    candidate.classList.toggle("bg-primary/10", candidate === row);
+                    candidate.querySelector("button").setAttribute("aria-pressed", String(candidate === row));
+                });
                 renderDetail();
+                document.getElementById("task-detail-title").focus();
             });
         });
     }
@@ -166,18 +175,24 @@ export function createView(deps) {
         }
 
         title.textContent = task.label;
-        subtitle.textContent = `${task.module}.${task.class_name}`;
+        subtitle.textContent = task.docstring_summary || "No summary available.";
+        const housekeeping = task.class_name === "CleanupTask" || task.module.includes(".housekeeping.");
         body.innerHTML = `
             <div class="flex flex-wrap gap-2">
                 ${statusBadge(task)}
-                ${task.is_configured ? '<span class="badge badge-primary badge-sm">Used in config.yaml</span>' : '<span class="badge badge-outline badge-sm">Available to add</span>'}
+                ${task.is_configured ? '<span class="badge badge-primary badge-sm">Used in config.yaml</span>' : '<span class="badge badge-outline badge-sm">Not in config.yaml</span>'}
                 <span class="badge badge-ghost badge-sm">${escapeHtml(task.category)}</span>
-                ${task.import_status === "ok" ? '<a class="btn btn-outline btn-xs ml-auto" href="/app/admin/pipeline">Add in Pipeline</a>' : ""}
             </div>
+            ${task.import_status === "ok" ? `
+                <div>
+                    <p class="text-sm mb-2" id="task-editor-help">Opening the editor leaves the draft unchanged.
+                        ${housekeeping ? "This task is managed outside Add task." : "Choose the pipeline, then select this task under Add task."}</p>
+                    <a class="btn btn-outline btn-sm" aria-describedby="task-editor-help" href="/app/admin/pipeline">Open pipeline editor</a>
+                </div>` : ""}
             ${task.import_error ? `<div class="alert alert-error text-sm"><span>${escapeHtml(task.import_error)}</span></div>` : ""}
             <div>
-                <h3 class="font-semibold text-sm mb-1">Summary</h3>
-                <p class="text-sm text-base-content/70">${escapeHtml(task.docstring_summary || "No summary available.")}</p>
+                <h3 class="font-semibold text-sm mb-1">Module and class</h3>
+                <p class="font-mono text-xs">${escapeHtml(task.module)}.${escapeHtml(task.class_name)}</p>
             </div>
             <div>
                 <h3 class="font-semibold text-sm mb-2">Expected Inputs</h3>

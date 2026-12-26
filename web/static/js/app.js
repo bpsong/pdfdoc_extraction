@@ -72,6 +72,7 @@
         });
 
         if (response.status === 401) {
+            window.dispatchEvent(new Event("session-expired"));
             window.location.href = "/login";
             return null;
         }
@@ -123,6 +124,7 @@
                 },
             });
             if (response.status === 401) {
+                window.dispatchEvent(new Event("session-expired"));
                 window.location.href = "/login";
             }
         } catch (error) {
@@ -311,19 +313,30 @@
         }
         const path = window.location.pathname;
         document.body.classList.toggle("review-detail-route", isReviewDetailPath(path));
+        const narrow = window.matchMedia("(max-width: 900px)");
         const stored = storageGet("docflow.sidebarCollapsed");
         const initialCollapsed = stored === "true" || (stored !== "false" && shouldAutoCollapseSidebar());
-        applySidebarCollapsed(initialCollapsed);
+        applySidebarCollapsed(narrow.matches || initialCollapsed);
         toggle.addEventListener("click", () => {
             const collapsed = !document.body.classList.contains("sidebar-collapsed");
-            storageSet("docflow.sidebarCollapsed", collapsed ? "true" : "false");
+            if (!narrow.matches) storageSet("docflow.sidebarCollapsed", collapsed ? "true" : "false");
             applySidebarCollapsed(collapsed);
         });
+        const sidebar = document.getElementById("app-sidebar");
+        sidebar.addEventListener("keydown", event => {
+            if (narrow.matches && event.key === "Escape") {
+                applySidebarCollapsed(true);
+                toggle.focus();
+            }
+        });
+        document.addEventListener("focusin", event => {
+            if (narrow.matches && !sidebar.contains(event.target)) applySidebarCollapsed(true);
+        });
+        narrow.addEventListener("change", () => syncAutoCollapse());
         const laptopQuery = window.matchMedia("(max-width: 1535px)");
         const syncAutoCollapse = () => {
-            if (storageGet("docflow.sidebarCollapsed") === null) {
-                applySidebarCollapsed(shouldAutoCollapseSidebar());
-            }
+            const preference = storageGet("docflow.sidebarCollapsed");
+            applySidebarCollapsed(narrow.matches || preference === "true" || (preference === null && shouldAutoCollapseSidebar()));
         };
         if (typeof laptopQuery.addEventListener === "function") {
             laptopQuery.addEventListener("change", syncAutoCollapse);
@@ -333,32 +346,9 @@
     }
 
     function setActiveNav() {
-        const path = window.location.pathname;
-        const routeAlias = path === "/app/processing" || path.startsWith("/app/batches") || path.startsWith("/app/documents")
-            ? "/app/upload"
-            : null;
-        let bestMatch = null;
-        document.querySelectorAll(".nav-link[href]").forEach((link) => {
-            link.classList.remove("active");
-            const href = link.getAttribute("href");
-            if (!href) {
-                return;
-            }
-            if (routeAlias && href === routeAlias) {
-                bestMatch = { href, link };
-                return;
-            }
-            const exact = path === href;
-            const nested = href !== "/app/upload" && path.startsWith(`${href}/`);
-            if (exact || nested) {
-                if (!bestMatch || href.length > bestMatch.href.length) {
-                    bestMatch = { href, link };
-                }
-            }
+        document.querySelectorAll(".nav-link").forEach(link => {
+            link.classList.toggle("active", link.getAttribute("aria-current") === "page");
         });
-        if (bestMatch) {
-            bestMatch.link.classList.add("active");
-        }
     }
 
     function readFailureNotificationCache() {
@@ -468,6 +458,13 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
+        if (location.pathname !== "/app/review" && !isReviewDetailPath(location.pathname)) {
+            try {
+                sessionStorage.removeItem("docflow.reviewReturn");
+            } catch {
+                // Storage is optional.
+            }
+        }
         initializeSidebar();
         setActiveNav();
         initializeSlidingSession();

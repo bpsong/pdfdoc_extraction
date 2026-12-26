@@ -60,7 +60,7 @@ The upload percentage shows how much of the file has transferred. Use the batch 
 1. Read the status and error. The app attempts to check whether the submission
    was accepted and can open that batch automatically.
 2. If a batch opens, follow it; do not start another upload just because the
-   previous transfer looked interrupted. Check Reports if you need to confirm it.
+   previous transfer looked interrupted. Check Batches & Reports if you need to confirm it.
 3. If the page says acceptance is unconfirmed and directs a retry, keep the same
    browser tab and retry the same files with the same pipeline/version. Click
    **Start processing** when available. This lets the app recognise the same
@@ -89,17 +89,17 @@ original attempt.
    you do not choose one from the folder.
 2. Follow the agreed copying procedure and place complete PDFs there. Allow
    copying to finish. Do not move or edit a file while the app is taking it in.
-3. Open **Reports**, find the new batch in **Recent Batches** and click its source filename.
+3. Open **Batches & Reports**, find the new batch in **Recent Batches** and click its source filename.
 4. Check each document and complete any requested split or extraction review.
 5. Confirm final results and required files, just as for browser uploads.
 
 A file leaving the incoming folder means it was taken in, not that processing
 finished. A file remaining there with no batch may indicate paused intake or
-an access problem. Check the agreed path and Reports, then ask the administrator;
+an access problem. Check the agreed path and Batches & Reports, then ask the administrator;
 avoid repeatedly copying it or submitting it through the browser at the same time.
 
 If your team is participating in the workspace Nano pilot, place approved
-single-invoice PDFs in **watch_fts_liteparse_nano**. In **Reports**, confirm
+single-invoice PDFs in **watch_fts_liteparse_nano**. In **Batches & Reports**, confirm
 the batch used **LiteParse Invoice Review JSON v2** and follow it through
 Human Review. [Review the extracted values](reviewing-extracted-data.md)
 

@@ -1,11 +1,23 @@
-import { compareFields, describe } from "../admin-field-comparison.js?v=admin-6a";
+import { compareFields, describe } from "../admin-field-comparison.js?v=recovery-1";
 
 function findings(steps, form) {
     return compareFields(steps, form).filter(row => row.status !== "supported")
         .map(row => ({
+            path: row.path,
+            missing: row.status === "missing",
+            table: row.field?.type === "array" && row.field.items?.type === "object",
             source: row.source || "no upstream declaration",
             text: `${row.path} · ${row.status} · ${row.source || "no upstream declaration"} ${describe(row.field)} → ${describe(row.target)}`,
         }));
+}
+
+function missingTables(rows) {
+    return rows.filter(row => row.missing && row.table).map(table => {
+        const prefix = table.path + "[].";
+        const columns = rows.filter(row => row.missing && row.path.startsWith(prefix)
+            && !row.path.slice(prefix.length).includes(".")).length;
+        return `Missing table “${table.path}”${columns ? ` and ${columns} column${columns === 1 ? "" : "s"}` : ""}`;
+    });
 }
 
 export function coverageSummary(reports) {
@@ -13,7 +25,9 @@ export function coverageSummary(reports) {
     const count = reports.reduce((sum, gate) => sum + (gate.unknown ? 0 : gate.pinned.length), 0);
     const summary = count ? `${count} review field difference${count === 1 ? "" : "s"}` : "";
     const unknown = reports.some(gate => gate.unknown) ? "Review form coverage unknown" : "";
-    return [summary, unknown].filter(Boolean).join(" · ");
+    const tables = reports.flatMap(gate => missingTables(gate.pinned));
+    const details = [...tables, summary, unknown].filter(Boolean).join(" · ");
+    return details ? "Check review coverage · " + details : "";
 }
 
 export function createGateAdvisories(panel, api, visit, jump) {
@@ -64,6 +78,11 @@ export function createGateAdvisories(panel, api, visit, jump) {
         const label = document.createElement("strong");
         label.textContent = heading;
         parent.append(label);
+        for (const description of missingTables(messages)) {
+            const overview = document.createElement("p");
+            overview.textContent = description;
+            parent.append(overview);
+        }
         const groups = new Map();
         for (const { source, text } of messages.length ? messages : [{ text: "No declared differences" }]) {
             if (!groups.has(source)) groups.set(source, []);

@@ -13,16 +13,44 @@
     <div class="flex gap-2 mt-4"><button id="reports-binding-prev" class="btn btn-outline btn-sm">Previous</button><button id="reports-binding-next" class="btn btn-outline btn-sm">Next</button><a href="/app/reports" class="btn btn-ghost btn-sm">All reports</a></div>
 </section>
 <div class="app-workspace" id="reports-workspace">
+    <section class="card bg-base-100 shadow-sm reports-recent-panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="font-semibold">Recent Batches</h2>
+                <p class="text-xs text-base-content/50">Open a filename for progress or choose Task history for individual steps.</p>
+            </div>
+            <a class="btn btn-outline btn-sm" href="/app/processing">Open processing dashboard</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="table table-sm reports-recent-table">
+                <thead>
+                    <tr>
+                        <th>Batch</th>
+                        <th>Created</th>
+                        <th>Source</th>
+                        <th>Status</th>
+                        <th class="text-right">Workflow state</th>
+                    </tr>
+                </thead>
+                <tbody id="reports-recent-body">
+                    <tr>
+                        <td colspan="5" class="text-center text-base-content/50 py-10">Loading recent batches</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <div class="page-grid reports-summary-grid">
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
             <div class="stat-title">Batches</div>
             <div class="stat-value text-2xl" id="reports-total-batches">0</div>
-            <div class="stat-desc">All ingestion sources</div>
+            <div class="stat-desc">All sources</div>
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
             <div class="stat-title">Documents</div>
             <div class="stat-value text-2xl" id="reports-total-documents">0</div>
-            <div class="stat-desc">SQLite document records</div>
+            <div class="stat-desc">All sources</div>
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
             <div class="stat-title">Completed</div>
@@ -37,12 +65,12 @@
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
             <div class="stat-title">Reviewed</div>
             <div class="stat-value text-2xl" id="reports-reviewed-documents">0</div>
-            <div class="stat-desc">Documents with completed review</div>
+            <div class="stat-desc">Review complete</div>
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
             <div class="stat-title">Average processing time</div>
             <div class="stat-value text-2xl" id="reports-average-processing">n/a</div>
-            <div class="stat-desc">From first task start to last task end</div>
+            <div class="stat-desc">First to last task</div>
         </div>
     </div>
 
@@ -118,44 +146,16 @@
                 </table>
             </div>
         </section>
-
-        <section class="card bg-base-100 shadow-sm reports-recent-panel">
-            <div class="panel-header">
-                <div>
-                    <h2 class="font-semibold">Recent Batches</h2>
-                    <p class="text-xs text-base-content/50">Latest persisted batch records</p>
-                </div>
-                <a class="btn btn-outline btn-sm" href="/app/processing">Open processing dashboard</a>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="table table-sm reports-recent-table">
-                    <thead>
-                        <tr>
-                            <th>Batch</th>
-                            <th>Created</th>
-                            <th>Source</th>
-                            <th>Status</th>
-                            <th class="text-right">Workflow state</th>
-                        </tr>
-                    </thead>
-                    <tbody id="reports-recent-body">
-                        <tr>
-                            <td colspan="5" class="text-center text-base-content/50 py-10">Loading recent batches</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
     </div>
 
-    <dialog class="reports-dialog" id="batch-detail-modal">
+    <dialog class="reports-dialog" id="batch-detail-modal" aria-labelledby="batch-detail-title">
         <div class="modal-box reports-batch-modal">
             <form method="dialog">
                 <button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" type="submit" aria-label="Close">x</button>
             </form>
             <div class="reports-batch-modal-header">
                 <div class="min-w-0">
-                    <h2 class="font-semibold truncate" id="batch-detail-title">Batch details</h2>
+                    <h2 class="font-semibold truncate" id="batch-detail-title">Task history</h2>
                     <p class="text-xs text-base-content/50 truncate" id="batch-detail-subtitle"></p>
                 </div>
                 <div class="reports-batch-modal-actions">
@@ -171,5 +171,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/reports/index.js?v=reports-progress-1"></script>
+<script type="module" src="/static/js/reports/index.js?v=work-1"></script>
 {% endblock %}

@@ -429,6 +429,11 @@ export function createHumanReviewModel(state) {
             state.schemaFields.push(inferredFieldFromValue(field, null));
             defined.add(field);
         }
+        for (const field of state.schemaFields) {
+            if (!Object.prototype.hasOwnProperty.call(state.values, field.key)) {
+                state.values[field.key] = defaultValueForField(field);
+            }
+        }
     }
 
     function parseInputValue(input, field) {

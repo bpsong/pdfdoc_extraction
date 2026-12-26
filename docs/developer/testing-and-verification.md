@@ -5,7 +5,7 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
+| Last verified | 2026-12-25 verified interrupted saves in local Chromium. 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Testing and verification
@@ -175,6 +175,20 @@ assert that unresolved or stale work produces no exports. Reopen the accepted
 review and use desktop/mobile screenshots to verify the affected controls. The
 [R3 verification record](../../tasks/archive/tasks-r3-csv-reference-lookup.md#phase-6--end-to-end-release-and-regression-verification)
 records the tested paths and environment limits.
+
+### Verify interrupted manual saves
+
+Use disposable fixtures and intercept one request in Playwright. Test three
+outcomes separately. Reject before writing, deliver a successful response
+late, then accept the write and drop the response. For the last case use
+`route.fetch()`, verify success and abort delivery to the page. Check a
+second authenticated read, the original tab's exit warning, intended edits,
+request counts and settings audit events. See the [release audit](../../tasks/audit-web-usability-and-ia-final.md)
+for concrete review and settings sequences. Run
+`test/visual/test_pending_work_visual.py` for interrupted saves and sign-out
+focus. Use `test/visual/test_admin_editor_usability.py` for publication action
+bounds and keyboard checks. Repeat with real browser zoom as described in
+the [Phase 10 report](../../tasks/uat-web-usability-and-ia-phase10.md).
 
 ## Static type checking
 

@@ -29,7 +29,7 @@ from test.helpers_visual import running_visual_server
 
 
 pytest.importorskip("playwright.sync_api")
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Dialog, Page, Route, expect, sync_playwright
 
 
 PASSWORD_HASH = "$2b$12$uG.SmnQ76mGiPy0wyztZkO4e/hoV3lo/3J8PEXITLC9ckfF3B3qAm"
@@ -778,6 +778,209 @@ def test_review_visual_schema_driven_fields_desktop_and_mobile(page: Page, visua
     _assert_nonblank_screenshot(page)
 
 
+def test_review_field_recovery(page: Page, visual_app: dict[str, str]) -> None:
+    """Show persistent, associated errors for real schema failures and safe unknowns."""
+    item = _create_disposable_review_item(visual_app)
+    tab = page.context.new_page()
+    tab.goto(f"{visual_app['base_url']}/app/review/{item}")
+    tab.locator("#review-claim-button").click()
+    supplier = tab.get_by_role("textbox", name="Supplier")
+    approved = tab.get_by_role("combobox", name="Approved")
+    quantity = tab.locator('input[data-field-path="line_items.0.quantity"]')
+    complete = tab.locator("#review-complete-button")
+    expect(supplier).to_be_enabled()
+    supplier.fill("Bad format")
+    quantity.fill("0")
+    complete.click()
+    expect(supplier).to_be_focused()
+    expect(supplier).to_have_accessible_description("Check the required format for Supplier.")
+    expect(approved).to_have_accessible_description("Choose True or False for Approved.")
+    expect(quantity).to_have_accessible_description("Quantity · Row 1 must be at least 1.")
+    expect(tab.locator("body")).not_to_contain_text("Corrections failed schema validation")
+    supplier.fill("Acme")
+    expect(supplier).not_to_have_attribute("aria-invalid", "true")
+    assert supplier.evaluate("input => input.validity.valid")
+    complete.click()
+    expect(approved).to_be_focused()
+    approved.select_option("false")
+    expect(approved).not_to_have_attribute("aria-invalid", "true")
+    complete.click()
+    expect(quantity).to_be_focused()
+    tab.set_viewport_size({"width": 390, "height": 844})
+    add_row = tab.get_by_role("button", name="Add Row")
+    add_row.scroll_into_view_if_needed()
+    expect(add_row).to_be_in_viewport(ratio=1)
+    editor = tab.locator(".review-editor-scroll")
+    assert editor.evaluate("pane => pane.scrollWidth <= pane.clientWidth")
+    expect(tab.locator('select[data-field-path="tags.0"]')).to_be_visible()
+    quantity.fill("2")
+    expect(tab.locator(".review-field-error")).to_have_count(0)
+    tab.route("**/complete", lambda route: route.fulfill(status=500, json={"detail": "internal exception"}), times=1)
+    complete.click()
+    expect(tab.locator("#review-form-error")).to_be_focused()
+    expect(tab.locator("body")).not_to_contain_text("internal exception")
+    requests = []
+    tab.on("request", lambda request: requests.append(request) if request.url.endswith("/complete") else None)
+    tab.on("dialog", lambda dialog: dialog.dismiss())
+    complete.click()
+    tab.wait_for_url("**/app/review", timeout=5000)
+    assert len(requests) == 1
+    tab.close()
+
+
+def test_review_late_preview(page: Page, visual_app: dict[str, str]) -> None:
+    """Preview responses must match the current edit and never save it."""
+    item = _create_disposable_review_item(visual_app)
+    page.goto(f"{visual_app['base_url']}/app/review/{item}")
+    page.locator("#review-claim-button").click()
+    amount = page.get_by_role("spinbutton", name="Invoice amount")
+    preview = page.locator("#review-diff-button")
+    drafts: list[str] = []
+    page.on("request", lambda req: drafts.append(req.method) if req.url.endswith("/draft") else None)
+    amount.fill("72")
+    held: list[Route] = []
+    page.route("**/diff", lambda route: held.append(route), times=1)
+    with page.expect_request("**/diff"):
+        preview.click()
+    amount.fill("75")
+    route = held.pop()
+    route.fulfill(response=route.fetch())
+    expect(preview).to_be_enabled()
+    expect(page.locator("#review-diff-panel")).to_be_hidden()
+    preview.click()
+    expect(page.locator(".review-diff-value")).to_have_text(["Original70", "Your change75"])
+    expect(page.locator("#review-draft-status")).to_have_text("Unsaved changes")
+    assert not drafts
+
+
+def test_review_revert_after_failed_save(page: Page, visual_app: dict[str, str]) -> None:
+    """Recover the last acknowledged state without hiding a remaining edit."""
+    item = _create_disposable_review_item(visual_app)
+    tab = page.context.new_page()
+    tab.goto(f"{visual_app['base_url']}/app/review/{item}")
+    tab.locator("#review-claim-button").click()
+    amount = tab.get_by_role("spinbutton", name="Invoice amount")
+    approved = tab.get_by_role("combobox", name="Approved")
+    save = tab.locator("#review-save-button")
+    status = tab.locator("#review-draft-status")
+    for value, clean in (("70", "No changes"), ("72", "Draft saved")):
+        if value == "72":
+            amount.fill(value)
+            save.click()
+            expect(status).to_have_text(clean)
+        amount.fill("75")
+        approved.select_option("true")
+        tab.route("**/draft", lambda route: route.fulfill(status=503, json={}), times=1)
+        save.click()
+        expect(status).to_have_text("Save failed")
+        assert float(amount.input_value()) == 75
+        amount.fill(value)
+        expect(status).to_have_text("Save failed")
+        approved.select_option("")
+        expect(status).to_have_text(clean)
+        expect(tab.locator("#review-save-error")).to_be_hidden()
+    tab.locator("#review-release-button").click()
+    expect(tab.locator("#review-claim-button")).to_be_visible()
+    tab.close()
+
+
+def test_review_draft_race_and_expiry(page: Page, visual_app: dict[str, str]) -> None:
+    """A real delayed response acknowledges only its submitted edit."""
+    item = _create_disposable_review_item(visual_app)
+    tab = page.context.new_page()
+    tab.goto(f"{visual_app['base_url']}/app/review/{item}")
+    tab.locator("#review-claim-button").click()
+    amount = tab.get_by_role("spinbutton", name="Invoice amount")
+    expect(amount).to_be_enabled()
+    save = tab.locator("#review-save-button")
+    status = tab.locator("#review-draft-status")
+    amount.fill("72")
+    held = []
+
+    def hold_save(route: Route) -> None:
+        held.append((route, route.fetch()))
+        tab.locator("body").evaluate("el => el.dataset.draftHeld = 'true'")
+
+    tab.route("**/draft", hold_save, times=1)
+    with tab.expect_request("**/draft"):
+        save.click()
+    expect(status).to_have_text("Saving draft…")
+    amount.fill("73")
+    expect(tab.locator("body")).to_have_attribute("data-draft-held", "true")
+    route, response = held[0]
+    assert response.ok
+    route.fulfill(response=response)
+    expect(status).to_have_text("Unsaved changes")
+    expect(amount).to_have_value("73.00")
+    amount.fill("72")
+    expect(status).to_have_text("Draft saved")
+    tab.reload()
+    expect(amount).to_have_value("72.00")
+    expect(status).to_have_text("Draft saved")
+    with connect(TempConfig(Path(visual_app["db_path"]))) as conn:
+        conn.execute("UPDATE review_locks SET expires_at = ? WHERE review_item_id = ?",
+                     ("2000-01-01T00:00:00+00:00", item))
+        conn.commit()
+    amount.fill("74")
+    save.click()
+    expect(status).to_have_text("Save failed")
+    expect(tab.locator("#review-save-error")).to_contain_text("claim")
+    expect(amount).to_have_value("74")
+    amount.fill("72")
+    expect(tab.locator("#review-save-error")).to_be_visible()
+    amount.fill("74")
+    tab.get_by_role("link", name="Back to Queue").click()
+    expect(tab.get_by_role("button", name="Stay")).to_be_focused()
+    tab.close()
+
+
+def test_review_exit_choices(page: Page, visual_app: dict[str, str]) -> None:
+    """Cancel or discard explicitly across queue, sidebar, reload and release."""
+    item = _create_disposable_review_item(visual_app)
+    url = f"{visual_app['base_url']}/app/review/{item}"
+    page.goto(url)
+    page.locator("#review-claim-button").click()
+    amount = page.get_by_role("spinbutton", name="Invoice amount")
+    expect(amount).to_be_enabled()
+    amount.fill("72")
+    prompts = []
+
+    def dismiss_warning(dialog: Dialog) -> None:
+        prompts.append(dialog.type)
+        dialog.dismiss()
+
+    page.on("dialog", dismiss_warning)
+    page.evaluate("location.reload()")
+    page.wait_for_function("document.readyState === 'complete'")
+    assert prompts == ["beforeunload"]
+    back = page.get_by_role("link", name="Back to Queue")
+    release = page.locator("#review-release-button")
+    stay = page.get_by_role("button", name="Stay")
+    for trigger in (back, page.get_by_role("link", name="Batches & Reports"), release):
+        trigger.click()
+        expect(stay).to_be_focused()
+        stay.press("Enter")
+        expect(trigger).to_be_focused()
+        expect(amount).to_have_value("72")
+    back.click()
+    page.get_by_role("button", name="Discard and leave").click()
+    page.wait_for_url("**/app/review")
+    page.goto(url)
+    expect(amount).to_be_enabled()
+    expect(amount).to_have_value("70.00")
+    amount.fill("72")
+    release.click()
+    page.get_by_role("button", name="Discard and release").click()
+    expect(amount).to_be_disabled()
+    expect(amount).to_have_value("70.00")
+    page.goto(f"{visual_app['base_url']}/app/review/{visual_app['completed_review_id']}")
+    expect(page.locator("#review-completion-banner")).to_be_visible()
+    expect(page.locator("#review-draft-status")).to_be_hidden()
+    back.click()
+    page.wait_for_url("**/app/review")
+    assert prompts == ["beforeunload"]
+
+
 def test_modular_review_editor_saves_reclaims_and_completes_synthetic_item(
     page: Page, visual_app: dict[str, str],
 ) -> None:
@@ -788,6 +991,13 @@ def test_modular_review_editor_saves_reclaims_and_completes_synthetic_item(
     page.locator("#review-claim-button").click()
     page.locator("#review-release-button").wait_for(state="visible")
 
+    status = page.locator("#review-draft-status")
+    quantity = page.locator('input[data-field-path="line_items.0.quantity"]')
+    assert status.inner_text() == "No changes"
+    quantity.fill("3")
+    assert status.inner_text() == "Unsaved changes"
+    quantity.fill("2")
+    assert status.inner_text() == "No changes"
     page.locator('input[data-field-path="supplier"]').fill("Acme Revised")
     page.locator('input[data-field-path="invoice_amount"]').fill("72.00")
     page.locator('select[data-field-path="approved"]').select_option("true")
@@ -805,7 +1015,9 @@ def test_modular_review_editor_saves_reclaims_and_completes_synthetic_item(
 
     page.locator("#review-diff-button").click()
     page.locator("#review-diff-panel").wait_for(state="visible")
-    assert "Invoice Amount" in page.locator("#review-diff-body").inner_text()
+    comparison = page.locator("#review-diff-body").inner_text()
+    assert all(label in comparison for label in ("Invoice Amount", "Original", "Your change"))
+    assert status.inner_text() == "Unsaved changes"
     page.locator("#review-diff-close-button").click()
     page.locator("#review-save-button").click()
     page.get_by_text("Draft saved", exact=True).wait_for()
@@ -1307,9 +1519,12 @@ def test_admin_panel_styles_match_and_wrap_without_clipping(page: Page, visual_a
 
     page.set_viewport_size({"width": 390, "height": 900})
     page.reload()
-    page.locator(".pipeline-draft-panel .admin-panel-actions").wait_for()
+    actions = page.locator(".editor-bar .admin-panel-actions")
+    expect(actions).to_be_visible()
+    expect(actions.locator("#pipeline-save-draft-button")).to_be_visible()
     assert _computed_style(page, ".pipeline-draft-panel .admin-panel-header", ["flexWrap"])["flexWrap"] == "wrap"
-    assert _computed_style(page, ".pipeline-draft-panel .admin-panel-actions", ["width"])["width"] != "auto"
+    assert _computed_style(page, ".editor-bar .admin-panel-actions", ["flexWrap"])["flexWrap"] == "wrap"
+    assert actions.evaluate("el => el.scrollWidth <= el.clientWidth")
     _assert_nonblank_screenshot(page)
     _assert_no_horizontal_overflow(page)
 
@@ -1389,7 +1604,9 @@ def test_operator_visual_login_hides_and_blocks_admin_surfaces(
     page: Page, visual_app: dict[str, str]
 ) -> None:
     """Verify operator restrictions against the started application."""
-    page.goto(f"{visual_app['base_url']}/logout")
+    page.get_by_role("radio").first.wait_for()
+    page.get_by_role("button", name="admin", exact=True).click()
+    page.get_by_role("link", name="Sign out").click()
     page.wait_for_url("**/login")
     page.locator('select[name="username"]').select_option("operator")
     page.locator('input[name="password"]').fill("OperatorPass1!")

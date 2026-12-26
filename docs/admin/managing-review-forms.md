@@ -63,9 +63,9 @@ does not change a published version or a document already accepted.
 
 ## Reuse extraction fields and preview a draft
 
-![Standalone Review Forms library with field reuse and sample preview](assets/review-form-workspace.png)
+![Shared review form opened from a pipeline with draft, publication and historical usage details](assets/review-form-workspace.png)
 
-**Review Forms** works independently of **Pipeline**. Use **Hide library** to
+**Review Forms** works independently of **Pipelines**. Use **Search review forms** to find a form by name or key. The heading distinguishes the draft revision from the latest published version. Historical use includes earlier published pipeline versions. Use **Hide library** to
 make room for wide tables. **Used by** counts distinct pipelines across their
 published history. Expand a pipeline to see its versions and gate references.
 An unavailable usage report leaves the number unknown.
@@ -98,7 +98,7 @@ the configured types. It requires no particular field key or document category.
    Set **Preview width** to **Narrow review pane (348 px)** to check how a
    wide table scrolls and where long single-line values may be clipped.
    Focus the table and use the left and right arrow keys to scroll.
-   Return to **Full width** to read the examples. Width affects only this preview.
+   Tab to a wide sample table and use the arrow keys to scroll across columns. Return to **Full width** to read the examples. Width affects only this preview.
 5. Save explicitly. Move controls affect the working order. Storage sorts
    mapping keys, including nested columns. Check the saved order before
    publishing. A published form becomes available to active pipelines only
@@ -234,7 +234,7 @@ The **Review Gate** task decides when processing pauses for an operator.
 The review form decides what the operator can enter. Put the gate after
 extraction and before exports or reference-file updates that need approved values.
 
-1. In **Pipeline**, choose the intended draft and its **Review Gate** task.
+1. In **Pipelines**, choose the intended draft and its **Review Gate** task.
 2. Choose the exact **Published review form version**. Check the form name and
    version number. Publishing another form version does not update this choice.
    Multiple differences from one source appear together. Collapse a group

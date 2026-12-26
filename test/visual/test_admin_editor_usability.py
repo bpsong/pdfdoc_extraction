@@ -349,6 +349,59 @@ def test_linked_form_header_and_column_entry(
         && el.scrollWidth <= el.clientWidth + 1""")
 
 
+def test_publication_actions_at_zoom(
+    page: Page, visual_app: dict[str, str], shared: dict[str, str],
+) -> None:
+    """Use the CSS viewport of 1366 x 768 at 200% and a real save notice."""
+    page.set_viewport_size({"width": 683, "height": 384})
+    page.goto(f"{visual_app['base_url']}/app/admin/pipeline?pipeline={shared['consumer-a']}")
+    expect(page.locator("#pipeline-form-notice")).to_contain_text("5 review field differences")
+    page.locator("#pipeline-validate-button").click()
+    publish = page.locator("#pipeline-publish-button")
+    expect(publish).to_be_enabled()
+    buttons = page.locator("#pipeline-publish-form .modal-action button")
+    cancel = buttons.first
+    confirm = buttons.last
+
+    def check_actions() -> None:
+        assert buttons.count() == 2
+        assert buttons.evaluate_all("""buttons => buttons.every(button => {
+            const r = button.getBoundingClientRect();
+            const form = button.form.getBoundingClientRect();
+            return r.top >= Math.max(0, form.top) && r.bottom <= Math.min(innerHeight, form.bottom)
+                && r.left >= Math.max(0, form.left) && r.right <= Math.min(innerWidth, form.right)
+                && [r.left + 4, r.right - 4].every(x =>
+                    document.elementFromPoint(x, r.top + r.height / 2) === button);
+        })""")
+
+    publish.click()
+    expect(confirm).to_be_enabled()
+    page.evaluate("DocFlow.showToast('Draft saved','success')")
+    expect(page.locator("#toast-root")).to_contain_text("Draft saved")
+    check_actions()
+    page.keyboard.press("Tab")
+    summary = page.locator("#pipeline-technical-changes summary")
+    expect(summary).to_be_focused()
+    summary.press("Enter")
+    expect(page.locator("#pipeline-technical-diff")).to_be_visible()
+    check_actions()
+    cancel.focus()
+    cancel.press("Tab")
+    expect(confirm).to_be_focused()
+    confirm.press("Shift+Tab")
+    expect(cancel).to_be_focused()
+    check_actions()
+    expect(page.locator("#toast-root")).not_to_contain_text("Draft saved", timeout=7000)
+    check_actions()
+    page.keyboard.press("Escape")
+    expect(publish).to_be_focused()
+    publish.click()
+    expect(confirm).to_be_enabled()
+    check_actions()
+    cancel.click()
+    expect(publish).to_be_focused()
+
+
 def test_publication_leads_with_form_differences(
     page: Page, visual_app: dict[str, str], shared: dict[str, str],
 ) -> None:
@@ -357,20 +410,28 @@ def test_publication_leads_with_form_differences(
     page.goto(f"{visual_app['base_url']}/app/admin/pipeline?pipeline={shared['consumer-a']}")
     notice = page.locator("#pipeline-form-notice")
     expect(notice).to_contain_text("5 review field differences")
+    expect(notice).to_contain_text("Missing table “line_items” and 4 columns")
+    expect(notice).to_contain_text("Check review coverage")
     expect(page.locator("#pipeline-step-jump")).to_have_value("0")
     page.locator("#pipeline-validate-button").click()
     expect(page.locator("#pipeline-validation-coverage")).to_contain_text("5 review field differences")
     expect(page.locator("#pipeline-publish-button")).to_be_enabled()
+    expect(page.locator("#pipeline-publish-help")).to_contain_text("Ready to publish")
     for _ in range(2):
         page.locator("#pipeline-publish-button").click()
         expect(page.locator("#pipeline-publish-coverage")).to_contain_text("5 review field differences")
-        expect(page.locator("#pipeline-changes")).to_contain_text("line_items[].unit_price")
+        expect(page.locator("#pipeline-publish-coverage")).to_contain_text("Missing table “line_items” and 4 columns")
+        for column in ("description", "line_amount", "quantity", "unit_price"):
+            expect(page.locator("#pipeline-changes")).to_contain_text(f"line_items[].{column}")
         expect(page.locator("#pipeline-publish-dialog-title")).to_be_focused()
+        expect(page.locator("#pipeline-changes")).to_contain_text("Existing assignments retain their versions.")
+        expect(page.locator("#pipeline-changes")).to_contain_text("Watch Folders")
         expect(page.locator("#pipeline-publish-coverage")).to_be_in_viewport()
         expect(page.locator("#pipeline-technical-diff")).to_be_hidden()
         page.locator("#pipeline-technical-changes summary").click()
         expect(page.locator("#pipeline-technical-diff")).to_contain_text("line_items")
-        page.locator("#pipeline-publish-dialog-cancel").click()
+        page.locator("#pipeline-publish-dialog-cancel").press("Enter")
+        expect(page.locator("#pipeline-publish-button")).to_be_focused()
     notice.get_by_role("button", name="View step 2").click()
     expect(page.locator("#gate-advisories")).to_be_focused()
     expect(page.locator("#gate-advisories")).to_contain_text("Shared (shared) v1")
@@ -547,6 +608,8 @@ def test_reuse_preview_and_independent_release(page: Page, visual_app: dict[str,
     base = visual_app["base_url"]
     page.goto(f"{base}/app/schemas?form={shared['form']}&pipeline={shared['consumer-a']}&gate=review")
     expect(page.locator("#schema-dependency-usage")).to_contain_text("Used by 2")
+    expect(page.locator("#form-publication")).to_contain_text("Latest published v1 · Historical use in 2 pipelines")
+    expect(page.get_by_role("searchbox", name="Search review forms")).to_have_count(1)
     writes = []
     page.on("request", lambda req: writes.append(req.url)
             if req.method != "GET" and not req.url.endswith("/api/session/refresh") else None)

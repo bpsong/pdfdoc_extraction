@@ -133,14 +133,15 @@ export function createHumanReviewView(state, elements, model, callbacks, docFlow
         }
 
         if (elements.lockSummary) {
-            const showOwnLockSummary = Boolean(state.lock && ownsLock);
+            const showOwnLockSummary = Boolean(state.lock && ownsLock && !state.releaseUncertain && !state.draftUnverified);
             elements.lockSummary.classList.toggle("hidden", !showOwnLockSummary);
             elements.lockSummary.textContent = showOwnLockSummary
                 ? `Claimed until ${docFlow.formatDateTime(state.lock.expires_at)}`
                 : "";
         }
 
-        const busy = state.completionPending || state.savingDraft;
+        elements.editor.disabled = state.releasing || state.releaseUncertain || state.draftUnverified;
+        const busy = state.completionPending || state.savingDraft || elements.editor.disabled;
         const claimDisabled = completed || Boolean(state.lock) || busy;
         elements.claimButton.disabled = claimDisabled;
         elements.claimButton.classList.toggle("hidden", claimDisabled);
@@ -264,8 +265,8 @@ export function createHumanReviewView(state, elements, model, callbacks, docFlow
         elements.diffBody.innerHTML = changes.map((change) => `
             <div class="review-diff-row">
                 <div class="font-medium">${escapeHtml(titleCase(change.field))}</div>
-                <div class="review-diff-value text-base-content/60">${escapeHtml(formatValue(change.old_value))}</div>
-                <div class="review-diff-value font-medium">${escapeHtml(formatValue(change.new_value))}</div>
+                <div class="review-diff-value"><strong>Original</strong><br>${escapeHtml(formatValue(change.old_value))}</div>
+                <div class="review-diff-value"><strong>Your change</strong><br>${escapeHtml(formatValue(change.new_value))}</div>
             </div>
         `).join("");
     }

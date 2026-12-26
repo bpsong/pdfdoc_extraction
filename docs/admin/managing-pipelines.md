@@ -37,7 +37,7 @@ pipeline that references it. A form draft is not a selectable published version.
 
 ## Create and publish a pipeline
 
-1. Sign in as **admin**, click **Pipeline**, then **New**.
+1. Sign in as **admin**, click **Pipelines**, then **New**.
 2. Enter a unique **Stable pipeline key**, for example `invoice-local-review`,
    and friendly **Pipeline name**, for example `Invoices — local with review`.
    The key starts with a letter and uses lowercase words/numbers separated by
@@ -69,6 +69,10 @@ edit it to configure supported task forms.
 
 ![Pipeline with a synthetic draft, step selector and editing actions](assets/pipeline-draft-workspace.png)
 
+The action bar identifies the pipeline, published base, draft revision and save state.
+Use **Pipeline maintenance** for reset, archive or cleanup. Each action has
+its own confirmation.
+
 Choose a step in **Editing draft** or use the step selector above the
 properties. **Back to steps** returns to the ordered list. **Save and compare**
 writes pending edits before generating the diff. After saving, verify the
@@ -81,7 +85,9 @@ form draft** to inspect a separate candidate. A missing table or column is
 advisory. Unknown outputs need manual checking. Server validation and existing
 publication rules still apply.
 
-From any step, check the difference count in the action bar. Choose
+**Ready to publish** means the saved draft passed server validation.
+**Check review coverage** can appear at the same time. It identifies differences
+between declared output and the selected review form. Choose
 **View step** for the affected gate. A missing table with four missing
 columns counts as five differences. A successful validation can still show
 these differences. If coverage is unknown, check the version and retry
@@ -90,6 +96,10 @@ before relying on the comparison.
 The publication dialog starts with the summary. Check each gate's form
 name, stable key and version. Expand **Technical changes** to inspect the
 full diff. Cancel to edit the draft or choose another version.
+
+At high zoom, scroll through the publication details to inspect **Technical
+changes**. **Cancel** and **Publish version** stay visible while you scroll
+and while **Draft saved** appears. Only **Publish version** confirms publication.
 
 Use **Open in Review Forms** to edit the shared form separately. Save the
 pipeline first if you want to reuse its changes. Publish the form, then
@@ -102,7 +112,7 @@ versions. Check version history before retrying an interrupted publication.
 1. **Save the draft.** Use **Save Draft** for task changes. After editing the pipeline name or description, leave the field and wait for the save message.
 2. **Check the settings.** Click **Validate** or **Save and validate**. The latter saves pending edits before checking them. Resolve blocking findings and read the warnings.
 3. **Publish.** Use **Diff** to inspect changes against a published version when available. Click **Publish**, confirm **Publish version** and record the version number. If you changed a review form, publish and activate it first and choose its version in **Review Gate** before publishing the pipeline.
-4. **Make a controlled upload possible.** For a new pipeline, click **Activate for uploads** in the agreed test window. Keep routine watch folders paused.
+4. **Make a controlled upload possible.** For a new pipeline, click **Activate for uploads** in the agreed test window. Keep routine watch folders paused. Publishing leaves existing assignments in place. Check the assigned version separately in **Watch Folders**.
 5. **Run a sample.** Choose the published version on **Upload & Process**. Check its pages, review decisions and actual files against the expected outcome.
 6. **Start routine intake.** If a watch folder is used, choose the tested version for that folder. Enable it for a controlled folder test and follow the resulting batch before releasing routine work.
 
@@ -182,7 +192,7 @@ Also test a supplier absent from the register and a PDF with a blank match field
 
 | Check | Evidence to inspect |
 | --- | --- |
-| Correct assignment | Reports/document details identify the intended pipeline and version. |
+| Correct assignment | Batches & Reports/document details identify the intended pipeline and version. |
 | Normal processing | A typical PDF reaches the expected finished state. |
 | Split behaviour, if configured | No-split and split choices work; every required page appears in the right child and each child reaches output. |
 | Extraction quality | Original extracted values, addresses and item counts match the PDF before corrections. Include the largest expected PDF and scans. |
@@ -218,7 +228,7 @@ to adopt your new configuration.
    A new publication does not update those assignments automatically.
 
 **Refresh** reloads and can discard unsaved task edits after confirmation.
-**Reset draft to published version** replaces the working draft with published
+Under **Pipeline maintenance**, **Reset draft to published version** replaces the working draft with published
 settings; save/validate the replacement if keeping it. It does not roll back
 accepted documents or folder assignments. **Clone** creates a separate inactive
 pipeline from the latest published settings, not from your unsaved draft, and
@@ -269,7 +279,7 @@ For permanent retirement or removal of finished history, follow
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. CSV lookup publication and export verified in synthetic Chromium acceptance |
+| Last verified | 2026-12-25 verified publication at 200% zoom in local Chromium. 2026-11-25 — repository/source review; no live deployment check. CSV lookup publication and export verified in synthetic Chromium acceptance |
 | Applies to | Current application screens |
 
 </details>

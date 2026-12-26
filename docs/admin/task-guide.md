@@ -1,6 +1,6 @@
 # Choose and configure pipeline tasks
 
-A task does one job, such as reading an invoice or saving a PDF copy. Open **Task Catalog** to find available tasks. **Importable** means the app can load that task. Add it to a draft in **Pipeline**, then run a sample after publication to check its connection and results.
+A task does one job, such as reading an invoice or saving a PDF copy. Open **Task Catalog** to find available tasks. **Importable** means the app can load that task. Add it to a draft in **Pipelines**, then run a sample after publication to check its connection and results.
 
 The names below are the catalog's generated labels. An existing pipeline may
 give the same task a friendlier **Label**, such as `Extract document data`.

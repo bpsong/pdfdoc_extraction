@@ -1,6 +1,7 @@
+import { actionLabel, targetLabel } from "../admin-event-labels.js?v=governance-1";
 /** Rendering and presentation for admin-dashboard. */
 export function createView(deps) {
-    const { state, docFlow } = deps;
+    const { state, docFlow, workspace } = deps;
 
     function escapeHtml(value) {
         return String(value === null || value === undefined ? "" : value)
@@ -41,7 +42,7 @@ export function createView(deps) {
         document.getElementById("admin-schema-health").textContent = schema.valid ? "Ready" : "Review";
         document.getElementById("admin-schema-summary").textContent = `${schema.summary?.errors || 0} errors, ${schema.summary?.warnings || 0} warnings`;
         document.getElementById("admin-pipeline-health").textContent = String(pipeline.current_template_count ?? "—");
-        document.getElementById("admin-draft-status").textContent = pipeline.has_draft ? "Draft pending" : "No draft";
+        document.getElementById("admin-draft-status").textContent = pipeline.has_draft ? "Global pipeline draft" : "No global pipeline draft";
 
         document.getElementById("admin-audit-count").textContent = String(audit.total_admin_events || 0);
         document.getElementById("admin-published-count").textContent = String(versions.published || 0);
@@ -62,7 +63,9 @@ export function createView(deps) {
             <tr>
                 <td class="text-xs">${escapeHtml(docFlow.formatDateTime(event.created_at))}</td>
                 <td>${escapeHtml(event.user || "system")}</td>
-                <td><span class="badge badge-sm badge-outline">${escapeHtml(event.event_type)}</span></td>
+                <td><strong>${escapeHtml(actionLabel(event.event_type))}</strong>
+                    <div class="text-xs">${escapeHtml(targetLabel(event))}</div>
+                </td>
             </tr>
         `).join("");
     }
@@ -79,8 +82,7 @@ export function createView(deps) {
         container.innerHTML = groups.map((group) => `
             <section class="admin-settings-group">
                 <div>
-                    <h3 class="font-semibold text-sm">${escapeHtml(titleCase(group.name))}</h3>
-                    <p class="text-xs text-base-content/50">Editable allow-listed values</p>
+                    <h3 class="font-semibold text-sm">${group.name === "ui" ? "Display" : escapeHtml(titleCase(group.name))}</h3>
                 </div>
                 <div class="admin-settings-grid">
                     ${(group.settings || []).map((setting) => settingInput(setting)).join("")}
@@ -91,7 +93,8 @@ export function createView(deps) {
 
     function settingInput(setting) {
         const key = escapeHtml(setting.key);
-        const label = escapeHtml(setting.label);
+        const label = setting.key === "review.lock_timeout_minutes"
+            ? "Review lock timeout (minutes)" : escapeHtml(setting.label);
         const type = escapeHtml(setting.type);
         if (setting.type === "bool") {
             return `

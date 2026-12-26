@@ -590,7 +590,7 @@ def create_app() -> FastAPI:
             "processing_overview.html",
             page_title="Processing Overview",
             page_subtitle="Track splitting, extraction, review, and completion state.",
-            active_nav="upload",
+            active_nav="reports",
         )
 
     @app.get("/app/batches/{batch_id}/split-results", response_class=HTMLResponse)
@@ -602,7 +602,7 @@ def create_app() -> FastAPI:
             "split_results.html",
             page_title="Split Results",
             page_subtitle="Inspect source PDFs and generated child documents.",
-            active_nav="upload",
+            active_nav="reports",
             batch_id=batch_id,
         )
 
@@ -615,7 +615,7 @@ def create_app() -> FastAPI:
             "processing_overview.html",
             page_title="Processing Overview",
             page_subtitle="Track splitting, extraction, review, and completion state.",
-            active_nav="upload",
+            active_nav="reports",
             batch_id=batch_id,
         )
 
@@ -628,7 +628,7 @@ def create_app() -> FastAPI:
             "extraction_results.html",
             page_title="Extraction Results",
             page_subtitle="Inspect extracted fields and confidence values.",
-            active_nav="upload",
+            active_nav="reports",
             document_id=document_id,
         )
 
@@ -682,7 +682,7 @@ def create_app() -> FastAPI:
         return await render_app_page(
             request,
             "reports.html",
-            page_title="Reports",
+            page_title="Batches & Reports",
             page_subtitle="Review processing and review activity.",
             active_nav="reports",
         )
@@ -694,7 +694,7 @@ def create_app() -> FastAPI:
         return await render_app_page(
             request,
             "config_validation.html",
-            page_title="Validation Center",
+            page_title="Configuration Checks",
             page_subtitle="Review configuration, schema, and pipeline findings.",
             active_nav="validation",
             admin_required=True,
@@ -707,7 +707,7 @@ def create_app() -> FastAPI:
         return await render_app_page(
             request,
             "schema_editor.html",
-            page_title="Review Form Editor",
+            page_title="Review Forms",
             page_subtitle="Manage forms used by operators to review extracted document data.",
             active_nav="schemas",
             admin_required=True,
@@ -734,7 +734,7 @@ def create_app() -> FastAPI:
         return await render_app_page(
             request,
             "admin_dashboard.html",
-            page_title="Admin Overview",
+            page_title="Overview & Settings",
             page_subtitle="Configuration health and governance overview.",
             active_nav="admin_home",
             admin_required=True,
@@ -746,7 +746,7 @@ def create_app() -> FastAPI:
         return await render_app_page(
             request,
             "admin_users.html",
-            page_title="User Management",
+            page_title="Account Passwords",
             page_subtitle="Change passwords for the admin and operator accounts.",
             active_nav="users",
             admin_required=True,
@@ -756,7 +756,7 @@ def create_app() -> FastAPI:
     async def app_watch_folders_page(request: Request):
         """Serve independent watch-folder administration."""
         return await render_app_page(
-            request, "watch_folders.html", page_title="Watch folders",
+            request, "watch_folders.html", page_title="Watch Folders",
             page_subtitle="Route incoming PDFs to published pipeline versions.",
             active_nav="watch_folders", admin_required=True,
         )
@@ -768,7 +768,7 @@ def create_app() -> FastAPI:
         return await render_app_page(
             request,
             "pipeline_config.html",
-            page_title="Pipeline",
+            page_title="Pipelines",
             page_subtitle="Configure task order, enablement, and parameters.",
             active_nav="pipeline",
             admin_required=True,
@@ -806,7 +806,7 @@ def create_app() -> FastAPI:
         return await render_app_page(
             request,
             "admin_audit.html",
-            page_title="Audit Log",
+            page_title="Admin Audit Log",
             page_subtitle="Inspect configuration and governance events.",
             active_nav="audit",
             admin_required=True,

@@ -17,12 +17,12 @@ export function createView(deps) {
             .replace(/\b\w/g, (letter) => letter.toUpperCase());
     }
 
-    function statusBadge(status) {
-        return `<span class="badge ${docFlow.statusBadgeClass(status, "pending")} badge-sm">${escapeHtml(docFlow.statusLabel(status, "pending"))}</span>`;
+    function statusBadge(status, label = status === "review_required" ? "Review required" : docFlow.statusLabel(status, "pending")) {
+        return `<span class="badge ${docFlow.statusBadgeClass(status, "pending")} badge-sm">${escapeHtml(label)}</span>`;
     }
 
     function pageLabel(child) {
-        if (child.page_start && child.page_end) {
+        if (!child.pages?.length && child.page_start && child.page_end) {
             return child.page_start === child.page_end ? `Page ${child.page_start}` : `Pages ${child.page_start}-${child.page_end}`;
         }
         if (Array.isArray(child.pages) && child.pages.length) {
@@ -41,8 +41,10 @@ export function createView(deps) {
             const count = Number(summary.documents_continuing || 0);
             documentsContinuing.textContent = `${count} original${count === 1 ? "" : "s"} continued`;
         }
-        successful.textContent = summary.successful || 0;
-        failed.textContent = summary.failed || 0;
+        const withoutFailure = Number(summary.successful || 0);
+        const failedCount = Number(summary.failed || 0);
+        successful.textContent = `${withoutFailure} ${withoutFailure === 1 ? "child" : "children"} without a recorded failure`;
+        failed.textContent = `${failedCount} failed ${failedCount === 1 ? "child" : "children"}`;
     }
 
     function childRows(source) {
@@ -91,14 +93,17 @@ export function createView(deps) {
             .map((source) => {
                 const firstChild = source.children && source.children[0];
                 const extractionId = source.extraction_document_id || (firstChild && firstChild.document_id);
+                const target = source.children?.find(child => child.document_id === extractionId);
+                const destination = target ? target.filename || (pageLabel(target) !== "-" ? pageLabel(target) : target.document_id)
+                    : extractionId === source.document_id ? "original document" : extractionId;
                 const action = extractionId
-                    ? `<a href="/app/documents/${encodeURIComponent(extractionId)}/extraction" class="btn btn-primary btn-xs">View Extraction</a>`
+                    ? `<a href="/app/documents/${encodeURIComponent(extractionId)}/extraction" class="btn btn-primary btn-xs">View Extraction</a><div class="split-target">${escapeHtml(destination)}</div>`
                     : '<span class="text-xs text-base-content/40">No extraction</span>';
                 return `
                     <tr class="split-source-row">
                         <td class="text-sm font-medium">${escapeHtml(source.source_file || source.document_id)}</td>
                         <td class="text-sm" data-label="Documents Created">${Number(source.documents_created || 0)}</td>
-                        <td data-label="Status">${statusBadge(source.status)}</td>
+                        <td data-label="Status">${source.split_outcome === "split_completed" || source.status === "success" ? statusBadge("success", "Split succeeded") : statusBadge(source.status)}</td>
                         <td>${action}</td>
                     </tr>
                     ${childRows(source)}

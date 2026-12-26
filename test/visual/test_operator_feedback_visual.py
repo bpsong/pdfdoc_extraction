@@ -104,15 +104,15 @@ def test_review_completion_vocabulary_and_independent_panes(
         arg=saved_split,
     )
 
-    page.evaluate("document.body.classList.remove('sidebar-collapsed')")
     page.set_viewport_size({"width": 950, "height": 768})
+    page.get_by_role("button", name="Expand navigation").click()
     page.locator('#human-review-workspace.is-narrow').wait_for()
     assert page.locator('.review-editor-panel').evaluate(
         "node => node.getBoundingClientRect().right <= innerWidth"
     )
     page.locator('#human-review-workspace').evaluate('node => node.scrollTop = node.scrollHeight')
     _capture(page, '12-review-narrow-desktop')
-    page.evaluate("document.body.classList.add('sidebar-collapsed')")
+    page.get_by_role("button", name="Collapse navigation").click()
 
     page.set_viewport_size({"width": 1024, "height": 768})
     divider.press("End")
@@ -152,6 +152,13 @@ def test_review_completion_vocabulary_and_independent_panes(
         "No model confidence", exact=True
     ).count() == 1
     _capture(page, "08-extraction-reviewed-vocabulary")
+    page.set_viewport_size({"width": 390, "height": 844})
+    amount = page.locator('#extraction-fields-table-body tr[data-field-key="invoice_amount"]')
+    expect(amount.locator("td").nth(1)).to_contain_text("70")
+    expect(amount.locator("td").nth(2)).to_contain_text("75")
+    expect(amount.locator("td").nth(4)).to_contain_text("Corrected")
+    expect(amount).to_have_css("display", "block")
+    assert amount.evaluate("row => row.scrollWidth <= row.clientWidth")
 
     page.set_viewport_size({"width": 1265, "height": 712})
     page.goto(
@@ -296,6 +303,9 @@ def test_batch_failure_guidance(page: Page, visual_app: dict[str, str]) -> None:
     notice = page.locator('#processing-failure-notice')
     expect(notice).to_be_visible()
     expect(notice).to_contain_text('2 documents have recorded failures')
+    expect(notice).to_contain_text("1 currently failed")
+    expect(notice).to_contain_text("Earlier failures")
+    expect(page.locator('a[href="/app/documents/task-failed-doc/extraction"]')).to_be_visible()
     assert notice.get_by_role('link').count() == 2
     assert notice.get_by_role('link').first.get_attribute('href') == '/app/failures?document_id=failed-doc'
     assert 'successful-invoice' not in notice.inner_text()
@@ -310,3 +320,30 @@ def test_batch_failure_guidance(page: Page, visual_app: dict[str, str]) -> None:
     page.reload()
     expect(page.locator('#processing-progress-region')).to_have_attribute('aria-busy', 'false')
     expect(notice).to_be_hidden()
+
+
+def test_failure_segment_and_recovery(page: Page, visual_app: dict[str, str]) -> None:
+    """Match batch evidence and keep current status ahead of any resubmission."""
+    batch = f"/app/batches/{visual_app['batch_id']}"
+    page.goto(visual_app["base_url"] + batch)
+    failed = page.locator("#processing-table-body tr").filter(has_text="phase14-child-failed.pdf")
+    expect(failed).to_contain_text("Pages 3–4")
+    expect(failed).to_contain_text("phase14-source-package")
+    expect(failed).to_contain_text("100%")
+    failed.get_by_role("link", name="Open Failure").click()
+    detail = page.locator("#failure-detail-body")
+    for label in ("phase14-child-failed.pdf", "Pages 3–4", "phase14-source-package",
+                  "Extract Invoice Fields", "Current document status: Failed"):
+        expect(detail).to_contain_text(label)
+    expect(detail.get_by_role("link", name="Check batch status")).to_have_attribute("href", batch)
+    page.get_by_role("button", name="Open Failure").press("Enter")
+    expect(page.locator("#failure-detail-title")).to_be_focused()
+    detail.locator("summary").press("Enter")
+    expect(detail).to_contain_text("extract_invoice_fields")
+    expect(page.locator("#failure-pdf-viewer canvas").first).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("""async () => {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await Promise.allSettled(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+    }""")
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")

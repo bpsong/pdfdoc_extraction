@@ -1,6 +1,17 @@
 {% extends "app_base.html" %}
 
+{% block header_actions %}
+<div class="failure-alert-control">
+    <button id="clear-failure-notifications-button" class="btn btn-outline btn-sm hidden" type="button"
+        aria-describedby="failure-alert-scope">Clear failure alerts for everyone</button>
+    <span id="failure-alert-scope">All batches. Records remain. No work is retried.</span>
+</div>
+{% endblock %}
+
 {% block content %}
+<div class="flex flex-wrap gap-2 text-sm mb-2">
+    <a class="link link-primary" href="/app/reports">Back to Batches &amp; Reports</a>
+</div>
 <div id="processing-workspace" class="app-workspace" data-batch-id="{{ batch_id|default('') }}">
     <section id="processing-failure-notice" class="alert alert-warning text-left hidden" role="status" aria-live="polite" aria-atomic="true"></section>
     <section class="card bg-base-100 shadow-sm">
@@ -8,7 +19,6 @@
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 class="font-semibold">Pipeline Status</h2>
                 <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                    <button id="clear-failure-notifications-button" class="btn btn-error btn-sm hidden" type="button">Clear Error Notification</button>
                     {% if batch_id is defined and batch_id %}
                     <span class="badge badge-outline badge-sm max-w-full truncate" title="{{ batch_id }}">{{ batch_id }}</span>
                     {% else %}
@@ -40,7 +50,7 @@
                 <h2 class="font-semibold">Processing Queue</h2>
                 <a id="split-results-link" href="#" class="btn btn-primary btn-sm hidden">View Split Results</a>
             </div>
-            <div id="processing-table-region" class="app-table-region app-queue-table-region rounded-none border-x-0 border-b-0" role="region" aria-labelledby="processing-queue-heading" aria-busy="true">
+            <div id="processing-table-region" tabindex="0" class="app-table-region app-queue-table-region rounded-none border-x-0 border-b-0" role="region" aria-labelledby="processing-queue-heading" aria-busy="true">
                 <h2 id="processing-queue-heading" class="sr-only">Processing queue</h2>
                 <table class="table table-sm table-zebra app-queue-table processing-queue-table">
                     <thead>
@@ -66,5 +76,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/processing-overview/index.js?v=review-continuation-2"></script>
+<script type="module" src="/static/js/processing-overview/index.js?v=stability-1"></script>
 {% endblock %}

@@ -1,6 +1,6 @@
 /** DOM rendering for scalar, object, and array review fields. */
 
-import { reviewPointer } from './validation.js?v=durable-review-1';
+import { reviewPointer } from './validation.js?v=recovery-1';
 
 export function createHumanReviewFieldView(state, elements, model, view, callbacks = {}) {
     const { escapeHtml, titleCase, defaultValueForField, getByPath, setByPath, pathString, formatValue, optionItems, encodedOptionValue, decodedOptionValue, numberStep, formatInputValue, scalarTextValue, fieldLabel, fieldHelpText, isComplete, canEditPath, isHighlighted, shouldShowSourceValue, fieldForPath, confidenceInfoForPath, parseInputValue, defaultObjectArrayRow } = model;
@@ -20,7 +20,8 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
             input.maxLength = Number(field.max_length);
         }
         if (field.pattern && input.tagName !== "TEXTAREA") {
-            input.pattern = field.pattern;
+            // HTML patterns consume the whole value. The server uses re.match.
+            input.pattern = `(?:${field.pattern}).*`;
         }
         if (input.type === "number") {
             if (field.min_value !== null && field.min_value !== undefined && field.min_value !== "") {
@@ -143,7 +144,7 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
             input.value = value === null || value === undefined ? "" : encodedOptionValue(value);
         } else if (field.type === "boolean" || field.editor === "checkbox") {
             input = createElement("select", "select select-bordered select-sm w-full");
-            input.appendChild(new Option(field.required ? "Missing - choose true or false" : "Missing", ""));
+            input.appendChild(new Option(field.required ? "Choose True or False" : "Missing", ""));
             input.appendChild(new Option("True", "true"));
             input.appendChild(new Option("False", "false"));
             input.value = value === true ? "true" : value === false ? "false" : "";
@@ -172,7 +173,7 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         input.addEventListener(eventName, () => {
             setByPath(state.values, pathParts, parseInputValue(input, field));
             setConstraintState(input, wrapper);
-            callbacks.changed?.();
+            callbacks.changed?.(input);
         });
         if (!wrapper.children.length) {
             wrapper.appendChild(input);
@@ -257,7 +258,7 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
                     setByPath(state.values, pathParts, textarea.value);
                     textarea.classList.add("textarea-error");
                 }
-                callbacks.changed?.();
+                callbacks.changed?.(textarea);
             });
             body.appendChild(textarea);
         } else {
@@ -348,6 +349,9 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         group.appendChild(header);
 
         const body = createElement("div", "review-nested-body review-object-array");
+        body.tabIndex = 0;
+        body.setAttribute("role", "region");
+        body.setAttribute("aria-label", fieldLabel(field));
         if (!itemFields.length) {
             body.appendChild(createElement("div", "text-sm text-base-content/50", "No item schema available"));
         } else {
@@ -423,9 +427,6 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
             return;
         }
         state.schemaFields.forEach((field) => {
-            if (!Object.prototype.hasOwnProperty.call(state.values, field.key)) {
-                state.values[field.key] = defaultValueForField(field);
-            }
             renderField(field, [field.key], elements.fieldsContainer);
         });
         const preferredField = state.schemaFields.find((field) => isHighlighted([field.key])) || state.schemaFields[0];

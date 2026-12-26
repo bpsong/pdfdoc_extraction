@@ -7,19 +7,19 @@ import {
     summaryText,
     taskKind,
     withoutHousekeeping,
-} from "./pipeline-config/model.js?v=admin-6a";
-import { deleteParam, getParam, setParam } from "./pipeline-config/parameters.js?v=admin-6a";
-import { createPipelineApi } from "./pipeline-config/api.js?v=admin-6a";
-import { buildPipelineYamlPreview } from "./pipeline-config/preview.js?v=admin-6a";
-import { createPipelineWorkspaceView } from "./pipeline-config/workspace-view.js?v=admin-6a";
-import { createPipelineTaskEditors } from "./pipeline-config/task-editors.js?v=admin-6a";
-import { createPipelineResourceBrowser } from "./pipeline-config/resource-browser.js?v=admin-6a";
-import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=admin-6a";
+} from "./pipeline-config/model.js?v=recovery-1";
+import { deleteParam, getParam, setParam } from "./pipeline-config/parameters.js?v=recovery-1";
+import { createPipelineApi } from "./pipeline-config/api.js?v=recovery-1";
+import { buildPipelineYamlPreview } from "./pipeline-config/preview.js?v=recovery-1";
+import { createPipelineWorkspaceView } from "./pipeline-config/workspace-view.js?v=recovery-1";
+import { createPipelineTaskEditors } from "./pipeline-config/task-editors.js?v=recovery-1";
+import { createPipelineResourceBrowser } from "./pipeline-config/resource-browser.js?v=recovery-1";
+import { createPipelineLifecycle } from "./pipeline-config/lifecycle.js?v=recovery-1";
 
-import { publishOnce, validationRevisionChanged } from "./admin-publication.js?v=admin-6a";
-import { createGateAdvisories, coverageSummary } from "./pipeline-config/gate-advisories.js?v=admin-6a";
-import { createSchemaEditorApi } from "./schema-editor/api.js?v=admin-6a";
-import { editorContext, visitEditor } from "./admin-editor-navigation.js?v=admin-6a";
+import { publishOnce, validationRevisionChanged } from "./admin-publication.js?v=recovery-1";
+import { createGateAdvisories, coverageSummary } from "./pipeline-config/gate-advisories.js?v=recovery-1";
+import { createSchemaEditorApi } from "./schema-editor/api.js?v=recovery-1";
+import { editorContext, visitEditor } from "./admin-editor-navigation.js?v=recovery-1";
 
 (function () {
     "use strict";
@@ -355,7 +355,7 @@ import { editorContext, visitEditor } from "./admin-editor-navigation.js?v=admin
         document.getElementById("pipeline-technical-changes").open = false;
         const technical = document.getElementById("pipeline-technical-diff");
         technical.textContent = "Loading changes…";
-        publishForm.scrollTop = 0;
+        document.getElementById("pipeline-publish-content").scrollTop = 0;
         document.getElementById("pipeline-publish-dialog-title").focus({ preventScroll: true });
         const [diff, reports] = await Promise.allSettled([api.getDiff(state.templateId), advisories.reports(state)]);
         if (request !== publicationRequest) return;
@@ -373,7 +373,7 @@ import { editorContext, visitEditor } from "./admin-editor-navigation.js?v=admin
             if (gate.newer) lines.push("Available separately · " + gate.newer);
         }
         lines.push("Enabled · " + state.draft.steps.filter(s => s.enabled).map(s => s.key).join(" → "),
-            "Existing assignments retain their versions. Check intake and watch bindings separately.");
+            "Existing assignments retain their versions. Check intake and Watch Folders separately.");
         technical.textContent = diff.value?.text || (diff.value ? "No changes" : "Diff unavailable");
         summary.textContent = lines.join("\n");
         publishDialogConfirm.disabled = false;
@@ -691,7 +691,7 @@ import { editorContext, visitEditor } from "./admin-editor-navigation.js?v=admin
             : "Saved";
         const live = state.versions.find(v => v.id === state.baseVersionId);
         pipelineState.textContent = state.loading ? "Loading…" : state.template
-            ? `${state.template.name} · ${live ? "v" + live.version_number : "Unpublished"} · r${state.revision} · ${steps.filter(s => s.enabled !== false).length} enabled · ${status}`
+            ? `${state.template.name} · ${live ? "Published base v" + live.version_number : "Unpublished"} · Draft r${state.revision} · ${status} · ${steps.filter(s => s.enabled !== false).length} enabled`
             : "Select or create a pipeline";
         advisories.render(state);
         workspaceView.render(state);
@@ -1763,6 +1763,17 @@ import { editorContext, visitEditor } from "./admin-editor-navigation.js?v=admin
         }
     });
     publishDialog.addEventListener("keydown", (event) => {
+        if (event.key === "Tab") {
+            const first = document.getElementById("pipeline-publish-content");
+            const last = publishDialogConfirm.disabled ? publishDialogCancel : publishDialogConfirm;
+            if (event.shiftKey && (event.target === first || event.target.id === "pipeline-publish-dialog-title")) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && event.target === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
         if (event.key === "Escape" && !publishDialogCancel.disabled) {
             closePublishDialog();
         }

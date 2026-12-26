@@ -63,7 +63,7 @@ def test_review_claim_save_reload_block_correct_complete_and_mobile(tmp_path):
             base = f"http://127.0.0.1:{port}"
             page.goto(base + "/login")
             page.locator('input[name="password"]').fill("AdminPassword1!")
-            page.get_by_role("button", name="Login", exact=True).click()
+            page.get_by_role("button", name="Sign in", exact=True).click()
             page.wait_for_url("**/app/upload")
             page.goto(f"{base}/app/review/{review_id}")
             subtotal = page.locator('input[data-field-path="subtotal"]')

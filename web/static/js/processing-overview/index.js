@@ -1,1 +1,1 @@
-import './controller.js?v=review-continuation-2';
+import './controller.js?v=stability-1';

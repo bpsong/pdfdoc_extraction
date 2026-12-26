@@ -8,7 +8,7 @@
                 <h2 class="font-semibold">Failed Documents</h2>
                 <span id="failures-count" class="badge badge-error badge-sm">0</span>
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto" role="region" tabindex="0" aria-label="Recorded failures">
                 <table class="table table-sm">
                     <thead>
                         <tr class="text-xs text-base-content/50">
@@ -40,7 +40,7 @@
         <div class="card-body">
             <div class="flex items-center justify-between gap-3 mb-3">
                 <div class="min-w-0">
-                    <h2 id="failure-detail-title" class="font-semibold truncate">Failure Detail</h2>
+                    <h2 id="failure-detail-title" class="font-semibold" tabindex="-1">Failure Detail</h2>
                     <p id="failure-detail-subtitle" class="text-xs text-base-content/50">Select a failed document</p>
                 </div>
                 <a id="failure-source-link" class="btn btn-outline btn-sm hidden" href="#" target="_blank" rel="noopener">Open Source PDF</a>
@@ -55,5 +55,5 @@
 
 {% block scripts %}
 <script src="/static/js/pdf_viewer.js?v=pdf-evidence-4" defer></script>
-<script type="module" src="/static/js/failures/index.js?v=controller-modularization-7a"></script>
+<script type="module" src="/static/js/failures/index.js?v=work-1"></script>
 {% endblock %}

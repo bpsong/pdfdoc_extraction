@@ -1,24 +1,48 @@
 {% extends "app_base.html" %}
 
-{% block header_actions %}
-<button class="btn btn-outline btn-sm" id="validation-active-button" type="button" title="Checks the running config.yaml">Check config.yaml</button>
-<button class="btn btn-outline btn-sm" id="validation-pipeline-button" type="button" title="Checks the current pipeline draft">Check pipeline draft</button>
-<button class="btn btn-outline btn-sm" id="validation-schemas-button" type="button" title="Checks all saved review-form schemas">Check review forms</button>
-{% endblock %}
-
 {% block content %}
 <div class="validation-workspace" id="config-validation-workspace">
-    <section class="card bg-base-100 shadow-sm validation-controls-panel">
-        <div class="panel-header">
-            <div>
-                <h2 class="font-semibold">Validation results</h2>
-                <p class="text-xs text-base-content/50" id="validation-source-label">Loading validation target</p>
-            </div>
+    <section class="card bg-base-100 shadow-sm">
+        <div class="validation-actions">
+            <button class="btn btn-outline btn-sm" id="validation-active-button" type="button">Check config.yaml</button>
+            <button class="btn btn-outline btn-sm" id="validation-pipeline-button" type="button" aria-describedby="global-check-help">Check global pipeline configuration</button>
+            <button class="btn btn-outline btn-sm" id="validation-schemas-button" type="button">Check review forms</button>
         </div>
-        <div class="card-body gap-4">
-            <p class="text-sm text-base-content/70">
-                Choose a target. Results always identify whether they apply to config.yaml, the current pipeline draft, review forms, or pasted YAML.
-            </p>
+        <p class="text-sm" id="global-check-help">
+            Global errors don’t block named drafts. In the
+            <a class="link link-primary" href="/app/admin/pipeline">pipeline editor</a>,
+            confirm the template and revision, then choose <strong>Validate</strong>.
+        </p>
+    </section>
+
+    <section class="card bg-base-100 shadow-sm">
+        <div class="validation-summary-panel">
+            <div role="status" aria-atomic="true">
+                <h2 class="font-semibold" id="validation-source-label" tabindex="-1">Loading validation target</h2>
+                <p class="text-2xl font-bold" id="validation-readiness">Checking…</p>
+            </div>
+            <dl class="validation-counts">
+                <div><dt>Errors</dt><dd id="validation-errors-count">—</dd></div>
+                <div><dt>Warnings</dt><dd id="validation-warnings-count">—</dd></div>
+                <div><dt>Info</dt><dd id="validation-info-count">—</dd></div>
+            </dl>
+        </div>
+        <h3 class="font-semibold text-sm" id="validation-findings-summary"></h3>
+        <table class="table table-sm validation-findings-table" aria-labelledby="validation-findings-summary" hidden>
+            <thead>
+                <tr><th>Level</th><th>Message</th><th>Path</th><th>Suggestion</th><th>Code</th><th>Location</th></tr>
+            </thead>
+            <tbody id="validation-findings-body"></tbody>
+        </table>
+        <button class="btn btn-outline btn-sm self-start" id="validation-raw-toggle" type="button"
+            aria-controls="validation-raw-json" aria-expanded="false" disabled>Show raw details</button>
+        <pre class="validation-raw-json hidden" id="validation-raw-json"
+            role="region" aria-label="Raw validation details" tabindex="0"></pre>
+    </section>
+
+    <section class="card bg-base-100 shadow-sm">
+        <h2 class="font-semibold">Check pasted YAML</h2>
+        <div class="validation-yaml">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <label class="label cursor-pointer justify-start gap-3">
                     <input class="toggle toggle-sm" id="validation-strict-toggle" type="checkbox">
@@ -42,64 +66,9 @@
         </div>
     </section>
 
-    <section class="validation-summary-panel">
-        <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Errors</div>
-            <div class="stat-value text-2xl text-error" id="validation-errors-count">0</div>
-        </div>
-        <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Warnings</div>
-            <div class="stat-value text-2xl text-warning" id="validation-warnings-count">0</div>
-        </div>
-        <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Info</div>
-            <div class="stat-value text-2xl" id="validation-info-count">0</div>
-        </div>
-        <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Selected target</div>
-            <div class="stat-value text-2xl" id="validation-readiness">Not run</div>
-        </div>
-    </section>
-
-    <section class="card bg-base-100 shadow-sm validation-findings-panel">
-        <div class="panel-header">
-            <div>
-                <h2 class="font-semibold">Findings</h2>
-                <p class="text-xs text-base-content/50" id="validation-findings-summary">No validation run</p>
-            </div>
-        </div>
-        <div class="px-4 pt-4 hidden" id="validation-success-banner"></div>
-        <div class="overflow-x-auto">
-            <table class="table table-sm validation-findings-table">
-                <thead>
-                    <tr>
-                        <th>Level</th>
-                        <th>Code</th>
-                        <th>Path</th>
-                        <th>Message</th>
-                        <th>Suggestion</th>
-                        <th>Location</th>
-                    </tr>
-                </thead>
-                <tbody id="validation-findings-body">
-                    <tr>
-                        <td colspan="6" class="text-center text-base-content/50 py-10">No validation findings</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <section class="card bg-base-100 shadow-sm validation-raw-panel">
-        <div class="panel-header">
-            <h2 class="font-semibold">Raw Details</h2>
-            <button class="btn btn-outline btn-sm" id="validation-raw-toggle" type="button">Show raw details</button>
-        </div>
-        <pre class="validation-raw-json hidden" id="validation-raw-json">{}</pre>
-    </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/config-validation/index.js?v=controller-modularization-7a"></script>
+<script type="module" src="/static/js/config-validation/index.js?v=stability-1"></script>
 {% endblock %}

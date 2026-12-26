@@ -14,13 +14,43 @@ The source PDF remains unchanged.
 
 ![Use Save Draft to keep unfinished work. Complete Review submits your checked values.](assets/review-buttons.png)
 
-Use Save Draft to keep unfinished work. Complete Review submits your checked values.
+**Claimed until** tells you who has editing access and when it ends. The status
+beside the actions tracks field changes separately. **No changes** means you
+have no edits to save. **Unsaved changes** means the current entries differ
+from the last loaded or saved values. Undoing your edits restores the previous
+status. **Preview Diff** compares **Original** with **Your change**. Neither
+preview nor **Revalidate** saves anything. If you edit a field while a preview
+is loading, choose **Preview Diff** again to compare your latest values.
+
+Wait for **Saving draft…** to change to **Draft saved**. If you edit a field
+while a save is in progress, the newer edit still needs saving. This includes
+returning to the original amount. Check for **Unsaved changes** after the reply
+and save again to keep the value on screen. If you see
+**Save failed**, keep the page open and follow the guidance in the form.
+Restoring every field to its last saved or original value clears a temporary
+save error. If the claim changed, check who holds it before retrying.
+A saved draft leaves processing paused.
+
+**If the connection drops during Save Draft**, keep the tab open while
+**Checking draft…** appears. The app checks your claim and the saved draft.
+For example, you might change 72 back to 70 while the server saves 72.
+If the stored amount differs, check the value on screen and choose
+**Save Draft** again only if you want to keep your edit.
+
+![Recovery notice showing a stored invoice amount of 72](assets/review-draft-recovery.png)
+
+If you see **Check draft**, copy your corrections to an approved secure
+location before reloading. Verify the saved draft and your claim before
+reapplying any changes. Contact support if you cannot verify either.
+
+If you choose **Sign out** with unsaved edits, **Stay** or Escape keeps
+the review open and returns keyboard focus to **Sign out**.
 
 ## Open and claim a review
 
 1. Click **Review Queue**. **Needs review** contains outstanding decisions;
    **History** contains completed ones.
-2. Use **Pipeline** and **Search documents** to narrow the list. Check the
+2. Use **Pipelines** and **Search documents** to narrow the list. Check the
    filename and pipeline, especially when similar documents appear.
 3. Use the ownership filters below to find available work or return to your item.
 4. Click **Claim & review** under the document name for an available extraction review, or
@@ -32,14 +62,16 @@ Use Save Draft to keep unfinished work. Complete Review submits your checked val
 
 ![Review Queue filters for outstanding, completed and claimed items](assets/queue-filters.png)
 
+**Status** switches between outstanding work and history. **Ownership** applies to outstanding work. Returning from an item in the same tab restores your filters and refreshes claims. Use **Clear filters** to show all outstanding work again.
+
 Choose **Needs review** for outstanding work. **Unclaimed** shows items available to pick up.
 
 | Queue control | How to use it |
 | --- | --- |
 | **All active** | See outstanding items regardless of ownership. |
 | **Unclaimed** | Find work available to claim. Expired claims become available again. |
-| **Assigned to me** | Return to an item claimed by your signed-in account. |
-| **Claimed by others** | Inspect work reserved by another account; do not assume it is available to edit. |
+| **Claimed by this account** | Return to an item claimed by your signed-in account. |
+| **Claimed by other accounts** | Inspect work reserved by another account; do not assume it is available to edit. |
 | **History** | Inspect completed reviews and split plans; it is not the unfinished-work list. |
 | Column heading buttons | Sort by Document, Pipeline, Fields to check, Review signal, Queued at or Status; click again to change direction. |
 | **Rows per page**, **Previous**, **Next** | Browse 10, 25, 50 or 100 rows per page. Filters/page-size changes return to page one; sorting applies to all matching items, not just visible rows. |
@@ -51,7 +83,7 @@ For Manual split it says **Manual task** and shows a page count, because that
 decision is about boundaries rather than extraction confidence.
 
 Claims identify accounts, not individual people. If colleagues share the
-operator login, **Assigned to me** can include their work too. Coordinate your
+operator login, **Claimed by this account** can include their work too. Coordinate your
 items and avoid editing the same document in several tabs or computers.
 
 ## Check and correct the form
@@ -150,6 +182,19 @@ Check the PDF, supply only supported facts, and **Revalidate** after changes.
 | **Release** | Returns unfinished work to the queue. Save the draft first if the next reviewer should receive your corrections. |
 | **Back to Queue** | Navigation only; do not rely on it to save edits or release the claim. |
 
+If you try to leave with unsaved work, choose **Stay** to keep editing.
+**Discard and leave** drops local edits and follows your link. Your claim
+remains in place until released or expired. **Discard and release** drops
+local edits and returns the item to the queue. Previously saved corrections
+remain. While **Releasing review…** is shown, editing and submission are
+disabled. If release fails and you still hold the claim, save or retry.
+If you see **Check claim**, copy your corrections before reloading and
+confirm ownership before editing again.
+
+![Releasing review with Release, Save Draft and Complete Review unavailable](assets/review-releasing.png)
+
+Your browser may warn on reload or close. Choose to stay to keep editing.
+
 After **Complete Review**, the button shows **Saving review…** and a message
 shows **Saving review and queuing processing…**. Keep the page open until the
 queue appears. Controls are disabled to avoid submitting twice. If completion
@@ -166,6 +211,12 @@ and changed fields **Corrected**. Processing Overview shows **Review saved** and
 processing completes.
 
 ## When your form needs a closer check
+
+When a field prevents completion, focus moves to the first field you can
+correct or to a summary. For example, **Choose True or False for Approved**
+means no choice has been made. Select the value supported by the document.
+For table errors check the named column and row number. Editing clears the
+field message. Complete Review checks the corrected values again.
 
 ### Check business relationships
 
@@ -246,7 +297,7 @@ See [getting help](troubleshooting.md) for a handoff checklist.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-25 — repository/source review; no live deployment check. Desktop and mobile Chromium verified CSV lookup review and synthetic exports |
+| Last verified | 2026-12-25 — repository/source review; no live deployment check. Local Chromium checks with synthetic reviews at desktop and mobile widths and 200% zoom. |
 | Applies to | Current application screens |
 
 </details>

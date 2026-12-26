@@ -33,13 +33,13 @@ def test_admin_can_access_admin_app_routes(monkeypatch) -> None:
     authenticate(client)
 
     expected_titles = {
-        "/app/admin": "Admin Overview",
-        "/app/schemas": "Review Form Editor",
+        "/app/admin": "Overview &amp; Settings",
+        "/app/schemas": "Review Forms",
         "/app/schemas/invoice": "Review Form Editor",
-        "/app/settings/validation": "Validation Center",
-        "/app/admin/pipeline": "Pipeline",
+        "/app/settings/validation": "Configuration Checks",
+        "/app/admin/pipeline": "Pipelines",
         "/app/admin/tasks": "Task Catalog",
-        "/app/admin/audit": "Audit Log",
+        "/app/admin/audit": "Admin Audit Log",
     }
 
     for route, title in expected_titles.items():
@@ -65,12 +65,12 @@ def test_admin_navigation_uses_configuration_workflow_labels(monkeypatch) -> Non
     assert 'aria-labelledby="admin-compliance-heading"' in response.text
     assert 'data-nav-label="Review Forms"' in response.text
     assert 'data-nav-label="Task Catalog"' in response.text
-    assert 'data-nav-label="Audit Log"' in response.text
+    assert 'data-nav-label="Admin Audit Log"' in response.text
 
-    pipeline_position = response.text.index('data-nav-label="Pipeline"')
+    pipeline_position = response.text.index('data-nav-label="Pipelines"')
     forms_position = response.text.index('data-nav-label="Review Forms"')
     catalog_position = response.text.index('data-nav-label="Task Catalog"')
-    validation_position = response.text.index('data-nav-label="Validation"')
+    validation_position = response.text.index('data-nav-label="Configuration Checks"')
     assert pipeline_position < forms_position < catalog_position < validation_position
 
 

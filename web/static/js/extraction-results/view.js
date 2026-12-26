@@ -149,6 +149,11 @@ export function createView(deps) {
 
     function renderPayload(payload) {
         const documentPayload = payload.document || {};
+        const back = document.getElementById("return-to-batch");
+        if (documentPayload.batch_id) {
+            back.href = `/app/batches/${encodeURIComponent(documentPayload.batch_id)}`;
+            back.classList.remove("hidden");
+        }
         const latest = payload.latest_extraction;
         title.textContent = documentPayload.filename || documentPayload.id || "Document";
         statusLabel.innerHTML = `${statusBadge(documentPayload.status)} ${documentPayload.document_type ? escapeHtml(documentPayload.document_type) : ""}`;

@@ -423,7 +423,7 @@ def test_operator_app_routes_render_shared_shell_without_admin_navigation(monkey
         ("/app/review", "Review Queue"),
         ("/app/review/review-1", "Human Review"),
         ("/app/failures", "Failures"),
-        ("/app/reports", "Reports"),
+        ("/app/reports", "Batches &amp; Reports"),
     ]
 
     for route, title in routes:
@@ -433,7 +433,7 @@ def test_operator_app_routes_render_shared_shell_without_admin_navigation(monkey
         assert "DocFlow AI" in response.text
         assert 'href="/app/upload"' in response.text
         assert 'href="/app/review"' in response.text
-        assert 'data-nav-label="Overview"' not in response.text
+        assert 'data-nav-label="Overview & Settings"' not in response.text
         assert 'href="/app/admin' not in response.text
 
 
@@ -450,10 +450,10 @@ def test_upload_processing_and_split_pages_include_task_16_assets(monkeypatch) -
     assert "/static/js/upload-process/index.js?v=pipeline-cleanup-1" in upload.text
     assert processing.status_code == 200
     assert 'id="processing-workspace"' in processing.text
-    assert "/static/js/processing-overview/index.js?v=review-continuation-2" in processing.text
+    assert "/static/js/processing-overview/index.js?v=stability-1" in processing.text
     assert split_results.status_code == 200
     assert 'id="split-results-workspace"' in split_results.text
-    assert "/static/js/split-results/index.js?v=manual-split-1" in split_results.text
+    assert "/static/js/split-results/index.js?v=split-summary-1" in split_results.text
 
 
 def test_failures_page_includes_operator_assets(monkeypatch) -> None:
@@ -464,7 +464,7 @@ def test_failures_page_includes_operator_assets(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert 'id="failures-workspace"' in response.text
-    assert "/static/js/failures/index.js?v=controller-modularization-7a" in response.text
+    assert "/static/js/failures/index.js?v=work-1" in response.text
 
 
 def test_extraction_results_page_includes_task_18_assets(monkeypatch) -> None:
@@ -475,7 +475,7 @@ def test_extraction_results_page_includes_task_18_assets(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert 'id="extraction-results-workspace"' in response.text
-    assert "/static/js/extraction-results/index.js?v=controller-modularization-7a" in response.text
+    assert "/static/js/extraction-results/index.js?v=work-1" in response.text
 
 
 def test_review_pages_include_task_19_assets(monkeypatch) -> None:
@@ -487,11 +487,11 @@ def test_review_pages_include_task_19_assets(monkeypatch) -> None:
 
     assert queue.status_code == 200
     assert 'id="review-queue-workspace"' in queue.text
-    assert "/static/js/review-queue/index.js?v=journey-lookup-1" in queue.text
+    assert "/static/js/review-queue/index.js?v=work-1" in queue.text
     assert review.status_code == 200
     assert 'id="human-review-workspace"' in review.text
     assert "/static/js/pdf_viewer.js" in review.text
-    assert "/static/js/human-review/index.js?v=durable-review-1" in review.text
+    assert "/static/js/human-review/index.js?v=recovery-1" in review.text
 
 
 def test_schema_editor_page_includes_task_17_assets(monkeypatch) -> None:
@@ -502,7 +502,7 @@ def test_schema_editor_page_includes_task_17_assets(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert 'id="schema-editor-workspace"' in response.text
-    assert "/static/js/schema-editor/index.js?v=admin-6a" in response.text
+    assert "/static/js/schema-editor/index.js?v=recovery-1" in response.text
 
 
 def test_config_validation_page_includes_task_23_assets(monkeypatch) -> None:
@@ -513,9 +513,9 @@ def test_config_validation_page_includes_task_23_assets(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert 'id="config-validation-workspace"' in response.text
-    assert "/static/js/config-validation/index.js?v=controller-modularization-7a" in response.text
+    assert "/static/js/config-validation/index.js?v=stability-1" in response.text
     assert "Check config.yaml" in response.text
-    assert "Check pipeline draft" in response.text
+    assert "Check global pipeline configuration" in response.text
     assert "Check review forms" in response.text
 
 
@@ -527,7 +527,7 @@ def test_task_catalog_page_includes_task_20_assets(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert 'id="task-catalog-workspace"' in response.text
-    assert "/static/js/task-catalog/index.js?v=controller-modularization-7a" in response.text
+    assert "/static/js/task-catalog/index.js?v=checks-1" in response.text
 
 
 def test_pipeline_config_page_includes_task_34_assets(monkeypatch) -> None:
@@ -544,7 +544,7 @@ def test_pipeline_config_page_includes_task_34_assets(monkeypatch) -> None:
     assert response.text.count('class="admin-panel ') == 9
     assert response.text.count('class="admin-panel-header"') == 6
     assert 'type="module"' in response.text
-    assert "/static/js/pipeline-config/index.js?v=admin-6a" in response.text
+    assert "/static/js/pipeline-config/index.js?v=recovery-1" in response.text
 
 
 def test_review_gate_and_split_pages_redirect_to_pipeline(monkeypatch) -> None:
@@ -570,7 +570,7 @@ def test_reports_page_includes_task_25_assets(monkeypatch) -> None:
     assert 'id="reports-workspace"' in response.text
     assert 'id="batch-detail-modal"' in response.text
     assert 'id="reports-updated"' in response.text
-    assert "/static/js/reports/index.js?v=reports-progress-1" in response.text
+    assert "/static/js/reports/index.js?v=work-1" in response.text
 
 
 @pytest.mark.parametrize("username", ["operator", "admin"])
@@ -610,7 +610,7 @@ def test_admin_dashboard_audit_and_users_pages_include_assets(monkeypatch) -> No
 
     assert dashboard.status_code == 200
     assert 'id="admin-dashboard-workspace"' in dashboard.text
-    assert "/static/js/admin-dashboard/index.js?v=journey-lookup-1" in dashboard.text
+    assert "/static/js/admin-dashboard/index.js?v=recovery-1" in dashboard.text
     assert audit.status_code == 200
     assert 'id="admin-audit-workspace"' in audit.text
     assert users.status_code == 200
@@ -620,6 +620,6 @@ def test_admin_dashboard_audit_and_users_pages_include_assets(monkeypatch) -> No
         assert "Current admin password" in form
         assert 'name="current_admin_password"' in form
     assert "/static/js/admin_users.js" in users.text
-    assert "/static/js/admin-audit/index.js?v=controller-modularization-7a" in audit.text
+    assert "/static/js/admin-audit/index.js?v=governance-1" in audit.text
     assert 'id="admin-audit-pagination"' in audit.text
     assert 'data-audit-sort="created_at"' in audit.text

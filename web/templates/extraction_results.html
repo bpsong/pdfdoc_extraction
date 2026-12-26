@@ -1,6 +1,10 @@
 {% extends "app_base.html" %}
 
 {% block content %}
+<div class="flex flex-wrap gap-2 text-sm mb-2">
+    <a class="link link-primary" href="/app/reports">Back to Batches &amp; Reports</a>
+    <a class="link link-primary hidden" id="return-to-batch">Back to batch</a>
+</div>
 <div id="extraction-results-workspace" class="extraction-results-workspace" data-document-id="{{ document_id|default('') }}">
     <section class="extraction-preview-panel bg-base-100 border border-base-300 rounded-lg shadow-sm">
         <div class="panel-header">
@@ -41,7 +45,7 @@
 
         <div id="extraction-review-summary" class="extraction-review-summary hidden" role="status"></div>
 
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto" role="region" aria-label="Extracted and final values" tabindex="0">
             <table class="table table-sm">
                 <thead>
                     <tr class="text-xs text-base-content/50">
@@ -73,5 +77,5 @@
 
 {% block scripts %}
 <script src="/static/js/pdf_viewer.js?v=pdf-evidence-4" defer></script>
-<script type="module" src="/static/js/extraction-results/index.js?v=controller-modularization-7a"></script>
+<script type="module" src="/static/js/extraction-results/index.js?v=work-1"></script>
 {% endblock %}

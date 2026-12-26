@@ -503,6 +503,10 @@ class AdminSettingsService:
 
     def _replace_in_memory_config(self, config: dict[str, Any]) -> None:
         """Keep test and runtime config objects aligned after saving."""
+        # Deployment snapshots are read-only. Live admin values come from SQLite.
+        descriptor = getattr(type(self.config_manager), "config", None)
+        if isinstance(descriptor, property) and descriptor.fset is None:
+            return
         if hasattr(self.config_manager, "config"):
             setattr(self.config_manager, "config", deepcopy(config))
         if hasattr(self.config_manager, "_values"):

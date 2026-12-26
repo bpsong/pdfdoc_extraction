@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}
 {% block header_actions %}<button id="watch-add" class="btn btn-primary btn-sm" type="button">Add watch folder</button>{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/css/watch_folders.css">
+<link rel="stylesheet" href="/static/css/watch_folders.css?v=editors-1">
 <section id="watch-workspace" aria-label="Watch-folder management">
     <div class="watch-filters">
         <input id="watch-search" class="input input-bordered input-sm" aria-label="Search folders or pipelines" placeholder="Search folders or pipelines">
@@ -12,7 +12,8 @@
         <button id="watch-refresh" class="btn btn-outline btn-sm" type="button">Refresh</button>
     </div>
     <p id="watch-message" role="status" aria-live="polite"></p>
-    <div class="watch-table-wrap"><table class="table watch-table"><thead><tr><th>Folder</th><th>Status</th><th>Pipeline</th><th>Version</th><th>Health</th><th>Last activity</th><th>Actions</th></tr></thead><tbody id="watch-rows"><tr><td colspan="7">Loading watch folders…</td></tr></tbody></table></div>
+    <p class="watch-notice">Enabled intake can still have a stale scan. Check the last scan and health before relying on this folder. Publishing a pipeline does not change the assigned version.</p>
+    <div class="watch-table-wrap"><table class="table watch-table"><thead><tr><th>Folder</th><th>Intake</th><th>Assigned pipeline</th><th>Version</th><th>Last scan</th><th>Health</th><th>Last intake</th><th>Actions</th></tr></thead><tbody id="watch-rows"><tr><td colspan="8">Loading watch folders…</td></tr></tbody></table></div>
     <p id="watch-summary" class="watch-muted"></p>
 </section>
 <dialog id="watch-dialog" aria-labelledby="watch-title">
@@ -42,4 +43,4 @@
 <dialog id="watch-confirm" class="watch-confirm" aria-labelledby="watch-confirm-title"><form method="dialog"><h2 id="watch-confirm-title">Confirm change</h2><p id="watch-confirm-text"></p><div class="watch-actions"><button class="btn btn-outline" value="cancel" autofocus>Cancel</button><button class="btn btn-primary" value="confirm">Confirm</button></div></form></dialog>
 <dialog id="watch-activity" class="watch-confirm" aria-labelledby="watch-activity-title"><h2 id="watch-activity-title">Folder activity</h2><div id="watch-activity-body"></div><div class="watch-actions"><button id="watch-activity-prev" class="btn btn-outline btn-sm">Previous</button><button id="watch-activity-next" class="btn btn-outline btn-sm">Next</button><button id="watch-activity-close" class="btn btn-primary btn-sm">Close</button></div></dialog>
 {% endblock %}
-{% block scripts %}<script src="/static/js/watch_folder_view_models.js" defer></script><script type="module" src="/static/js/watch-folders/index.js?v=controller-modularization-7a"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/watch_folder_view_models.js" defer></script><script type="module" src="/static/js/watch-folders/index.js?v=editors-1"></script>{% endblock %}

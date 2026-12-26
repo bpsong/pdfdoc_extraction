@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}
 
 {% block head %}
-<link href="/static/css/admin-editors.css?v=admin-6a" rel="stylesheet" />
+<link href="/static/css/admin-editors.css?v=recovery-1" rel="stylesheet" />
 {% endblock %}
 
 {% block header_actions %}
@@ -21,10 +21,10 @@
             </div>
         </div>
         <div class="px-3 pt-3">
-            <input id="schema-search-input" class="input input-bordered input-sm w-full" type="search" placeholder="Search schemas">
+            <input id="schema-search-input" class="input input-bordered input-sm w-full" type="search" aria-label="Search review forms" placeholder="Search review forms">
         </div>
         <div id="schema-list" class="schema-list">
-            <div class="empty-panel">No schemas</div>
+            <div class="empty-panel">No review forms</div>
         </div>
     </section>
 
@@ -33,6 +33,7 @@
             <div class="admin-panel-heading">
                 <h2 id="schema-detail-title" class="admin-panel-title">Review form draft</h2>
                 <div id="form-state" role="status"></div>
+                <div id="form-publication" class="admin-panel-subtitle"></div>
                 <p id="schema-detail-hash" class="admin-panel-subtitle"></p>
             </div>
             <div class="admin-panel-actions">
@@ -107,7 +108,7 @@
                     <option value="narrow">Narrow review pane (348 px)</option>
                 </select>
             </label>
-            <p id="sample-width-hint" hidden>Approximate review width. Scroll wide tables sideways to check hidden columns. Single-line values may be clipped.</p>
+            <p id="sample-width-hint" hidden>Sample layout up to 348 px wide. Tab to a table and use the left and right arrow keys to see more columns. Single-line values may be clipped.</p>
             <p id="sample-state" role="status"></p>
             <div id="sample-content"></div>
         </details>
@@ -129,7 +130,7 @@
                 <span class="label-text">Find a field</span>
                 <input id="schema-field-search" class="input input-bordered input-sm" type="search" placeholder="Search fields by name or key">
             </label>
-            <nav id="schema-field-outline" class="schema-field-outline" aria-label="Schema field outline"></nav>
+            <nav id="schema-field-outline" class="schema-field-outline" aria-label="Review form field outline"></nav>
         </div>
 
         <div id="schema-field-tree" class="schema-field-tree">
@@ -212,5 +213,5 @@
 
 {% block scripts %}
 <script src="/static/js/versioned_admin_view_models.js?v=1" defer></script>
-<script type="module" src="/static/js/schema-editor/index.js?v=admin-6a"></script>
+<script type="module" src="/static/js/schema-editor/index.js?v=recovery-1"></script>
 {% endblock %}

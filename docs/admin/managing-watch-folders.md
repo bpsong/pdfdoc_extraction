@@ -19,14 +19,14 @@ arrange separate intake paths or another supported routing process.
 
 ## Add a folder
 
-1. Sign in as **admin**, open **Watch folders**, and click **Add watch folder**.
+1. Sign in as **admin**, open **Watch Folders**, and click **Add watch folder**.
 2. Enter **Folder path** and click **Test access**. If it fails, give IT the
    path and displayed message. A folder you can open may still be inaccessible
    to the application.
 3. Choose the **Pipeline** and **Published version** for this document type.
 4. Set **Watch folder enabled** as needed and click **Save changes**.
 5. Check status and health. Submit one approved test PDF and find its batch in
-   **Reports** to verify that both intake and processing work.
+   **Batches & Reports** to verify that both intake and processing work.
 
 For initial rollout, save the setting with **Watch folder enabled** clear until
 you are ready for the controlled folder test. Enable/resume it in the agreed
@@ -55,7 +55,7 @@ check its document details. Other folders keep their own assignments.
 If that sample fails, pause intake again. Choose the recorded known-good
 published version if available, save/confirm and test before resuming. Accepted
 documents remain on their original versions; changing a folder does not repair
-or rerun them. If an incoming PDF never appears in Reports, involve IT instead
+or rerun them. If an incoming PDF never appears in Batches & Reports, involve IT instead
 of repeatedly changing field definitions.
 
 ![Edit watch folder showing the pipeline, published version, Use latest version button and enabled switch.](assets/folder-version.png)
@@ -78,10 +78,16 @@ Use **Show retired** to inspect retired settings.
 
 ## Check health and history
 
+Read **Intake** and **Last scan** together. Enabled intake can have stale
+health. **No scan recorded** means there is no scan time to show. **Last intake**
+is the last recorded ingestion, which can be much earlier than the last scan.
+A paused folder retains its assignment while monitoring is off. **Version**
+shows the assigned version even when a newer release is available.
+
 Search by folder or pipeline; use status, health and **Updates available** filters.
 **Check now** checks folder access but does not submit a PDF or prove processing
-is running. **Activity** shows recent intake and links to Reports. Health that
-stays stale, inaccessible folders or PDFs that never appear in Reports need
+is running. **Activity** shows recent intake and links to Batches & Reports. Health that
+stays stale, inaccessible folders or PDFs that never appear in Batches & Reports need
 IT support investigation.
 
 | Observation | What to do |

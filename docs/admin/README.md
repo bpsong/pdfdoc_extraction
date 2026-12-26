@@ -82,7 +82,7 @@ For supplier registers and other reference identifiers, start with
 <summary>What's new in November 2026</summary>
 
 - **Fill in a supplier code from a register.** Add **CSV reference lookup** to compare details read from the PDF with rows in a spreadsheet-style file. Choose what happens when no row or several rows match. Test that the chosen code reaches the expected output. [Set up a supplier lookup](managing-pipelines.md#publish-a-supplier-lookup).
-- **Find active and inactive pipelines.** On **Overview**, the **Pipeline templates** count includes each active or inactive pipeline once. Click **View active and inactive templates** to open the list. For a retired pipeline, tick **Show archived** in the editor. [Inspect pipeline availability](validation-and-audit.md).
+- **Find active and inactive pipelines.** On **Overview & Settings**, the **Pipeline templates** count includes each active or inactive pipeline once. Click **View active and inactive templates** to open the list. For a retired pipeline, tick **Show archived** in the editor. [Inspect pipeline availability](validation-and-audit.md).
 - **Check uploads after cleanup.** Accepted browser-upload PDFs stay on disk after history cleanup and a restart. An operator retrying an old upload can see **Previous upload history was cleaned up**. Confirm whether the team needs a new batch before asking them to submit again. [See what cleanup retains](archiving-and-retention.md#what-cleanup-removes-and-retains).
 
 </details>

@@ -1,6 +1,6 @@
 /** Accessible business-check summary and annotations, independent of source mode. */
 
-import { pointerParts } from './validation.js?v=durable-review-1';
+import { pointerParts } from './validation.js?v=recovery-1';
 
 const OUTCOMES = {passed: 'Passed', failed: 'Check failed', not_evaluated: 'Cannot evaluate', error: 'Validation error', skipped: 'Skipped', disabled: 'Disabled', not_applicable: 'Not applicable'};
 const outcomeKey = (check) => check.status === 'skipped' ? check.code === 'disabled' ? 'disabled' : 'not_applicable' : check.status;
@@ -182,8 +182,8 @@ export function createReviewValidationView(elements, model, validation) {
         }
         if (findings.length > visibleFindings.length) validationList.appendChild(node('li', '',
             `Showing the first ${visibleFindings.length} of ${findings.length} findings. Correct values and revalidate to refresh the list.`));
-        for (const error of schemaErrors) validationList.appendChild(node('li', 'review-business-finding',
-            `Form field ${error.path || ''}: ${error.message || 'Check the value.'}`));
+        if (schemaErrors.length) validationList.appendChild(node('li', 'review-business-finding',
+            'Check the marked form fields before completing this review.'));
     }
 
     return {render, scrollToSummary: () => scrollReviewTarget(validationPanel, 'start')};

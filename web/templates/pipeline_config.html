@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}
 
 {% block head %}
-<link href="/static/css/admin-editors.css?v=admin-6a" rel="stylesheet" />
+<link href="/static/css/admin-editors.css?v=recovery-1" rel="stylesheet" />
 {% endblock %}
 
 {% block header_actions %}
@@ -44,12 +44,7 @@
                 <span id="pipeline-draft-revision">Draft revision —</span>
                 <span id="pipeline-base-version">Base version —</span>
                 <span id="pipeline-version-history">No published versions</span>
-            </div>
-            <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-base-300 pt-3">
                 <label class="flex items-center gap-2 text-sm"><input id="pipeline-show-archived" type="checkbox" class="checkbox checkbox-sm">Show archived</label>
-                <button id="pipeline-archive-button" class="btn btn-outline btn-sm" type="button" disabled>Archive pipeline</button>
-                <button id="pipeline-cleanup-button" class="btn btn-outline btn-sm" type="button" disabled>Clean up processing data</button>
-                <span class="text-xs text-base-content/60">Archiving keeps history. Cleanup removes eligible history separately.</span>
             </div>
         </div>
     </section>
@@ -66,17 +61,21 @@
         </div>
     </div>
     <section class="admin-panel pipeline-guide-panel">
-        <div class="p-4">
-            <div class="flex flex-wrap items-center gap-3 text-sm">
-                <span class="font-semibold">Publish sequence</span>
-                <span class="badge badge-outline">1 Edit draft</span>
-                <span class="badge badge-outline">2 Save Draft</span>
-                <span class="badge badge-outline">3 Validate</span>
-                <span class="badge badge-outline">4 Publish</span>
-                <span class="text-base-content/60" id="pipeline-publish-help">Publish unlocks after the saved draft validates without blocking findings.</span>
-                <a class="link link-primary ml-auto" href="/app/admin/tasks">Open Task Catalog</a>
-            </div>
+        <div class="pipeline-guidance">
+            <span id="pipeline-publish-help">Validate the saved draft before publishing.</span>
+            <a class="link link-primary" href="/app/admin/tasks">Open Task Catalog</a>
         </div>
+        <details id="pipeline-maintenance">
+            <summary>Pipeline maintenance</summary>
+            <div>
+                <button id="pipeline-reset-button" class="btn btn-outline btn-sm" type="button">Reset draft to published version</button>
+                <span>Discard draft changes. This does not change pipeline availability.</span>
+                <button id="pipeline-archive-button" class="btn btn-outline btn-sm" type="button" disabled>Archive pipeline</button>
+                <span>Stop future use and retain processing history.</span>
+                <button id="pipeline-cleanup-button" class="btn btn-outline btn-sm" type="button" disabled>Clean up processing data</button>
+                <span>Preview eligible history before permanent removal.</span>
+            </div>
+        </details>
     </section>
     <section class="admin-panel pipeline-active-panel">
         <div class="admin-panel-header">
@@ -95,9 +94,6 @@
             <div class="admin-panel-heading">
                 <h2 class="admin-panel-title">Editing draft</h2>
                 <p class="admin-panel-subtitle" id="pipeline-draft-summary">Changes remain private until published</p>
-            </div>
-            <div class="admin-panel-actions">
-                <button class="btn btn-outline btn-sm" id="pipeline-reset-button" type="button" title="Discard draft edits and restore the latest published version. This does not change pipeline availability.">Reset draft to published version</button>
             </div>
         </div>
         <div class="pipeline-add-row">
@@ -216,16 +212,18 @@
     aria-describedby="pipeline-publish-dialog-description"
 >
     <form id="pipeline-publish-form" class="w-full max-w-lg rounded-box border border-base-300 bg-base-100 p-6 shadow-lg">
-        <h2 id="pipeline-publish-dialog-title" class="text-lg font-semibold" tabindex="-1">Publish immutable pipeline version?</h2>
-        <p id="pipeline-publish-coverage" role="status" hidden></p>
-        <div id="pipeline-changes" class="text-sm" role="status"></div>
-        <details id="pipeline-technical-changes">
-            <summary>Technical changes</summary>
-            <pre id="pipeline-technical-diff"></pre>
-        </details>
-        <p id="pipeline-publish-dialog-description" class="mt-2 text-sm text-base-content/70">
-            Publishing creates a new immutable version. Existing batches keep their assigned version.
-        </p>
+        <div id="pipeline-publish-content" role="region" aria-label="Publication details" tabindex="0">
+            <h2 id="pipeline-publish-dialog-title" class="text-lg font-semibold" tabindex="-1">Publish immutable pipeline version?</h2>
+            <p id="pipeline-publish-coverage" role="status" hidden></p>
+            <div id="pipeline-changes" class="text-sm" role="status"></div>
+            <details id="pipeline-technical-changes">
+                <summary>Technical changes</summary>
+                <pre id="pipeline-technical-diff"></pre>
+            </details>
+            <p id="pipeline-publish-dialog-description" class="mt-2 text-sm text-base-content/70">
+                Publishing creates a new immutable version. Existing batches keep their assigned version.
+            </p>
+        </div>
         <div class="modal-action">
             <button id="pipeline-publish-dialog-cancel" class="btn btn-ghost" type="button">Cancel</button>
             <button id="pipeline-publish-dialog-confirm" class="btn btn-primary" type="submit">Publish version</button>
@@ -236,5 +234,5 @@
 
 {% block scripts %}
 <script src="/static/js/versioned_admin_view_models.js?v=1" defer></script>
-<script type="module" src="/static/js/pipeline-config/index.js?v=admin-6a"></script>
+<script type="module" src="/static/js/pipeline-config/index.js?v=recovery-1"></script>
 {% endblock %}

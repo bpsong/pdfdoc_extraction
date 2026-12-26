@@ -121,19 +121,25 @@ export function createView(deps) {
             });
             return;
         }
+        const focused = document.activeElement;
+        const focusedId = focused?.closest?.(".reports-batch-row")?.dataset.batchId;
         body.innerHTML = batches.map((batch) => `
             <tr class="reports-batch-row" data-batch-id="${escapeHtml(batch.id)}">
                 <td>
                     <a class="link text-primary break-all" href="/app/batches/${encodeURIComponent(batch.id)}">${escapeHtml(batch.source_filename || batch.original_filename || batch.id)}</a>
-                    <button class="block link text-xs" type="button" aria-label="View batch ${escapeHtml(batch.id)} workflow details">Batch details</button>
+                    <button class="block link text-xs" type="button" aria-label="Task history for ${escapeHtml(batch.source_filename || batch.original_filename || batch.id)}">Task history</button>
                     <div class="font-mono text-xs">${escapeHtml(batch.id)}</div>
                 </td>
-                <td class="text-xs">${escapeHtml(docFlow.formatDateTime(batch.created_at))}</td>
-                <td>${escapeHtml(titleCase(batch.source))}</td>
-                <td>${statusBadge(batch.status)}</td>
-                <td class="text-right">${workflowState(batch)}</td>
+                <td data-label="Created" class="text-xs">${escapeHtml(docFlow.formatDateTime(batch.created_at))}</td>
+                <td data-label="Source">${escapeHtml(titleCase(batch.source))}</td>
+                <td data-label="Status">${statusBadge(batch.status)}</td>
+                <td data-label="Workflow" class="text-right">${workflowState(batch)}</td>
             </tr>
         `).join("");
+        if (focusedId) {
+            const row = Array.from(body.rows).find(candidate => candidate.dataset.batchId === focusedId);
+            (row?.querySelector(focused.tagName) || document.getElementById("reports-refresh-button")).focus();
+        }
     }
 
     function renderBatchSummary(state) {
@@ -249,7 +255,7 @@ export function createView(deps) {
 
     function renderBatchDetails(state) {
         const batch = state.batch || {};
-        batchDetailTitle.textContent = batch.original_filename || batch.id || "Batch details";
+        batchDetailTitle.textContent = `Task history · ${batch.original_filename || batch.id}`;
         batchDetailSubtitle.textContent = batch.id || "";
         batchDetailProcessingLink.href = `/app/batches/${encodeURIComponent(batch.id || "")}`;
         batchDetailProcessingLink.classList.toggle("hidden", !batch.id);

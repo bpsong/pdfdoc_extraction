@@ -1,6 +1,10 @@
 {% extends "app_base.html" %}
 
 {% block content %}
+<div class="flex flex-wrap gap-2 text-sm mb-2">
+    <a class="link link-primary" href="/app/reports">Back to Batches &amp; Reports</a>
+    <a class="link link-primary hidden" id="return-to-batch">Back to batch</a>
+</div>
 <div id="split-results-workspace" class="app-workspace" data-batch-id="{{ batch_id|default('') }}">
     <div class="page-grid grid-cols-1 md:grid-cols-4">
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
@@ -13,12 +17,12 @@
             <div id="split-documents-continuing" class="stat-desc">0 originals continued</div>
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Successful Children</div>
-            <div id="split-successful" class="stat-value text-2xl text-success">0</div>
+            <div id="split-successful" class="font-semibold">Checking child outcomes</div>
+            <div class="text-sm">May still need review or processing</div>
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
-            <div class="stat-title">Failed Children</div>
-            <div id="split-failed" class="stat-value text-2xl text-error">0</div>
+            <div id="split-failed" class="font-semibold">Checking failures</div>
+            <div class="text-sm">Check each child’s status below</div>
         </div>
     </div>
 
@@ -26,7 +30,7 @@
         <div class="card-body">
             <div class="flex items-center justify-between gap-3 mb-3">
                 <h2 class="font-semibold">Results</h2>
-                <button id="download-split-results" class="btn btn-outline btn-sm" type="button" disabled>
+                <button id="download-split-results" aria-describedby="split-download-note" class="btn btn-outline btn-sm" type="button" disabled>
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -34,7 +38,8 @@
                     Download All
                 </button>
             </div>
-            <div class="overflow-x-auto">
+            <p id="split-download-note" class="text-sm">Bulk download is unavailable here. Open a document’s extraction to inspect its results.</p>
+            <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Split results by source">
                 <table class="table table-sm">
                     <thead>
                         <tr class="text-xs text-base-content/50">
@@ -57,5 +62,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/split-results/index.js?v=manual-split-1"></script>
+<script type="module" src="/static/js/split-results/index.js?v=split-summary-1"></script>
 {% endblock %}

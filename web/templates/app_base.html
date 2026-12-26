@@ -8,8 +8,8 @@
     {% set display_page_title = page_title|default('DocFlow AI') %}
     <title>{% block title %}{{ display_page_title }} - {{ app_name|default('DocFlow AI') }}{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-    <link href="/static/css/vendor.css?v=tailwind-3.4.17-daisyui-4.12.10-r3-lookup-1" rel="stylesheet" />
-    <link href="/static/css/app.css?v=r3-lookup-1" rel="stylesheet" />
+    <link href="/static/css/vendor.css?v=tailwind-3.4.17-daisyui-4.12.10-governance-1" rel="stylesheet" />
+    <link href="/static/css/app.css?v=recovery-1" rel="stylesheet" />
     {% block head %}{% endblock %}
 </head>
 
@@ -42,9 +42,10 @@
             </button>
             </div>
 
+            <div class="divider my-2 text-xs text-base-content/40">Document work</div>
             <nav class="flex flex-col gap-1" aria-label="Primary navigation">
                 <a href="/app/upload" title="Upload & Process" aria-label="Upload & Process" data-nav-label="Upload & Process"
-                    class="nav-link{% if active_nav|default('') == 'upload' or current_path in ['/app/upload', '/app/processing'] or current_path.startswith('/app/batches') or current_path.startswith('/app/documents') %} active{% endif %}">
+                    class="nav-link{% if active_nav == 'upload' %} active{% endif %}"{% if active_nav == 'upload' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -54,7 +55,7 @@
                 </a>
 
                 <a href="/app/review" title="Review Queue" aria-label="Review Queue" data-nav-label="Review Queue"
-                    class="nav-link{% if active_nav|default('') == 'review' or current_path.startswith('/app/review') %} active{% endif %}">
+                    class="nav-link{% if active_nav == 'review' %} active{% endif %}"{% if active_nav == 'review' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -63,8 +64,17 @@
                     <span>Review Queue</span>
                 </a>
 
+                <a href="/app/reports" title="Batches & Reports" aria-label="Batches & Reports" data-nav-label="Batches & Reports"
+                    class="nav-link{% if active_nav == 'reports' %} active{% endif %}"{% if active_nav == 'reports' %} aria-current="page"{% endif %}>
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    <span>Batches & Reports</span>
+                </a>
                 <a href="/app/failures" title="Failures" aria-label="Failures" data-nav-label="Failures"
-                    class="nav-link{% if active_nav|default('') == 'failures' or current_path.startswith('/app/failures') %} active{% endif %}">
+                    class="nav-link{% if active_nav == 'failures' %} active{% endif %}"{% if active_nav == 'failures' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -72,92 +82,82 @@
                     </svg>
                     <span>Failures</span>
                 </a>
-
-                <a href="/app/reports" title="Reports" aria-label="Reports" data-nav-label="Reports"
-                    class="nav-link{% if active_nav|default('') == 'reports' or current_path.startswith('/app/reports') %} active{% endif %}">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                    <span>Reports</span>
-                </a>
             </nav>
 
             {% if is_admin_user %}
-            <div class="divider my-3 text-xs text-base-content/40">Admin</div>
+            <div class="divider my-3 text-xs text-base-content/40">Administration</div>
             <nav class="flex flex-col gap-1" aria-label="Admin navigation">
-                <a href="/app/admin" title="Overview" aria-label="Overview" data-nav-label="Overview"
-                    class="nav-link{% if active_nav|default('') == 'admin_home' or current_path == '/app/admin' %} active{% endif %}">
+                <a href="/app/admin" title="Overview & Settings" aria-label="Overview & Settings" data-nav-label="Overview & Settings"
+                    class="nav-link{% if active_nav == 'admin_home' %} active{% endif %}"{% if active_nav == 'admin_home' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M3 12l2-2m0 0l7-7 7 7m-9 2v8m4-8v8m5 0a2 2 0 002-2v-7.172a2 2 0 00-.586-1.414l-6-6a2 2 0 00-2.828 0l-6 6A2 2 0 005 10.828V18a2 2 0 002 2h10z" />
                     </svg>
-                    <span>Overview</span>
+                    <span>Overview & Settings</span>
                 </a>
-                <a href="/app/admin/users" title="Users" aria-label="Users" data-nav-label="Users"
-                    class="nav-link{% if active_nav|default('') == 'users' or current_path == '/app/admin/users' %} active{% endif %}">
+                <a href="/app/admin/users" title="Account Passwords" aria-label="Account Passwords" data-nav-label="Account Passwords"
+                    class="nav-link{% if active_nav == 'users' %} active{% endif %}"{% if active_nav == 'users' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2m7-10a4 4 0 100-8 4 4 0 000 8zm11 10v-2a4 4 0 00-3-3.87m-2-11.26a4 4 0 010 7.75" />
                     </svg>
-                    <span>Users</span>
+                    <span>Account Passwords</span>
                 </a>
-                <h2 id="admin-configuration-heading" class="divider my-2 text-[0.65rem] text-base-content/35">Configuration</h2>
+                <h2 id="admin-configuration-heading" class="divider my-2 text-[0.65rem] text-base-content/35">Workflow configuration</h2>
                 <div class="flex flex-col gap-1" role="group" aria-labelledby="admin-configuration-heading">
-                <a href="/app/admin/pipeline" title="Pipeline" aria-label="Pipeline" data-nav-label="Pipeline"
-                    class="nav-link{% if active_nav|default('') == 'pipeline' or current_path == '/app/admin/pipeline' %} active{% endif %}">
+                <a href="/app/admin/pipeline" title="Pipelines" aria-label="Pipelines" data-nav-label="Pipelines"
+                    class="nav-link{% if active_nav == 'pipeline' %} active{% endif %}"{% if active_nav == 'pipeline' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 6h16M4 12h10M4 18h7" />
+                            d="M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9m-4-4 4 4 4-4" />
                     </svg>
-                    <span>Pipeline</span>
-                </a>
-                <a href="/app/admin/watch-folders" title="Watch folders" aria-label="Watch folders" data-nav-label="Watch folders" class="nav-link{% if active_nav|default('') == 'watch_folders' %} active{% endif %}">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h6l2 2h10v11H3zM3 7V4h6l2 3" /></svg>
-                    <span>Watch folders</span>
+                    <span>Pipelines</span>
                 </a>
                 <a href="/app/schemas" title="Review Forms" aria-label="Review Forms" data-nav-label="Review Forms"
-                    class="nav-link{% if active_nav|default('') == 'schemas' or current_path.startswith('/app/schemas') %} active{% endif %}">
+                    class="nav-link{% if active_nav == 'schemas' %} active{% endif %}"{% if active_nav == 'schemas' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 7h16M4 12h16M4 17h10" />
+                            d="M5 3h10l4 4v14H5zM9 10h6M9 14h6M9 18h3" />
                     </svg>
                     <span>Review Forms</span>
                 </a>
+                <a href="/app/admin/watch-folders" title="Watch Folders" aria-label="Watch Folders" data-nav-label="Watch Folders" class="nav-link{% if active_nav == 'watch_folders' %} active{% endif %}"{% if active_nav == 'watch_folders' %} aria-current="page"{% endif %}>
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h6l2 2h10v11H3zM3 7V4h6l2 3" /></svg>
+                    <span>Watch Folders</span>
+                </a>
                 <a href="/app/admin/tasks" title="Task Catalog" aria-label="Task Catalog" data-nav-label="Task Catalog"
-                    class="nav-link{% if active_nav|default('') == 'tasks' or current_path == '/app/admin/tasks' %} active{% endif %}">
+                    class="nav-link{% if active_nav == 'tasks' %} active{% endif %}"{% if active_nav == 'tasks' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 5h6M9 12h6M9 19h6M5 5h.01M5 12h.01M5 19h.01" />
+                            d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
                     </svg>
                     <span>Task Catalog</span>
                 </a>
-                <a href="/app/settings/validation" title="Validation" aria-label="Validation" data-nav-label="Validation"
-                    class="nav-link{% if active_nav|default('') == 'validation' or current_path == '/app/settings/validation' %} active{% endif %}">
+                </div>
+                <h2 id="admin-compliance-heading" class="divider my-2 text-[0.65rem] text-base-content/35">Checks and history</h2>
+                <div class="flex flex-col gap-1" role="group" aria-labelledby="admin-compliance-heading">
+                <a href="/app/settings/validation" title="Configuration Checks" aria-label="Configuration Checks" data-nav-label="Configuration Checks"
+                    class="nav-link{% if active_nav == 'validation' %} active{% endif %}"{% if active_nav == 'validation' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M9 12l2 2 4-4m5 2a8 8 0 11-16 0 8 8 0 0116 0z" />
                     </svg>
-                    <span>Validation</span>
+                    <span>Configuration Checks</span>
                 </a>
-                </div>
-                <h2 id="admin-compliance-heading" class="divider my-2 text-[0.65rem] text-base-content/35">Compliance</h2>
-                <div class="flex flex-col gap-1" role="group" aria-labelledby="admin-compliance-heading">
-                <a href="/app/admin/audit" title="Audit Log" aria-label="Audit Log" data-nav-label="Audit Log"
-                    class="nav-link{% if active_nav|default('') == 'audit' or current_path == '/app/admin/audit' %} active{% endif %}">
+                <a href="/app/admin/audit" title="Admin Audit Log" aria-label="Admin Audit Log" data-nav-label="Admin Audit Log"
+                    class="nav-link{% if active_nav == 'audit' %} active{% endif %}"{% if active_nav == 'audit' %} aria-current="page"{% endif %}>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M9 17v-2a4 4 0 014-4h4m0 0l-3-3m3 3l-3 3M5 4h8a2 2 0 012 2v2M5 4v16h14v-4" />
                     </svg>
-                    <span>Audit Log</span>
+                    <span>Admin Audit Log</span>
                 </a>
                 </div>
             </nav>
@@ -191,7 +191,7 @@
                             {{ display_username }}
                         </button>
                         <ul class="dropdown-content menu bg-base-100 rounded-box shadow z-[1] w-40 p-2" tabindex="0">
-                            <li><a href="/logout">Logout</a></li>
+                            <li><a href="/logout">Sign out</a></li>
                         </ul>
                     </div>
                 </div>
@@ -203,7 +203,7 @@
         </main>
     </div>
 
-    <script src="/static/js/app.js?v=review-status-vocabulary" defer></script>
+    <script src="/static/js/app.js?v=safeguards-1" defer></script>
     {% block scripts %}{% endblock %}
 </body>
 

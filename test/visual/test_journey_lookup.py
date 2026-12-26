@@ -14,17 +14,20 @@ def test_operator_can_pick_up_review_and_find_batch(
     """Keep review actions visible and both batch destinations keyboard accessible."""
     base = visual_app["base_url"]
     page.set_viewport_size({"width": 1017, "height": 883})
-    page.goto(f"{base}/logout")
-    page.get_by_label("Username").select_option("operator")
+    page.get_by_role("radio").first.wait_for()
+    page.get_by_role("button", name="admin", exact=True).click()
+    page.get_by_role("link", name="Sign out").click()
+    page.wait_for_url("**/login")
+    page.get_by_role("combobox", name="Account", exact=True).select_option("operator")
     page.get_by_label("Password").fill("OperatorPass1!")
-    page.get_by_role("button", name="Login").click()
+    page.get_by_role("button", name="Sign in").click()
     page.wait_for_url("**/app/upload")
     page.goto(f"{base}/app/review")
     invoice = page.get_by_role("row").filter(has_text="invoice.pdf").first
     claim = invoice.get_by_role("button", name="Claim & review")
     expect(claim).to_be_in_viewport(ratio=1)
     expect(invoice.get_by_text("Supplier, Invoice amount")).to_be_in_viewport()
-    expect(invoice.get_by_text("Low confidence", exact=False)).to_be_in_viewport()
+    expect(invoice.locator('[data-label="Review signal"]').get_by_text("Low confidence", exact=False)).to_be_in_viewport()
     assert page.locator("#review-queue-region").evaluate("(el) => el.scrollLeft") == 0
     claim.click()
     expect(page).to_have_url(f"{base}/app/review/{visual_app['review_id']}")

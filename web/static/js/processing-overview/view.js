@@ -108,9 +108,11 @@ export function createView(deps) {
         const documentCount = (state.documents || []).length;
         const sourceDocuments = (state.documents || []).filter((document) => !document.parent_document_id);
         const splitDocuments = (state.documents || []).filter((document) => document.parent_document_id);
-        const failed = (state.documents || []).filter((document) => String(document.status || "").toLowerCase() === "failed").length;
-        const failedSources = sourceDocuments.filter((document) => String(document.status || "").toLowerCase() === "failed").length;
-        const failedSplits = splitDocuments.filter((document) => String(document.status || "").toLowerCase() === "failed").length;
+        const parents = splitParents(state.documents || []);
+        const failedLeaf = doc => !parents.has(doc.id) && String(doc.status).toLowerCase() === "failed";
+        const failedSources = sourceDocuments.filter(failedLeaf).length;
+        const failedSplits = splitDocuments.filter(failedLeaf).length;
+        const failed = failedSources + failedSplits;
         const running = (state.documents || []).filter((document) => !isTerminal(document.status)).length;
         const sourceLabel = `${sourceDocuments.length} source${sourceDocuments.length === 1 ? "" : "s"}`;
         const splitLabel = `${splitDocuments.length} split document${splitDocuments.length === 1 ? "" : "s"}`;
@@ -215,9 +217,9 @@ export function createView(deps) {
         assignmentSummary.innerHTML = `<strong>${escapeHtml(pipeline.name || pipeline.template_key)}</strong><span class="ml-2 badge badge-outline badge-sm">${escapeHtml(pipeline.template_key)} · Version ${escapeHtml(pipeline.version_number)}</span><span class="ml-2 text-xs text-base-content/50">${escapeHtml(String(pipeline.content_hash || "").slice(0, 12))}</span>`;
     }
 
-    function stepName(step) {
+    function stepName(step, fallback = "Pending") {
         if (!step) {
-            return '<span class="text-xs text-base-content/40">Pending</span>';
+            return `<span class="text-xs">${escapeHtml(fallback)}</span>`;
         }
         const state = String(step.state || "pending");
         return `
@@ -231,9 +233,12 @@ export function createView(deps) {
         `;
     }
 
-    function rowAction(batch, document) {
+    function rowAction(batch, document, isSplitSource = false) {
+        if (isSplitSource && batch?.id) {
+            return `<a href="/app/batches/${encodeURIComponent(batch.id)}/split-results" class="btn btn-ghost btn-xs">Split</a>`;
+        }
         const status = String(document.status || "").toLowerCase();
-        if (hasFailureEvidence(document)) {
+        if (status === "failed") {
             return `<a href="/app/failures?document_id=${encodeURIComponent(document.id)}" class="btn btn-error btn-xs">Open Failure</a>`;
         }
         if (document.review_continuation_status) {
@@ -248,7 +253,7 @@ export function createView(deps) {
         if (batch && batch.id && hasSplitEvidence(document)) {
             return `<a href="/app/batches/${encodeURIComponent(batch.id)}/split-results" class="btn btn-ghost btn-xs">Split</a>`;
         }
-        return '<span class="text-xs text-base-content/40">Pending</span>';
+        return isTerminal(status) ? "No action needed" : "Pending";
     }
 
     function hasFailureEvidence(document) {
@@ -259,22 +264,49 @@ export function createView(deps) {
         );
     }
 
+    function segmentLabel(document, documents) {
+        if (!document.parent_document_id) return "";
+        const source = documents.get(document.parent_document_id)?.original_filename;
+        const pages = document.metadata?.split_pages;
+        const {page_start: start, page_end: end} = document;
+        const range = Array.isArray(pages) && pages.length
+            ? (pages.length === 1 ? "Page " : "Pages ") + pages.join(", ")
+            : start && end ? (start === end ? `Page ${start}` : `Pages ${start}–${end}`) : "";
+        return [source && "Source: " + source, range].filter(Boolean).join(" · ");
+    }
+
+    // Fan-in mirrors child outcomes on the source. It has no second review or failure.
+    function splitParents(documents) {
+        return new Set(documents.map(doc => doc.parent_document_id).filter(Boolean));
+    }
+
     function renderFailureNotice(states) {
-        const documents = states.flatMap((state) => state.documents || []).filter(hasFailureEvidence);
-        const content = documents.length ? `
-            <div class="min-w-0">
-                <p class="font-semibold">${documents.length} document${documents.length === 1 ? " has" : "s have"} recorded failures</p>
-                <p class="text-sm">Open failure details to see the reason and available actions. Check each document's status in the queue below.</p>
-                <ul class="mt-2 grid gap-2">
-                    ${documents.map((document) => `<li class="min-w-0"><a class="link break-all" href="/app/failures?document_id=${encodeURIComponent(document.id)}">View failure details: ${escapeHtml(document.original_filename || document.id)}</a></li>`).join("")}
-                </ul>
+        const documents = states.flatMap(state => state.documents || []);
+        const parents = splitParents(documents);
+        const leaves = documents.filter(doc => !parents.has(doc.id));
+        const failed = leaves.filter(doc => doc.status === "failed");
+        const reviews = leaves.filter(doc => !doc.review_continuation_status &&
+            ["review_required", "in_review"].includes(doc.status));
+        const history = documents.filter(doc => doc.status !== "failed" && hasFailureEvidence(doc));
+        const recorded = failed.length + history.length;
+        const links = (items, review) => items.map(doc => {
+            const href = review ? "/app/review" : "/app/failures?document_id=" + encodeURIComponent(doc.id);
+            const action = review ? "Open Review Queue" : "View failure details";
+            return `<li><a class="link" href="${href}">${action}: ${escapeHtml(doc.original_filename || doc.id)}</a></li>`;
+        }).join("");
+        const content = recorded || reviews.length ? `
+            <div class="processing-attention">
+                <strong>${failed.length} currently failed · ${reviews.length} awaiting review</strong>
+                <ul>${links(failed, false)}${links(reviews, true)}</ul>
+                ${recorded ? `<p>${recorded} document${recorded === 1 ? " has" : "s have"} recorded failures.</p>` : ""}
+                ${history.length ? `<p>Earlier failures on documents no longer marked failed</p><ul>${links(history, false)}</ul>` : ""}
             </div>` : "";
         // Avoid repeating live-region announcements on every polling refresh.
         if (previousFailureContent !== content) {
             failureNotice.innerHTML = content;
             previousFailureContent = content;
         }
-        failureNotice.classList.toggle("hidden", !documents.length);
+        failureNotice.classList.toggle("hidden", !content);
     }
 
     function hasSplitEvidence(document) {
@@ -289,13 +321,24 @@ export function createView(deps) {
         const rows = [];
         states.forEach((state) => {
             const batch = state.batch || {};
-            (state.documents || []).forEach((document) => {
-                const filename = document.original_filename || document.file_path || document.id;
+            const documents = new Map((state.documents || []).map(doc => [doc.id, doc]));
+            const parents = splitParents(state.documents || []);
+            documents.forEach((document) => {
+                const filename = document.original_filename || document.id;
+                const source = parents.has(document.id);
+                const terminal = isTerminal(document.status);
+                const segment = segmentLabel(document, documents);
+                const noHistory = terminal && !document.task_runs?.length && !document.last_completed_step;
                 const progress = Number(document.progress_percent || 0);
                 const pipeline = state.pipeline || batch.pipeline || {};
                 let status = statusBadge(document.status);
-                let currentStep = stepName(document.current_step);
-                if (document.review_continuation_status === "queued") {
+                let currentStep = (terminal || (document.status === "split_completed" && !document.current_step))
+                    && document.current_step?.state !== "failed"
+                    ? "No current step" : stepName(document.current_step, terminal ? "No current step" : "Pending");
+                if (source) {
+                    status = statusBadge("split_completed", "Split succeeded");
+                    currentStep = "See child documents";
+                } else if (document.review_continuation_status === "queued") {
                     status = statusBadge("queued", "Review saved");
                     currentStep = '<span class="text-sm">Waiting for worker</span>';
                 } else if (document.review_continuation_status === "running") {
@@ -308,19 +351,21 @@ export function createView(deps) {
                     <tr>
                         <td data-label="File name">
                             <div class="processing-queue-filename text-sm font-medium" title="${escapeHtml(filename)}">${escapeHtml(filename)}</div>
-                            <div class="text-xs text-base-content/40">${escapeHtml(batch.id || document.batch_id || "")}</div>
+                            ${segment ? `<div class="text-xs">${escapeHtml(segment)}</div>` : ""}
+                            ${states.length > 1 ? `<div class="text-xs">${escapeHtml(batch.original_filename || batch.id)}</div>` : ""}
                             <div class="text-xs text-base-content/40">${escapeHtml(pipeline.template_key || "historical")} ${pipeline.version_number ? `· v${escapeHtml(pipeline.version_number)}` : "· migrated"}</div>
                         </td>
                         <td data-label="Status"><span class="processing-queue-status">${status}</span></td>
                         <td data-label="Current step">${currentStep}</td>
-                        <td data-label="Last completed">${stepName(document.last_completed_step)}</td>
+                        <td data-label="Last completed">${stepName(document.last_completed_step, noHistory ? "No step history available" : "No completed step")}</td>
                         <td data-label="Progress">
                             <div class="flex items-center gap-2 min-w-28">
                                 <progress class="progress progress-primary w-20" value="${progress}" max="100"></progress>
                                 <span class="text-xs">${progress}%</span>
+                                ${!source && document.status === "failed" ? "<strong>Failed</strong>" : ""}
                             </div>
                         </td>
-                        <td data-label="Action">${rowAction(batch, document)}</td>
+                        <td data-label="Action">${rowAction(batch, document, source)}</td>
                     </tr>
                 `);
             });

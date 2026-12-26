@@ -5,7 +5,7 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed recorded CSV digest and lookup recovery. 2026-11-25: CSV lookup recovery scenarios verified in synthetic workflows. |
+| Last verified | 2026-12-25 verified interrupted saves in local Chromium. 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed recorded CSV digest and lookup recovery. 2026-11-25: CSV lookup recovery scenarios verified in synthetic workflows. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Establish scope and preserve evidence
@@ -55,6 +55,20 @@ account, then inspect the coordinator log/health observations. Check file type,
 copy completion and conflicts with another bound path. **Check now** does not
 ingest a PDF or prove move/delete permissions. Verify with one approved synthetic
 file after fixing the cause; avoid duplicate customer submissions.
+
+## Save interrupted before confirmation
+
+Ask the user to keep the original tab open and pause further writes.
+Record the time, affected screen and permitted item identifier. Never
+request a PDF, password, token or raw field values in the ticket.
+For **Human Review**, wait for the draft check. If the claim or revision
+cannot be verified, have the operator preserve corrections securely before
+reloading. Confirm ownership and the stored draft before reapplying edits.
+For **Overview & Settings**, use **Refresh** and compare the values with
+the authorized admin. Check the corresponding audit event. **Keep my edit**
+requires a separate save. Avoid retrying an unconfirmed write blindly.
+Escalate an unresolved discrepancy without forcing a release or changing
+the database manually.
 
 ## Review or saved split decision does not continue
 

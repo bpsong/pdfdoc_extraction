@@ -11,10 +11,11 @@ Find your filename and read the message beside it. If an upload stopped unexpect
 | Start processing unavailable | Choose a pipeline, add valid PDFs and read file-count/size/type messages. | The list is valid but submission remains unavailable. |
 | Upload too large | Reduce the batch size; follow the displayed per-file and total limits. | One required PDF exceeds the per-file limit; ask about an approved way to reduce/divide it. |
 | Upload cancelled or connection lost | Follow the same-tab, same-files and same-version acceptance check/retry procedure. | You cannot confirm whether work was accepted; do not create a separate upload yet. |
-| File stays in incoming folder | Check the agreed path and Reports. | The file stays there longer than your team expects and no batch appears in Reports. |
+| File stays in incoming folder | Check the agreed path and Batches & Reports. | The file stays there longer than your team expects and no batch appears in Batches & Reports. |
 | Processing appears stuck | Check Current step, Review Queue, latest history and all children. | The same step remains unchanged beyond the expected time for that pipeline. |
 | Review list empty | Check Needs review versus History, ownership/pipeline/search filters, other pages of results and Refresh. | You know an item should exist but still cannot find it. |
 | Field not editable | Check the claim, review status, read-only marker and scope of permitted edits. | A wrong value cannot be corrected under the configured form. |
+| Save Draft interrupted | Keep the tab open while the app [checks the saved draft](reviewing-extracted-data.md#worked-correction). If verification fails, preserve your corrections securely before reloading. | You cannot verify the amount or who holds the claim. |
 | Review cannot complete | Read missing/invalid required-value messages and check claim ownership. | A required fact is absent, a valid choice is missing or the form is unsuitable. |
 | Source PDF/evidence unavailable | Check the source preview and page controls. Lack of a precise highlight alone is not failure. | The PDF itself cannot be read or opened; do not approve unseen values. |
 | Files missing or inaccessible | Check final workflow status and registered filenames; confirm the approved output location. | Required outputs are absent or you cannot access the agreed destination. |
@@ -39,7 +40,9 @@ or involve IT. Do not put passwords or service keys into support descriptions.
 5. For a split failure, check **Original Source PDF**, **Failed Split Segment**,
    its page range/category and **Related Split Failures**. Similar child failures
    can be grouped under one source; this is not necessarily several failed uploads.
-6. Compare the failure with current dashboard status and recent task history.
+6. Use **Check batch status** to compare the failure with the latest processing
+   status. Expand **Technical details and registered files** for the task key,
+   provider job, available file evidence and task output.
    An older failed attempt can remain visible after later progress.
 7. Resolve an actual source issue through the agreed business process, or ask
    your administrator about form, task, connection or configuration failures. Re-submit
@@ -117,7 +120,7 @@ business context clear.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-12-25 verified interrupted saves in local Chromium. 2026-10-10 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

@@ -1,10 +1,41 @@
 /* Only the two versioned admin editors share these workspace controls. */
+#pipeline-lifecycle-dialog:not([open]) {
+    display: none;
+}
 #pipeline-config-workspace {
     grid-template-columns: minmax(16rem, 30%) minmax(0, 1fr);
     grid-template-areas:
-        "template template" "guide guide" "actions actions"
+        "template template" "actions actions" "guide guide"
         "draft editor" "validation validation" "active diff"
         "yaml yaml" "bindings bindings";
+}
+#pipeline-config-workspace .pipeline-guide-panel {
+    padding: .625rem 1rem;
+    font-size: .875rem;
+    gap: .5rem;
+}
+.pipeline-guidance {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    justify-content: space-between;
+}
+#pipeline-maintenance summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+#pipeline-maintenance > div {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: .75rem 1rem;
+    margin-top: .75rem;
+}
+#pipeline-config-workspace .btn,
+#schema-editor-workspace .btn {
+    height: auto;
+    white-space: normal;
+    max-width: 100%;
 }
 #pipeline-config-workspace .pipeline-metadata-grid {
     display: grid;
@@ -142,10 +173,10 @@
 @media (max-width: 990px) {
     #pipeline-config-workspace {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "template" "guide" "actions" "draft" "editor"
+        grid-template-areas: "template" "actions" "guide" "draft" "editor"
             "validation" "active" "diff" "yaml" "bindings";
     }
-    #schema-editor-workspace { grid-template-columns: minmax(0, 1fr); }
+    #schema-editor-workspace, #pipeline-maintenance > div { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-height: 540px), (max-width: 600px) {
     #pipeline-config-workspace .editor-bar,
@@ -202,6 +233,48 @@
     max-height: 88vh;
     overflow: auto;
     overflow-wrap: anywhere;
+}
+/* Keep confirmation actions outside the scrollable publication details. */
+#pipeline-publish-form {
+    display: flex;
+    flex-direction: column;
+    max-height: min(88dvh, 100%);
+    padding: clamp(.875rem, 3vh, 1.5rem);
+    overflow: hidden;
+}
+#pipeline-publish-content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    margin: -4px;
+    scroll-padding-block: .5rem;
+}
+#pipeline-publish-content:focus-visible {
+    outline: 2px solid #4338ca;
+    outline-offset: 1px;
+}
+#pipeline-publish-form .modal-action {
+    flex-shrink: 0;
+    margin-top: .875rem;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+#pipeline-publish-form .modal-action button {
+    margin: 0;
+}
+body:has(#pipeline-publish-dialog.flex) #toast-root {
+    top: 0;
+    bottom: auto;
+    max-height: 4rem;
+    padding: .5rem;
+    overflow: auto;
+}
+body:has(#pipeline-publish-dialog.flex) #toast-root .alert {
+    padding-block: .625rem;
+}
+body:has(#toast-root .alert) #pipeline-publish-dialog {
+    padding-top: 4.5rem;
 }
 #form-confirm {
     width: min(36rem, 94vw);

@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=journey-lookup-1';
-import { createApi } from './api.js?v=journey-lookup-1';
+import { createView } from './view.js?v=work-1';
+import { createApi } from './api.js?v=work-1';
 (function () {
     "use strict";
 
@@ -17,21 +17,34 @@ import { createApi } from './api.js?v=journey-lookup-1';
         pipeline: "",
     };
     const escapeHtml = window.DocFlow.escapeHtml;
-    const titleCase = window.DocFlow.titleCase;
+    const contextKey = "docflow.reviewReturn";
+    const operator = document.getElementById("review-queue-workspace").dataset.operator;
 
+    function rememberQueue() {
+        const { filter, search, limit, offset, sortBy, sortDir, pipeline } = state;
+        try {
+            sessionStorage.setItem(contextKey, JSON.stringify({
+                operator, filter, search, limit, offset, sortBy, sortDir, pipeline,
+            }));
+        } catch {
+            // Private browsing can disable storage. Navigation must still work.
+        }
+    }
 
-
-
-
-
-
-
-
-
-
-
-
-
+    function restoreQueue() {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(contextKey));
+            sessionStorage.removeItem(contextKey);
+            if (saved?.operator !== operator) return;
+            for (const key of ["filter", "search", "limit", "offset", "sortBy", "sortDir", "pipeline"]) {
+                if (typeof saved[key] === typeof state[key]) state[key] = saved[key];
+            }
+            document.getElementById("review-search-input").value = state.search;
+            document.getElementById("review-page-size").value = state.limit;
+        } catch {
+            // The normal initial queue remains available.
+        }
+    }
 
     const api = createApi(window.DocFlow);
     const { statusBadge, confidenceText, confidenceBand, confidenceBadge, itemHasLowConfidence, documentLabel, documentType, renderCounts, renderFilters, activeOwner, actionButtons, renderRows, render } = createView({ state, docFlow: window.DocFlow, claimReviewItem });
@@ -64,6 +77,7 @@ import { createApi } from './api.js?v=journey-lookup-1';
         button.disabled = true;
         try {
             await api.claim(reviewItemId);
+            rememberQueue();
             window.location.href = `/app/review/${encodeURIComponent(reviewItemId)}`;
         } catch (error) {
             button.disabled = false;
@@ -105,6 +119,12 @@ import { createApi } from './api.js?v=journey-lookup-1';
             const pipelineSelect = document.getElementById("review-pipeline");
             pipelineSelect.innerHTML = '<option value="">All pipelines</option>' + (payload.pipelines || []).map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
             pipelineSelect.value = state.pipeline;
+            if (state.pipeline && !pipelineSelect.value) {
+                state.pipeline = "";
+                state.offset = 0;
+                loadQueued = true;
+                return;
+            }
             const nextItems = Array.isArray(payload.items) ? payload.items : [];
             const queryKey = params.toString();
             if (state.queryKey === queryKey) {
@@ -155,12 +175,21 @@ import { createApi } from './api.js?v=journey-lookup-1';
         });
         document.querySelectorAll(".review-filter").forEach((button) => {
             button.addEventListener("click", () => {
-                state.filter = button.dataset.filter || "all";
+                if (button.dataset.filter === "active" && !button.closest("#review-ownership")
+                    && state.filter !== "completed") return;
+                state.filter = button.dataset.filter || "active";
                 state.offset = 0;
                 loadReviewItems();
             });
         });
         let searchTimer = null;
+        document.getElementById("review-clear").addEventListener("click", () => {
+            clearTimeout(searchTimer);
+            Object.assign(state, { filter: "active", pipeline: "", search: "", offset: 0 });
+            document.getElementById("review-search-input").value = "";
+            document.getElementById("review-pipeline").value = "";
+            loadReviewItems();
+        });
         document.getElementById("review-search-input").addEventListener("input", (event) => {
             state.search = event.target.value || "";
             state.offset = 0;
@@ -169,6 +198,7 @@ import { createApi } from './api.js?v=journey-lookup-1';
         });
         document.getElementById("review-refresh-button").addEventListener("click", loadReviewItems);
         document.getElementById("review-queue-body").addEventListener("click", (event) => {
+            if (event.target.closest('a[href^="/app/review/"]')) rememberQueue();
             if (event.target.closest("[data-review-retry]")) {
                 loadReviewItems();
             }
@@ -198,7 +228,14 @@ import { createApi } from './api.js?v=journey-lookup-1';
         if (!document.getElementById("review-queue-workspace")) {
             return;
         }
+        restoreQueue();
         bindEvents();
+        window.addEventListener("pageshow", event => {
+            if (event.persisted) {
+                restoreQueue();
+                loadReviewItems();
+            }
+        });
         loadReviewItems();
     });
 })();

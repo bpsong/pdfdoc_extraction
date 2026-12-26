@@ -1,10 +1,11 @@
-import { createHumanReviewModel } from "./model.js?v=durable-review-1";
-import { createHumanReviewApi } from "./api.js?v=durable-review-1";
-import { createHumanReviewFieldView } from "./field-view.js?v=durable-review-1";
-import { createHumanReviewView } from "./view.js?v=durable-review-1";
-import { createReviewValidation } from './validation.js?v=durable-review-1';
-import { createReviewValidationView } from './validation-view.js?v=durable-review-1';
-import { createLookupReview } from './lookup-review.js?v=durable-review-1';
+import { createHumanReviewModel } from "./model.js?v=recovery-1";
+import { createHumanReviewApi } from "./api.js?v=recovery-1";
+import { createHumanReviewFieldView } from "./field-view.js?v=recovery-1";
+import { createHumanReviewView } from "./view.js?v=recovery-1";
+import { createReviewValidation, valueSignature } from './validation.js?v=recovery-1';
+import { createReviewValidationView } from './validation-view.js?v=recovery-1';
+import { createLookupReview } from './lookup-review.js?v=recovery-1';
+import { completionFindings, createFormErrors } from './form-errors.js?v=recovery-1';
 
 (function () {
     "use strict";
@@ -29,12 +30,21 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
         preferredPanePercent: 52,
         completionPending: false,
         savingDraft: false,
+        draftUnverified: false,
+        recoveredDraft: false,
+        releasing: false,
+        releaseUncertain: false,
     };
 
     const elements = {};
 
     function bindElements() {
         elements.workspace = document.getElementById("human-review-workspace");
+        elements.draftStatus = document.getElementById("review-draft-status");
+        elements.editor = document.getElementById("review-editor");
+        elements.releaseError = document.getElementById("review-release-error");
+        elements.saveError = document.getElementById("review-save-error");
+        elements.lookupDraft = document.getElementById("review-lookup-draft");
         elements.documentTitle = document.getElementById("review-document-title");
         elements.documentSubtitle = document.getElementById("review-document-subtitle");
         elements.pdfBody = document.getElementById("review-pdf-body");
@@ -81,9 +91,64 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
     let api;
     let validationView;
     let lookup;
+    let formErrors;
+    let previewRevision = 0;
+    let saveConflict = false;
     const validation = createReviewValidation(state, model, renderValidation);
 
+    function warnBeforeUnload(event) {
+        if (state.sessionExpired) return;
+        event.preventDefault();
+        event.returnValue = true;
+    }
+
+    function guardExit(trigger, destination) {
+        const dialog = document.getElementById("review-leave");
+        const release = !destination;
+        dialog.querySelector("p").textContent = release
+            ? "Releasing returns this review to the queue. Only saved corrections will remain."
+            : "Leaving won’t save your changes or release your claim. Stay to continue reviewing.";
+        dialog.querySelector('[value="discard"]').textContent = release ? "Discard and release" : "Discard and leave";
+        dialog.returnValue = "stay";
+        dialog.addEventListener("close", () => {
+            if (dialog.returnValue !== "discard") {
+                trigger.closest(".dropdown")?.querySelector("button")?.focus();
+                trigger.focus();
+            } else if (release) {
+                releaseReview();
+            } else {
+                window.removeEventListener("beforeunload", warnBeforeUnload);
+                window.location.assign(destination);
+            }
+        }, {once: true});
+        dialog.showModal();
+    }
+
+    function updateDraftStatus() {
+        const status = elements.draftStatus;
+        status.hidden = !model.hasOwnLock() || model.isComplete() || state.completionPending;
+        const proposals = lookup.hasProposals();
+        const current = JSON.stringify(state.values);
+        state.dirty = state.draftUnverified || proposals || current !== state.acknowledged
+            || (state.savingDraft && current !== state.submittedValues);
+        if (!state.dirty && !saveConflict) elements.saveError.hidden = true;
+        elements.lookupDraft.hidden = !lookup.active() || model.isComplete() || !model.hasOwnLock();
+        if (!elements.lookupDraft.hidden) elements.saveButton.setAttribute("aria-describedby", "review-lookup-draft");
+        else elements.saveButton.removeAttribute("aria-describedby");
+        if (state.dirty) window.addEventListener("beforeunload", warnBeforeUnload);
+        else window.removeEventListener("beforeunload", warnBeforeUnload);
+        status.textContent = state.releasing ? "Releasing review…"
+            : state.releaseUncertain ? "Check claim"
+            : state.draftUnverified ? (state.savingDraft ? "Checking draft…" : "Check draft")
+            : state.savingDraft ? "Saving draft…"
+            : !elements.saveError.hidden && !state.recoveredDraft ? "Save failed"
+            : proposals ? "Unsaved · Save clears lookups"
+            : state.dirty ? "Unsaved changes"
+            : state.metadata.draft ? "Draft saved" : "No changes";
+    }
+
     function renderValidation() {
+        updateDraftStatus();
         lookup?.render();
         validationView?.render();
         if (lookup?.active()) {
@@ -99,6 +164,7 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
         } else {
             elements.revalidateButton.setAttribute('aria-describedby', 'review-validation-status');
         }
+        if (state.releasing || state.releaseUncertain || state.draftUnverified) elements.revalidateButton.disabled = true;
         if (validation.current().enabled && validation.current().conflict) {
             elements.saveButton.disabled = true;
             elements.completeButton.disabled = true;
@@ -106,6 +172,7 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
     }
 
     function applyPayload(payload, preservedValues = null) {
+        formErrors.show([]);
         state.reviewRevision = payload.review_revision || null;
         state.reviewItem = payload.review_item || {};
         state.metadata = payload.metadata || state.reviewItem.metadata || {};
@@ -113,6 +180,13 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
         state.extraction = payload.extraction || null;
         state.lock = payload.lock || null;
         initializeValues(payload);
+        state.acknowledged = JSON.stringify(state.values);
+        elements.releaseError.hidden = true;
+        saveConflict = false;
+        state.recoveredDraft = false;
+        previewRevision++;
+        elements.saveError.hidden = true;
+        elements.diffPanel.classList.add("hidden");
         lookup.load(payload);
         if (preservedValues) state.values = preservedValues;
         if (preservedValues) lookup.changed();
@@ -147,34 +221,122 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
     }
 
     async function releaseReview() {
-        elements.releaseButton.disabled = true;
+        if (state.releasing || state.releaseUncertain || state.savingDraft || state.completionPending) return;
+        elements.saveError.hidden = true;
+        state.releasing = true;
+        previewRevision++;
+        elements.releaseError.hidden = true;
+        renderLockState();
+        renderValidation();
+
+        // Keep the local form until both release and the resulting ownership are known.
+        let released = false;
+        let payload;
         try {
-            await api.release();
+            released = (await api.release())?.released === true;
+        } catch {
+            // Even a dropped response can follow a successful release.
+        }
+        try {
+            payload = await api.load();
+        } catch {
+            // Without a current snapshot, edits must stay protected and read-only.
+        }
+        state.releasing = false;
+        if (released && payload) {
+            applyPayload(payload);
             window.DocFlow.showToast("Review item released", "success");
-            await loadReviewItem();
-        } catch (error) {
-            elements.releaseButton.disabled = false;
-            window.DocFlow.showToast(error.message || "Unable to release review item", "error");
+            if (!payload.lock && !model.isComplete()) elements.claimButton.focus();
+            return;
+        }
+
+        const lock = payload?.lock;
+        const stillOwned = lock && lock.locked_by === state.operator && lock.id === state.lock?.id
+            && Date.parse(lock.expires_at) > Date.now() && payload.review_revision === state.reviewRevision
+            && payload.review_item.status !== "completed";
+        state.releaseUncertain = !stillOwned;
+        if (stillOwned) state.lock = lock;
+        renderLockState();
+        renderValidation();
+        elements.releaseError.textContent = stillOwned
+            ? "Release failed. You still hold the claim. Your edits are here. Save Draft or try Release again."
+            : "Release or claim status changed. Copy your edits, then reload to check who holds the claim before editing.";
+        elements.releaseError.hidden = false;
+        (stillOwned ? elements.releaseButton : elements.releaseError).focus();
+        elements.releaseError.scrollIntoView({block: "center"});
+    }
+
+    async function checkInterruptedSave(corrections) {
+        state.draftUnverified = true;
+        elements.saveError.textContent = "Save not confirmed. Checking the stored draft and your claim…";
+        elements.saveError.hidden = false;
+        updateDraftStatus();
+        let payload;
+        try {
+            payload = await api.load();
+        } catch {
+            // No safe baseline for another write until the operator reloads.
+        }
+        const lock = payload?.lock;
+        const metadata = payload?.metadata;
+        const sameClaim = lock && lock.id === state.lock?.id && lock.locked_by === state.operator
+            && Date.parse(lock.expires_at) > Date.now() && payload.review_item.status !== "completed";
+        const accepted = metadata?.draft?.user === state.operator
+            && metadata.edit_revision === (state.metadata.edit_revision || 0) + 1
+            && valueSignature(metadata.draft.corrections) === valueSignature(corrections);
+        if (!sameClaim || !payload.review_revision || !accepted) {
+            elements.saveError.textContent = "Could not verify the save, revision or claim. Copy your edits, then reload and check the stored draft before continuing.";
+            elements.saveError.scrollIntoView({block: "center"});
+            return;
+        }
+
+        // A matching next revision is the only acknowledgement we can recover.
+        const local = model.cloneValue(state.values);
+        state.draftUnverified = false;
+        applyPayload(payload, local);
+        if (JSON.stringify(local) !== state.acknowledged) {
+            const saved = JSON.parse(state.acknowledged);
+            const field = state.schemaFields.find(f => valueSignature(local[f.key]) !== valueSignature(saved[f.key]));
+            const value = field && saved[field.key];
+            const detail = field && typeof value === "number"
+                ? `Stored ${model.fieldLabel(field)}: ${value}. ` : "";
+            elements.saveError.textContent = detail + "The stored draft differs from your edits. Review the values on screen and choose Save Draft to keep them.";
+            elements.saveError.hidden = false;
+            state.recoveredDraft = true;
+            elements.saveError.scrollIntoView({block: "center"});
         }
     }
 
     async function saveDraft() {
-        if (state.savingDraft || state.completionPending) return;
+        if (state.savingDraft || state.completionPending || state.draftUnverified) return;
+        state.recoveredDraft = false;
+        elements.releaseError.hidden = true;
+        state.submittedValues = JSON.stringify(state.values);
         state.savingDraft = true;
+        elements.saveError.hidden = true;
         renderLockState();
         renderValidation();
-        const savedValues = model.cloneValue(state.values);
         const ticket = validation.capture();
+        const corrections = collectCorrections();
         try {
-            const payload = await api.saveDraft(collectCorrections());
-            const preservedValues = JSON.stringify(savedValues) === JSON.stringify(state.values)
+            const payload = await api.saveDraft(corrections);
+            if (!payload) return;
+            const preservedValues = state.submittedValues === JSON.stringify(state.values)
                 ? null : model.cloneValue(state.values);
             applyPayload(payload, preservedValues);
-            window.DocFlow.showToast("Draft saved", "success");
         } catch (error) {
+            if (!error.status) {
+                await checkInterruptedSave(corrections);
+                return;
+            }
             validation.fail(ticket, error);
+            saveConflict = error.status === 409;
             if (error.status === 409) lookup.fail(error);
-            window.DocFlow.showToast(error.message || "Unable to save draft", "error");
+            elements.saveError.textContent = error.status === 409
+                ? "Draft not saved. The claim or review changed. Copy your edits before reloading and check who holds the claim."
+                : "Draft save failed. Your edits are still here. Check your connection and try Save Draft again.";
+            elements.saveError.hidden = false;
+            elements.saveError.scrollIntoView({block: "center"});
         } finally {
             state.savingDraft = false;
             renderLockState();
@@ -193,6 +355,8 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
             if (lookup.active()) lookup.accept(payload.request_revision === ticket.id && payload.review_revision === ticket.revision
                 ? payload.lookup_review : null);
             if (validation.current().enabled) validation.accept(ticket, payload);
+            if (payload.request_revision === ticket.id && payload.review_revision === ticket.revision
+                && Array.isArray(payload.schema_errors)) formErrors.show(payload.schema_errors);
         } catch (error) {
             if (!validation.isCurrent(ticket)) return;
             lookup.fail(error);
@@ -203,14 +367,17 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
     }
 
     async function previewDiff() {
+        const revision = ++previewRevision;
         elements.diffButton.disabled = true;
         try {
             const payload = await api.previewDiff(collectCorrections());
-            renderDiff(payload);
+            if (revision === previewRevision) renderDiff(payload);
         } catch (error) {
-            window.DocFlow.showToast(error.message || "Unable to preview diff", "error");
+            if (revision === previewRevision) {
+                window.DocFlow.showToast(error.message || "Unable to preview diff", "error");
+            }
         } finally {
-            elements.diffButton.disabled = false;
+            if (revision === previewRevision) elements.diffButton.disabled = false;
         }
     }
 
@@ -223,6 +390,7 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
         const ticket = validation.capture();
         try {
             await api.complete(collectCorrections(), lookup.request(true));
+            window.removeEventListener("beforeunload", warnBeforeUnload);
             window.DocFlow.showToast("Review completed", "success");
             window.location.href = "/app/review";
         } catch (error) {
@@ -236,20 +404,40 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
                 validation.completionFailure(ticket, error);
             }
             renderValidation();
+            const errors = completionFindings(error.detail);
             if (error.detail?.lookup_review) {
                 lookup.focusStatus();
+            } else if (errors) {
+                formErrors.show(errors.length ? errors : [{}]);
             } else if (validation.current().enabled) {
                 validationView.scrollToSummary();
                 elements.validationStatus.tabIndex = -1;
                 elements.validationStatus.focus({preventScroll: true});
+            } else {
+                formErrors.show([{}]);
             }
-            window.DocFlow.showToast(error.message || "Unable to complete review", "error");
         }
     }
 
     function bindEvents() {
+        window.addEventListener("session-expired", () => { state.sessionExpired = true; });
+        elements.lookupPanel.addEventListener("input", updateDraftStatus);
         elements.claimButton.addEventListener("click", claimReview);
-        elements.releaseButton.addEventListener("click", releaseReview);
+        elements.releaseButton.addEventListener("click", () => {
+            if (state.dirty) guardExit(elements.releaseButton);
+            else releaseReview();
+        });
+        document.addEventListener("click", (event) => {
+            const link = event.target.closest("a[href]");
+            if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey
+                || event.shiftKey || event.altKey || link.target === "_blank" || link.hasAttribute("download")
+                || link.getAttribute("href").startsWith("#")) return;
+            if (state.completionPending || state.savingDraft || state.releasing) event.preventDefault();
+            else if (state.dirty) {
+                event.preventDefault();
+                guardExit(link, link.href);
+            }
+        });
         elements.saveButton.addEventListener("click", saveDraft);
         elements.diffButton.addEventListener("click", previewDiff);
         elements.completeButton.addEventListener("click", completeReview);
@@ -274,14 +462,23 @@ import { createLookupReview } from './lookup-review.js?v=durable-review-1';
         const view = createHumanReviewView(state, elements, model,
             { renderEditor: () => fieldView.renderEditor() },
             window.DocFlow, window.DocFlowPdfViewer);
+        formErrors = createFormErrors(elements.fieldsContainer, document.getElementById("review-form-error"));
         validationView = createReviewValidationView(elements, model, validation);
         lookup = createLookupReview(elements.lookupPanel, state, model, revalidate);
         fieldView = createHumanReviewFieldView(state, elements, model, view, {
-            changed: () => {
+            changed: (input) => {
+                formErrors.changed(input);
+                previewRevision++;
+                elements.diffButton.disabled = state.savingDraft || state.completionPending;
+                elements.diffPanel.classList.add("hidden");
                 lookup.changed();
                 validation.changed();
                 if (!validation.current().enabled) renderValidation();
-            }, rendered: renderValidation,
+            },
+            rendered: () => {
+                renderValidation();
+                formErrors.render();
+            },
         });
         ({ initializeSourceValueMode, setSourceValueMode, renderHeader,
             renderLockState, setCompletionPending, initializePaneDivider, renderDiff } = view);

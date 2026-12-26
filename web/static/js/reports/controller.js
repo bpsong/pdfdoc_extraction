@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=reports-progress-1';
-import { createApi } from './api.js?v=reports-progress-1';
+import { createView } from './view.js?v=work-1';
+import { createApi } from './api.js?v=work-1';
 import { createPollingController } from '../polling.js?v=reports-progress-1';
 (function () {
     "use strict";
@@ -33,19 +33,29 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
 
     const api = createApi(window.DocFlow);
     const { escapeHtml, titleCase, statusBadge, workflowState, formatDuration, formatDateTime, safeJsonBlock, renderMetric, renderSimpleRows, renderSourceRows, renderRecentBatches, renderBatchSummary, renderTaskRows, renderDocumentDetails, renderBatchDetails, render } = createView({ batchDetailTitle, batchDetailSubtitle, batchDetailBody, batchDetailProcessingLink, docFlow: window.DocFlow });
+    let historyId = null;
+    batchModal.addEventListener("close", () => {
+        const row = Array.from(document.querySelectorAll(".reports-batch-row"))
+            .find(candidate => candidate.dataset.batchId === historyId);
+        (row?.querySelector("button") || refresh).focus();
+        historyId = null;
+    });
+
     async function openBatchDetails(batchId) {
         if (!batchModal || !batchId) {
             return;
         }
-        batchDetailTitle.textContent = "Loading batch details";
+        historyId = batchId;
+        batchDetailTitle.textContent = "Loading task history";
         batchDetailSubtitle.textContent = batchId;
         batchDetailProcessingLink.classList.add("hidden");
         batchDetailBody.innerHTML = '<div class="empty-panel"><span class="loading loading-spinner loading-sm"></span> Loading workflow details</div>';
         batchModal.showModal();
         try {
             const state = await api.getBatch(batchId);
-            renderBatchDetails(state || {});
+            if (historyId === batchId) renderBatchDetails(state || {});
         } catch (error) {
+            if (historyId !== batchId) return;
             batchDetailBody.innerHTML = `<div class="empty-panel text-error">${escapeHtml(error.message || "Unable to load batch details")}</div>`;
             if (window.DocFlow) {
                 window.DocFlow.showToast(error.message || "Unable to load batch details", "error");
@@ -112,7 +122,7 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
 
     document.getElementById("reports-recent-body").addEventListener("click", (event) => {
         const row = event.target.closest(".reports-batch-row");
-        if (row && !event.target.closest("a")) {
+        if (row && event.target.closest("button")) {
             openBatchDetails(row.dataset.batchId);
         }
     });

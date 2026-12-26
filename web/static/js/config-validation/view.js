@@ -1,6 +1,6 @@
 /** Rendering and presentation for config-validation. */
 export function createView(deps) {
-    const { state, docFlow } = deps;
+    const { state } = deps;
     const SECRET_KEYS = ['api_key', 'apikey', 'password', 'password_hash', 'secret', 'secret_key', 'token', 'access_token', 'refresh_token', 'authorization'];
 
     function escapeHtml(value) {
@@ -67,72 +67,47 @@ export function createView(deps) {
         return "badge-ghost";
     }
 
-    function renderValidationSummary(summary) {
-        document.getElementById("validation-errors-count").textContent = String(summary.errors);
-        document.getElementById("validation-warnings-count").textContent = String(summary.warnings);
-        document.getElementById("validation-info-count").textContent = String(summary.info);
-        const readiness = document.getElementById("validation-readiness");
-        readiness.textContent = state.result
-            ? `${state.target}: ${summary.errors > 0 ? "blocked" : "ready"}`
-            : "Not run";
-        readiness.classList.toggle("text-error", summary.errors > 0);
-        readiness.classList.toggle("text-success", state.result && summary.errors === 0);
-    }
-
-    function renderFindings(findings) {
-        const body = document.getElementById("validation-findings-body");
-        const successBanner = document.getElementById("validation-success-banner");
-        document.getElementById("validation-findings-summary").textContent = findings.length
-            ? `${state.target} · ${findings.length} findings`
-            : state.result
-                ? `${state.target} passed`
-                : "No validation run";
-        successBanner.className = "px-4 pt-4 hidden";
-        successBanner.innerHTML = "";
-
-        if (!findings.length) {
-            if (state.result) {
-                successBanner.className = "px-4 pt-4";
-                successBanner.innerHTML = `<div class="alert alert-success text-sm">${escapeHtml(state.target)} passed with no findings.</div>`;
-            }
-            body.innerHTML = state.result
-                ? '<tr><td colspan="6" class="text-center text-base-content/50 py-4">No findings to display</td></tr>'
-                : '<tr><td colspan="6" class="text-center text-base-content/50 py-4">No validation run yet</td></tr>';
-            return;
-        }
-
-        body.innerHTML = findings.map((finding) => `
-            <tr>
-                <td><span class="badge badge-sm ${badgeClass(finding.level)}">${escapeHtml(finding.level)}</span></td>
-                <td class="font-mono text-xs">${escapeHtml(finding.code)}</td>
-                <td class="font-mono text-xs">${escapeHtml(finding.path)}</td>
-                <td>${escapeHtml(finding.message)}</td>
-                <td>${escapeHtml(finding.suggestion)}</td>
-                <td class="font-mono text-xs">${escapeHtml(finding.location)}</td>
-            </tr>
-        `).join("");
-    }
-
     function renderRawJson() {
-        const rawPanel = document.getElementById("validation-raw-json");
-        rawPanel.classList.toggle("hidden", !state.rawVisible);
-        document.getElementById("validation-raw-toggle").textContent = state.rawVisible ? "Hide raw details" : "Show raw details";
-        rawPanel.textContent = JSON.stringify(redactSecrets(state.result || {}), null, 2);
+        const panel = document.getElementById("validation-raw-json");
+        const toggle = document.getElementById("validation-raw-toggle");
+        toggle.disabled = !state.result;
+        toggle.setAttribute("aria-expanded", String(state.rawVisible));
+        toggle.textContent = state.rawVisible ? "Hide raw details" : "Show raw details";
+        panel.classList.toggle("hidden", !state.rawVisible);
+        panel.textContent = state.rawVisible ? JSON.stringify(redactSecrets(state.result), null, 2) : "";
     }
 
     function render() {
-        const summary = summaryFromResult(state.result || {});
-        const findings = Array.isArray(state.result && state.result.findings)
-            ? state.result.findings.map(normalizeFinding)
-            : [];
-        renderValidationSummary(summary);
-        renderFindings(findings);
+        const summary = summaryFromResult(state.result);
+        const blocked = state.result && (!state.result.valid || summary.errors > 0);
+        const status = document.getElementById("validation-readiness");
+        document.getElementById("validation-source-label").textContent = state.target;
+        status.textContent = state.loading ? "Checking…"
+            : !state.result ? state.message || "Unavailable. Try this check again."
+            : blocked ? "Blocked" : summary.warnings ? "Passed with warnings" : "Passed";
+        status.classList.toggle("text-error", Boolean(blocked));
+        status.classList.toggle("text-success", Boolean(state.result && !blocked && !summary.warnings));
+        for (const [key, count] of Object.entries(summary)) {
+            document.getElementById(`validation-${key}-count`).textContent = state.result ? count : "—";
+        }
+
+        const findings = (state.result?.findings || []).map(normalizeFinding);
+        document.getElementById("validation-findings-summary").textContent = !state.result ? ""
+            : findings.length ? `Findings (${findings.length})` : "No findings";
+        const body = document.getElementById("validation-findings-body");
+        body.closest("table").hidden = !findings.length;
+        body.innerHTML = findings.map((finding) => `
+            <tr>
+                <td data-label="Level"><span class="badge badge-sm ${badgeClass(finding.level)}">${escapeHtml(finding.level)}</span></td>
+                <td data-label="Message">${escapeHtml(finding.message)}</td>
+                <td data-label="Path" class="font-mono text-xs">${escapeHtml(finding.path)}</td>
+                <td data-label="Suggestion">${escapeHtml(finding.suggestion)}</td>
+                <td data-label="Code" class="font-mono text-xs">${escapeHtml(finding.code)}</td>
+                <td data-label="Location" class="font-mono text-xs">${escapeHtml(finding.location)}</td>
+            </tr>
+        `).join("");
         renderRawJson();
-        const source = state.result && state.result.source ? ` · Source: ${state.result.source}` : "";
-        document.getElementById("validation-source-label").textContent = state.result
-            ? `Target: ${state.target}${source}`
-            : "Choose a validation target";
     }
 
-    return { escapeHtml, secretKey, redactSecrets, normalizeFinding, summaryFromResult, badgeClass, renderValidationSummary, renderFindings, renderRawJson, render };
+    return { renderRawJson, render };
 }

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Page, Response, expect
+from playwright.sync_api import Dialog, Page, Response, Route, expect
 
 from test.helpers_business_validation_workflow import write_synthetic_pdf
 from test.helpers_lookup_visual import EVIDENCE, VIEWPORTS, capture_lookup, lookup_browser, lookup_config
@@ -119,8 +119,39 @@ def test_lookup_review_evidence_resolution_and_completion(tmp_path: Path, viewpo
         submit_action("lookup", "Use selected record", "Verified synthetic record 2")
         submit_action("optional", "Skip lookup", "Optional billing reference has no match")
         expect(optional).to_contain_text("Skipped")
+        expect(page.locator("#review-draft-status")).to_contain_text("Save clears lookups")
+        pending: list[Route] = []
+        page.route("**/draft", lambda route: pending.append(route), times=1)
+        with page.expect_request("**/draft"):
+            page.locator("#review-save-button").click()
+        expect(page.locator("#review-draft-status")).to_contain_text("Saving")
+        assert not lookup.locator("input:enabled, textarea:enabled, button:enabled").count()
+        prompts: list[str] = []
+
+        def stay_here(dialog: Dialog) -> None:
+            prompts.append(dialog.type)
+            dialog.dismiss()
+
+        page.once("dialog", stay_here)
+        page.evaluate("location.reload()")
+        assert prompts == ["beforeunload"]
+        pending.pop().fulfill(status=503, json={})
+        expect(page.locator("#review-draft-status")).to_have_text("Save failed")
+        expect(optional).to_contain_text("Skipped")
+        page.get_by_role("link", name="Back to Queue").click()
+        stay = page.get_by_role("button", name="Stay")
+        expect(stay).to_be_focused()
+        stay.press("Enter")
+        expect(optional).to_contain_text("Skipped")
+        expect(page.locator("#review-save-button")).to_have_accessible_description(
+            "Save Draft keeps field edits only. It clears record selections, skip reasons and file adoption proposals. "
+            "Complete Review submits these decisions."
+        )
         expect(complete).to_be_enabled()
         check_summary = page.locator("#review-validation-summary")
+        expect(check_summary).to_contain_text("Try Revalidate again")
+        _revalidate(page)
+        expect(optional).to_contain_text("Skipped")
         expect(check_summary).to_contain_text("1 failed")
         expect(lookup.locator('[data-validation-path="/supplier_id"]')).to_contain_text("supplier_approval")
         page.locator("#review-validation-details summary").click()

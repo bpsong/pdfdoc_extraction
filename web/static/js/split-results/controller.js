@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=manual-split-1';
-import { createApi } from './api.js?v=manual-split-1';
+import { createView } from './view.js?v=split-summary-1';
+import { createApi } from './api.js?v=split-summary-1';
 (function () {
     "use strict";
 
@@ -34,6 +34,9 @@ import { createApi } from './api.js?v=manual-split-1';
 
         try {
             const payload = await api.getBatch(batchId);
+            const back = document.getElementById("return-to-batch");
+            back.href = `/app/batches/${encodeURIComponent(batchId)}`;
+            back.classList.remove("hidden");
             renderSummary(payload.summary || {});
             renderSources(payload.sources || []);
         } catch (error) {
