@@ -117,7 +117,7 @@ def test_operator_entries_share_one_release_version() -> None:
     for template_name, folder, version in (
         ("upload_process", "upload-process", "pipeline-cleanup-1"),
         ("processing_overview", "processing-overview", "stability-1"),
-        ("reports", "reports", "recovery-21"),
+        ("reports", "reports", "recovery-22"),
         ("failures", "failures", "work-1"),
         ("review_queue", "review-queue", "recovery-20"),
         ("extraction_results", "extraction-results", "work-1"),

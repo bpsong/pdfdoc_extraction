@@ -145,6 +145,13 @@ restarts the service. Existing locks keep their expiry. Click **Refresh**
 after restart and verify both values show 30. If the active timeout is
 unconfirmed, retry Refresh before requesting another restart.
 
+The review-gate rules API shares this saved timeout. Integrations changing
+only a confidence threshold should omit the timeout. To change the timeout,
+compare it with the saved value using the
+[review-gate API contract](../reference/api-contracts.md#shared-timeout-in-review-gate-rules).
+After a conflict, check the current value and confirm which duration the
+review team needs before saving.
+
 ![Active timeout of 60 minutes and saved timeout of 30 minutes](assets/timeout-restart.png)
 
 If **Invalid saved value** appears, the app keeps your edits but blocks
@@ -178,7 +185,7 @@ check Batches & Reports, Review Queue and folder health before resuming intake.
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2027-01-01 — repository/source review; no live deployment check. Overview recovery and concurrent saves in two local Chromium tabs. Numeric editing checked 2026-12-28. |
+| Last verified | 2027-01-02 — repository/source review; no live deployment check. Concurrent saves and restart behavior in isolated tests. Numeric editing checked 2026-12-28. |
 | Applies to | Current application screens |
 
 </details>

@@ -2114,6 +2114,14 @@ def build_router() -> APIRouter:
         try:
             with managed_connect(config) as conn:
                 return AdminSettingsService(config, conn).update_review_gate_rules(payload, user=user)
+        except AdminSettingsConflict as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "message": "Refresh rules and compare expected.lock_timeout_minutes before changing it.",
+                    "settings": exc.current,
+                },
+            ) from exc
         except AdminSettingsError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 

@@ -305,9 +305,23 @@ Your browser may warn on reload or close. Choose to stay to keep editing.
 
 After **Complete Review**, the button shows **Saving review…** and a message
 shows **Saving review and queuing processing…**. Keep the page open until the
-queue appears. Controls are disabled to avoid submitting twice. If completion
-fails, read the message; controls can become available again. If the connection
-is lost, check History/current status before repeating the action.
+queue appears. If a validation message identifies a field, correct it before
+submitting again.
+
+### If the completion reply is lost
+
+**Completion unconfirmed** means the server may already have accepted your
+review. Keep the tab open so you can inspect your entries and lookup choices.
+Press Enter on **Check status**. This reads the current review without
+submitting another decision. An open item can still be processing your request.
+
+- When **Review complete** appears, compare the accepted values. You can
+  also open the completed item from **History**.
+- If the claim or review changed, keep this tab for comparison. If the outcome
+  stays unclear, ask an administrator to check the item and batch before
+  taking action. Leaving the tab cannot cancel a submitted review.
+
+![Completion unconfirmed with Check status focused and further submissions disabled](assets/review-check-status.png)
 
 The completed item leaves Needs review and is available in History. It shows
 **Review complete** with no further review action required. **No model confidence**
@@ -405,7 +419,7 @@ See [getting help](troubleshooting.md) for a handoff checklist.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2027-01-01 — repository/source review; no live deployment check. Queue recovery for both accounts in local Chromium at desktop and mobile widths and 200% zoom. Numeric editing checked 2026-12-28. |
+| Last verified | 2027-01-02 — repository/source review; no live deployment check. Lost completion replies and History for both accounts in local Chromium. Numeric editing checked 2026-12-28. |
 | Applies to | Current application screens |
 
 </details>

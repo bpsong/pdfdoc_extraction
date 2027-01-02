@@ -1,7 +1,7 @@
 /** DOM rendering for scalar, object, and array review fields. */
 
-import { scrollReviewTarget } from './validation-view.js?v=recovery-19';
-import { reviewPointer } from './validation.js?v=recovery-19';
+import { scrollReviewTarget } from './validation-view.js?v=recovery-22';
+import { reviewPointer } from './validation.js?v=recovery-22';
 import { numberIssue } from "../numeric-input.js?v=lists-1";
 
 export function createHumanReviewFieldView(state, elements, model, view, callbacks = {}) {

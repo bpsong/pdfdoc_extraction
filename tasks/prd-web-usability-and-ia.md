@@ -2,7 +2,8 @@
 
 | Item | Decision |
 | --- | --- |
-| Status | Phases 0–21 complete · [Phase 21 verification](uat-web-usability-and-ia-phase21.md) passed locally on 1 January 2027 |
+| Status | Phases 0–22 complete · [Phase 22 verification](uat-web-usability-and-ia-phase22.md) · Local regression sign-off passed |
+| Regression review · 2 January 2027 | [All five findings closed](#a22--regression-hardening) · [Timeout client guidance](../docs/reference/api-contracts.md#shared-timeout-in-review-gate-rules) |
 | Post-Phase 20 review | [All seven findings](#a21--manual-split-recovery-and-information-accuracy) closed · OP-23 and OP-24 passed for both roles |
 | Latest review | [Phase 17 verification](uat-web-usability-and-ia-phase17.md) · [Phase 16 verification](uat-web-usability-and-ia-phase16.md) · [Phase 15 verification](uat-web-usability-and-ia-phase15.md) · [Phase 15 checklist](tasks-web-usability-and-ia.md#phase-15--numeric-editing-continuity-and-display-integrity) · [Phase 14 results](uat-web-usability-and-ia-phase14.md) · [Phase 14 checklist](tasks-web-usability-and-ia.md#phase-14--numeric-input-integrity-and-validation-consistency) · [Phase 13 results](uat-web-usability-and-ia-phase13.md) · [Phase 13 checklist](tasks-web-usability-and-ia.md#phase-13--delayed-writes-and-line-item-recovery) · [Phase 12 results](uat-web-usability-and-ia-phase12.md) · [Phase 11 client rollout notes](uat-web-usability-and-ia-phase11.md) |
 | Final review | [Independent audit and release criteria](audit-web-usability-and-ia-final.md) following [Phase 9 verification](uat-web-usability-and-ia-phase9.md) |
@@ -56,6 +57,14 @@ could leave reports showing zero failures or settings showing an old
 timeout as current. Admins also encountered indistinguishable folder
 batches and an empty last page. Operators were told to retry a folder
 report their account cannot access. Both standard journeys still passed.
+
+The 2 January review compared `81e56fd` with `5327887`. A delayed successful
+split save could hide a later final decision. A stale review-gate update
+could now overwrite the saved timeout in SQLite as well as YAML. A refreshed
+report could retain a previous folder name. Two problems also occurred on
+the parent commit. A lost Human Review completion reply invited further
+edits, and closing Task history could take focus away from a batch link.
+The servers rejected the conflicting review submissions in these tests.
 
 ## Solution
 
@@ -147,6 +156,11 @@ Review history, batch history and administrative changes remain distinct.
 65. As an administrator, I want to identify the folder and the exact batch even when several batches finish in the same second.
 66. As an administrator, I want to recognize the last page of folder activity without losing the entries I was inspecting.
 67. As an operator, I want a route back to my reports when a folder link requires administrator access.
+68. As a reviewer, I want a late draft reply to respect a decision made in another tab and show the accepted split plan.
+69. As an administrator, I want changes to review rules to preserve a colleague's saved timeout unless I explicitly compare and change it.
+70. As an administrator, I want Refresh to identify the current folder for the batches I am viewing.
+71. As a reviewer, I want to check whether my corrections were accepted after a connection failure without submitting them twice.
+72. As a keyboard user, I want Enter to open the filename I chose immediately after closing Task history.
 
 ## Acceptance criteria
 
@@ -937,6 +951,68 @@ seven cases and both role journeys at 100% and 200% zoom. The full suite
 passed with 2,463 tests and six skips. The browser uses existing authorized
 reads to check uncertain decisions without replaying the submission.
 
+### A22 — Regression hardening
+
+[Verified on 2 January 2027](uat-web-usability-and-ia-phase22.md).
+The release hold for R1, R2 and R4 is lifted. A22.2 rejects a changed
+timeout without a current comparison with HTTP 409. Threshold-only patches
+retain the saved timeout.
+
+The [Phase 22 checklist](tasks-web-usability-and-ia.md#phase-22--regression-hardening)
+retains the review's R1–R5 numbering. R1 and R3 are new browser regressions.
+R2 extends an existing risk to SQLite. R4 and R5 predate this release.
+
+- **A22.1 · R1 · OP-25 · High · Both roles · A21.1–2.** In tab A save a
+  boundary after page 1 of a four-page document. Hold the successful reply
+  after commit. In B, using the same account, replace it with a boundary
+  after page 3 and finalize. Deliver A's reply. A must show the accepted
+  ranges 1–3 and 4, **Decision saved** and the correct **View processing**
+  link. No editable boundaries, draft save, release or second confirmation
+  may be offered. If B instead saves a newer draft or changes ownership,
+  retain A's unsaved work for comparison and require a current claim and
+  revision before writing. An unavailable verification read leaves a
+  protected state with a keyboard-accessible status check.
+- **A22.2 · R2 · AD-27 · High · Admin · A11.2, A17.1, A18.1.** Read the
+  review-gate rules at 60 minutes, then save 45 through Overview & Settings.
+  A stale full rules submission changing the confidence threshold must
+  preserve 45 or reject the entire conflicting update. A threshold-only
+  update must preserve 45 even when the writers overlap. Apply the same
+  protection in the reverse order. An intentional timeout change requires
+  a current comparison. A conflict preserves other edits and produces no
+  partial write, new version or audit event. Each effective update creates
+  one version and one event. Both settings reads, SQLite and saved YAML
+  must agree. The running service keeps the active 60 until restart, then
+  new claims use 45. Existing claims retain their original expiry.
+- **A22.3 · R3 · AD-28 · Medium · Admin · A21.5–7.** Change the path of an
+  existing binding in another session. **Refresh** must update the folder
+  name without a page reload while keeping the correct binding, page,
+  batch IDs, links and focus. A failed name lookup shows the authorized
+  binding ID until a later refresh succeeds. A stale reply cannot restore
+  the old name. Never display parent paths. A denied activity request must
+  trigger no folder-list lookup or retry and must retain **All reports**.
+- **A22.4 · R4 · OP-26 · High · Both roles · A1, A7, A21.2.** Submit 75
+  through **Complete Review** and lose the HTTP 200 reply after commit.
+  Verify the item through an authorized read. Show the accepted value and
+  completed state, with no false failure, unsaved status or editable
+  controls. A change to 99 or a second completion must be impossible.
+  While uncertain, explain the outcome, protect local corrections and
+  lookup decisions for inspection, and offer **Check status** by keyboard.
+  An early open read alone cannot establish rejection. Restore editing
+  only when the earlier request cannot commit and the claim and revision
+  permit it. Preserve validation feedback on definite rejection. Verify
+  one completion and one continuation for a workflow that requires it.
+- **A22.5 · R5 · SH-09 · Medium · Both roles · A4.3, A20.6.** Close
+  **Task history** and immediately focus the batch filename. Enter opens
+  that batch exactly once. No delayed close callback may move deliberate
+  focus or reopen history. Without a new focus choice, return to the
+  originating history button by batch ID, including after a reorder.
+  If the row disappeared, focus **Refresh**. Cover Close and Escape.
+- **A22.6 · Acceptance.** Hold release for unresolved R1, R2 or R4.
+  Close Phase 22 only after all five findings, both role journeys,
+  matched visual checks and regression checks pass. A successful rerun
+  alone cannot close the intermittent focus failure. Record the original
+  result, deterministic reproduction, repeated outcomes and any skips.
+
 ## Implementation Decisions
 
 - Keep the current server-rendered pages, authenticated routes, feature modules,
@@ -966,7 +1042,8 @@ reads to check uncertain decisions without replaying the submission.
   compares the saved values and merges untouched fields in the same SQLite
   transaction as the write. A conflict returns 409 with authorized settings
   for comparison. Authentication, CSRF, allow-list validation and redaction
-  still apply. Other APIs remain unchanged. See the [client migration notes](../docs/reference/api-contracts.md#admin-settings-updates).
+  still apply. See the [client migration notes](../docs/reference/api-contracts.md#admin-settings-updates)
+  and the A22.2 safeguard for the other timeout writer.
 
 - For Phase 12, reuse existing recovery and conflict handling. A gateway
   response alone cannot establish whether a write committed. Distinguish
@@ -1009,6 +1086,15 @@ reads to check uncertain decisions without replaying the submission.
   Preserve existing routes, role checks, response shapes, page size,
   processing rules and background continuation. No automatic saves,
   new permissions, pagination contract or change to the restart model.
+- Phase 22 uses existing item and folder reads. Reconcile delayed replies
+  with the current item before enabling edits. Never replay a write on
+  recovery. Keep corrections and lookup proposals in the current tab.
+- For A22.2 compare the shared timeout and merge unrelated changes under
+  the same writer protection for both administrative endpoints. Preserve
+  the typed `expected` requirement on `PUT /api/admin/settings`. Limit any
+  contract extension to checking an explicit timeout change through
+  `PUT /api/admin/review-gate-rules`. Document conflict handling and client
+  migration. Preserve threshold-only clients and the existing restart model.
 
 ## Testing Decisions
 
@@ -1049,12 +1135,21 @@ reads. For steps 03, 05, 11 and 15 use applicable Phase 0 and 7–20 evidence,
 the local post-Phase 20 review and matched Phase 21 captures at all three
 widths and real 200% zoom. Repeat both role journeys at 100% and 200%.
 
+For Phase 22 use `81e56fd` as the pre-fix baseline and `5327887` for
+attribution. Control response order, observe focus events and count writes,
+decisions, jobs, versions and audit events. Exercise sequential clients and
+separate SQLite connections. Compare steps 03, 05, 07, 11 and 15 against
+applicable Phase 0 and 7–21 evidence and fresh matched captures at all
+three widths and actual 200% zoom. Repeat both Phase 7 journeys at 100%
+and 200%. Include a full regression run and offline Windows package checks.
+
 ## Out of Scope
 
 No new roles, destinations, workflow steps, providers, download capability,
 automatic saves, background submissions, alert scopes or storage formats.
-Keep existing API contracts except for the A11.2 settings safeguard and
-A17.1 rejection of unusable timeouts. Limit Phase 17 behavior changes to
+Keep existing API contracts except for the A11.2 settings safeguard,
+A17.1 rejection of unusable timeouts and A22.2 timeout comparison on
+review-gate updates. Limit Phase 17 behavior changes to
 safe timeout handling, settings guidance, queue initialization and review
 presentation. Preserve permissions, document validation, progress arithmetic,
 retry policy, lock ownership, version assignment, cleanup, retention and audit records.

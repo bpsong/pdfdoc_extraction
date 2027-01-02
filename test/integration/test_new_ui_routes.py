@@ -501,7 +501,7 @@ def test_review_pages_include_task_19_assets(monkeypatch, tmp_path) -> None:
     assert review.status_code == 200
     assert 'id="human-review-workspace"' in review.text
     assert "/static/js/pdf_viewer.js" in review.text
-    assert "/static/js/human-review/index.js?v=recovery-19" in review.text
+    assert "/static/js/human-review/index.js?v=recovery-22" in review.text
 
 
 def test_schema_editor_page_includes_task_17_assets(monkeypatch) -> None:
@@ -580,7 +580,7 @@ def test_reports_page_includes_task_25_assets(monkeypatch) -> None:
     assert 'id="reports-workspace"' in response.text
     assert 'id="batch-detail-modal"' in response.text
     assert 'id="reports-updated"' in response.text
-    assert "/static/js/reports/index.js?v=recovery-21" in response.text
+    assert "/static/js/reports/index.js?v=recovery-22" in response.text
 
 
 @pytest.mark.parametrize("username", ["operator", "admin"])

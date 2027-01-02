@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -77,6 +78,7 @@ def test_review_gate_rules_api_requires_admin(monkeypatch, tmp_path: Path) -> No
     client = _client(monkeypatch, config, username="operator")
 
     response = client.get("/api/admin/review-gate-rules")
+    assert client.put("/api/admin/review-gate-rules", json={"confidence_threshold": 0.96}).status_code == 403
 
     assert response.status_code == 403
     assert response.json()["detail"] == "Admin role required"
@@ -94,6 +96,7 @@ def test_review_gate_rules_api_updates_task_params_and_audit(monkeypatch, tmp_pa
     update = client.put(
         "/api/admin/review-gate-rules",
         json={
+            "expected": {"lock_timeout_minutes": 60},
             "settings": {
                 "confidence_threshold": 0.92,
                 "per_document_type_thresholds": {"invoice": 0.88},
@@ -207,3 +210,43 @@ def test_review_gate_rules_api_validates_threshold(monkeypatch, tmp_path: Path) 
 
     assert response.status_code == 400
     assert "confidence_threshold" in response.json()["detail"]
+
+
+def test_gate_prevents_stale_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    client = _client(monkeypatch, config)
+    gate, dashboard = "/api/admin/review-gate-rules", "/api/admin/settings"
+    key = "review.lock_timeout_minutes"
+    old = client.get(gate).json()["settings"]
+    assert old["lock_timeout_minutes"] == 60
+    assert client.put(dashboard, json={"settings": {key: 45}, "expected": {key: 60}}).status_code == 200
+    old["confidence_threshold"] = 0.96
+    for expected in ({}, {"expected": {"lock_timeout_minutes": 60}}):
+        assert client.put(gate, json={"settings": old, **expected}).status_code == 409
+    assert client.get(gate).json()["settings"]["confidence_threshold"] == 0.9
+    assert client.put(gate, json={"settings": {"confidence_threshold": 0.96}}).status_code == 200
+    assert client.get(gate).json()["settings"]["lock_timeout_minutes"] == 45
+    assert client.get(dashboard).json()["settings"][key] == 45
+    assert yaml.safe_load(config._config_path.read_text())["review"]["lock_timeout_minutes"] == 45
+
+
+def test_gate_reverse_order_and_retries(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    client = _client(monkeypatch, config)
+    gate, dashboard = "/api/admin/review-gate-rules", "/api/admin/settings"
+    key = "review.lock_timeout_minutes"
+    payload = {"settings": {"lock_timeout_minutes": 45}}
+    for invalid in (None, False, "60", 60.5, 0, 525601):
+        assert client.put(gate, json={**payload, "expected": {"lock_timeout_minutes": invalid}}).status_code == 400
+    change = {**payload, "expected": {"lock_timeout_minutes": 60}}
+    for request in (change, change, payload):
+        assert client.put(gate, json=request).status_code == 200
+    stale = {"settings": {key: 30, "ui.page_size": 50}, "expected": {key: 60, "ui.page_size": 25}}
+    assert client.put(dashboard, json=stale).status_code == 409
+    assert client.get(dashboard).json()["settings"]["ui.page_size"] == 25
+    assert client.get(dashboard).json()["settings"][key] == 45
+    with connect(config) as conn:
+        assert len(ConfigVersionRepository(conn).list_versions("review_gate_rules")) == 1
+        events = AuditRepository(conn).list_admin_events()
+        assert sum(e["event_type"] == "admin_review_gate_rules_updated" for e in events) == 1
+        assert not any(e["event_type"] == "admin_settings_updated" for e in events)

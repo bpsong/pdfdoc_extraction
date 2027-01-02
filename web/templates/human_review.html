@@ -9,6 +9,7 @@
     <button class="btn btn-outline btn-sm" id="review-save-button" type="button" disabled>Save Draft</button>
     <button class="btn btn-outline btn-sm" id="review-revalidate-button" type="button" aria-describedby="review-validation-status" hidden disabled>Revalidate</button>
     <span class="review-action-status hidden" id="review-action-status" role="status" aria-live="polite"></span>
+    <button class="btn btn-outline btn-sm hidden" id="review-verify" type="button" aria-describedby="review-verification-note">Check status</button>
     <button class="btn btn-primary btn-sm" id="review-complete-button" type="button" disabled>Complete Review</button>
 </div>
 {% endblock %}
@@ -70,7 +71,8 @@
             </div>
         </div>
 
-        <div class="review-completion-banner hidden" id="review-completion-banner" role="status"></div>
+        <div class="review-completion-banner hidden" id="review-completion-banner" role="status" tabindex="-1"></div>
+        <div class="review-notice" id="review-verification-note" role="status" hidden></div>
         <div class="review-lock-banner hidden" id="review-lock-banner"></div>
 
         <div class="review-editor-scroll">
@@ -122,5 +124,5 @@
 
 {% block scripts %}
 <script src="/static/js/pdf_viewer.js?v=pdf-evidence-4" defer></script>
-<script type="module" src="/static/js/human-review/index.js?v=recovery-19"></script>
+<script type="module" src="/static/js/human-review/index.js?v=recovery-22"></script>
 {% endblock %}

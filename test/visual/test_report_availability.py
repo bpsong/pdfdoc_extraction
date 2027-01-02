@@ -201,6 +201,8 @@ def test_operator_folder_denied(
     fixture._switch_to_operator(page)
     tab = page.context.new_page()
     hits: list[str] = []
+    bindings: list[str] = []
+    tab.on("request", lambda r: bindings.append(r.url) if r.url.endswith("/watch-folder-bindings") else None)
     tab.on("request", lambda r: hits.append(r.url) if "/activity?" in r.url else None)
     with tab.expect_response(ACTIVITY) as denied:
         tab.goto(visual_app["base_url"] + "/app/reports?ingress_binding_id=" + folder, wait_until="networkidle")
@@ -213,6 +215,7 @@ def test_operator_folder_denied(
     with tab.expect_response(REPORTS):
         section.get_by_role("link", name="All reports").press("Enter")
     assert len(hits) == 1
+    assert not bindings
     expect(tab).to_have_url(visual_app["base_url"] + "/app/reports")
 
 

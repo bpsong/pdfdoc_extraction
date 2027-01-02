@@ -82,6 +82,11 @@ For saving/claim problems use
 after checking extracted information, or Confirm split / Continue without
 splitting for a manual split decision.
 
+**What if Complete Review loses its reply?** Keep your entries open. Use
+[Check status](reviewing-extracted-data.md#if-the-completion-reply-is-lost)
+to verify the outcome. A second submission in another tab could conflict
+with an accepted decision.
+
 **Why is a completed review still low confidence?** The score describes original
 extraction. Review complete, Reviewed and Corrected identify the human outcome;
 a missing score does not reopen completed work.
@@ -125,7 +130,7 @@ business context clear.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-28 verified numeric editing in local Chromium. 2026-12-27 verified interrupted saves in local Chromium. 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2027-01-02 — Lost completion recovery in local Chromium. 2026-12-28 verified numeric editing in local Chromium. 2026-12-27 verified interrupted saves in local Chromium. 2026-10-10 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

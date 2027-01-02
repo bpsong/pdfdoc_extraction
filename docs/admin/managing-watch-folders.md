@@ -103,8 +103,14 @@ batches only. A full page of 20 entries can be the last one. In that case
 In **Folder activity** or the linked **Batches & Reports** view, a failed
 page request leaves the current entries visible. Follow the message and
 choose **Next** or **Previous** again to load the missing page. **Refresh**
-in the report checks the current page. **All reports** leaves the folder
-filter. Reading activity does not change which pipeline processes new files.
+in the report checks the current page and folder name. If someone changes
+the path, use **Refresh** to see the new folder name. While the name is
+unavailable, the report identifies the same folder by its binding ID.
+Match the batch IDs and refresh again to recover the name. **All reports**
+leaves the folder filter. Reading activity does not change which pipeline
+processes new files.
+
+![Binding ID and page number while the folder name is unavailable](assets/folder-binding-id.png)
 
 ![End of folder batches with the last entries still visible](assets/folder-batches-end.png)
 
@@ -137,7 +143,7 @@ When changing the pipeline as well as the folder assignment, [test the new versi
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2027-01-01 — repository/source review; no live deployment check. Folder activity and filtered reports in local Chromium with synthetic batches |
+| Last verified | 2027-01-02 — repository/source review; no live deployment check. Renamed folder, fallback ID and filtered reports in local Chromium with synthetic batches |
 | Applies to | Current application screens |
 
 </details>

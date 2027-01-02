@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=recovery-21';
-import { createApi } from './api.js?v=recovery-21';
+import { createView } from './view.js?v=recovery-22';
+import { createApi } from './api.js?v=recovery-22';
 import { createPollingController } from '../polling.js?v=reports-progress-1';
 (function () {
     "use strict";
@@ -33,19 +33,24 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
 
     const api = createApi(window.DocFlow);
     const { escapeHtml, titleCase, statusBadge, workflowState, formatDuration, formatDateTime, safeJsonBlock, renderMetric, renderSimpleRows, renderSourceRows, renderRecentBatches, renderBatchSummary, renderTaskRows, renderDocumentDetails, renderBatchDetails, render } = createView({ batchDetailTitle, batchDetailSubtitle, batchDetailBody, batchDetailProcessingLink, docFlow: window.DocFlow });
-    let historyId = null;
+    let historyRequest = null;
     batchModal.addEventListener("close", () => {
+        // A new dialog or a deliberate focus move can precede this queued event.
+        if (batchModal.open) return;
+        const historyId = historyRequest?.batchId;
+        historyRequest = null;
+        if (document.activeElement !== document.body && !batchModal.contains(document.activeElement)) return;
         const row = Array.from(document.querySelectorAll(".reports-batch-row"))
             .find(candidate => candidate.dataset.batchId === historyId);
         (row?.querySelector("button") || refresh).focus();
-        historyId = null;
     });
 
     async function openBatchDetails(batchId) {
         if (!batchModal || !batchId) {
             return;
         }
-        historyId = batchId;
+        const request = {batchId};
+        historyRequest = request;
         batchDetailTitle.textContent = "Loading task history";
         batchDetailSubtitle.textContent = batchId;
         batchDetailProcessingLink.classList.add("hidden");
@@ -53,9 +58,9 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
         batchModal.showModal();
         try {
             const state = await api.getBatch(batchId);
-            if (historyId === batchId) renderBatchDetails(state || {});
+            if (batchModal.open && historyRequest === request) renderBatchDetails(state || {});
         } catch (error) {
-            if (historyId !== batchId) return;
+            if (!batchModal.open || historyRequest !== request) return;
             batchDetailBody.innerHTML = `<div class="empty-panel text-error">${escapeHtml(error.message || "Unable to load batch details")}</div>`;
             if (window.DocFlow) {
                 window.DocFlow.showToast(error.message || "Unable to load batch details", "error");
@@ -73,7 +78,8 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
     const bindingLabel = document.getElementById("reports-binding-path");
     const reportError = document.getElementById("reports-error");
     let hasSummary = false;
-    let folderLabel;
+    let labelRequest = 0;
+    let refreshLabel = true;
     let visibleBatches = [];
     let endBatch;
     let bindingOffset = 0;
@@ -99,6 +105,7 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
             updated.textContent = "Refresh failed";
             if (bindingId) {
                 if (error.status === 403 || error.status === 404) {
+                    labelRequest++;
                     polling.stop();
                     updated.textContent = "";
                     bindingLabel.textContent = "";
@@ -131,6 +138,20 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
         }
     }
 
+    async function loadFolderLabel() {
+        const request = ++labelRequest;
+        try {
+            const folders = await api.getBindings();
+            const folder = folders?.bindings.find(row => row.id === bindingId);
+            const name = folder?.folder_path?.split(/[\\/]/).filter(Boolean).pop();
+            if (request === labelRequest && name) {
+                bindingLabel.textContent = name + " · page " + (bindingOffset / 20 + 1);
+            }
+        } catch {
+            // The authorized activity stays usable under its stable binding ID.
+        }
+    }
+
     async function loadReports() {
         if (bindingId) {
             // The workspace's display:flex rule overrides the native hidden attribute.
@@ -150,23 +171,17 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
                 if (move) (previous.disabled ? section.querySelector('a[href="/app/reports"]') : previous).focus();
                 return visibleBatches;
             }
-            if (!folderLabel) {
-                folderLabel = `Binding ${bindingId}`;
-                try {
-                    const folders = await api.getBindings();
-                    const folder = folders?.bindings.find(row => row.id === bindingId);
-                    folderLabel = folder?.folder_path?.split(/[\\/]/).filter(Boolean).pop() || folderLabel;
-                } catch {
-                    // The activity itself is authorized even if the optional label is unavailable.
-                }
-            }
             visibleBatches = result.batches;
             bindingOffset = offset;
             bindingError.textContent = "";
             const focused = document.activeElement;
             const rows = document.getElementById("reports-binding-rows");
             const focusedLink = rows.contains(focused) && focused.href;
-            bindingLabel.textContent = `${folderLabel} · page ${offset / 20 + 1}`;
+            if (refreshLabel || requestedOffset !== null) {
+                refreshLabel = false;
+                bindingLabel.textContent = `Binding ${bindingId} · page ${offset / 20 + 1}`;
+                void loadFolderLabel();
+            }
             rows.innerHTML = result.batches.map(batch => `<p class="py-3 border-b break-all">
                 <a class="link" href="/app/batches/${encodeURIComponent(batch.id)}">Batch ${escapeHtml(batch.id)}</a>
                 <span class="block text-sm">${escapeHtml(window.DocFlow.formatDateTime(batch.created_at))} · ${escapeHtml(batch.status)}</span>
@@ -190,7 +205,10 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
         return payload?.recent_batches || [];
     }
 
-    refresh.addEventListener("click", polling.runNow);
+    refresh.addEventListener("click", () => {
+        refreshLabel = true;
+        void polling.runNow();
+    });
 
     ["prev", "next"].forEach(direction => document.getElementById(`reports-binding-${direction}`).addEventListener("click", () => {
         if (refresh.hasAttribute("aria-busy")) return;

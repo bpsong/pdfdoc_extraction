@@ -183,9 +183,9 @@ def test_review_entry_uses_matching_asset_version_and_no_controller_transport() 
     entry = (MODULE_ROOT / "index.js").read_text(encoding="utf-8")
     controller = (MODULE_ROOT / "controller.js").read_text(encoding="utf-8")
     model = (MODULE_ROOT / "model.js").read_text(encoding="utf-8")
-    assert "human-review/index.js?v=recovery-19" in template
-    assert 'import "./controller.js?v=recovery-19"' in entry
-    assert "./lookup-review.js?v=recovery-19" in controller
+    assert "human-review/index.js?v=recovery-22" in template
+    assert 'import "./controller.js?v=recovery-22"' in entry
+    assert "./lookup-review.js?v=recovery-22" in controller
     assert "window.DocFlow.apiGet" not in controller
     assert "window.DocFlow.apiPost" not in controller
     assert "window." not in model

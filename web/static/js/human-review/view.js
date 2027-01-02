@@ -1,6 +1,6 @@
 /** PDF, lock, diff, source-mode, and pane presentation for review. */
 
-import { scrollReviewTarget } from './validation-view.js?v=recovery-19';
+import { scrollReviewTarget } from './validation-view.js?v=recovery-22';
 
 export function createHumanReviewView(state, elements, model, callbacks, docFlow, pdfViewerRuntime) {
     const { escapeHtml, titleCase, pathString, fieldForPath, fieldLabel,
@@ -142,7 +142,7 @@ export function createHumanReviewView(state, elements, model, callbacks, docFlow
                 : "";
         }
 
-        elements.editor.disabled = state.releasing || state.releaseUncertain || (state.draftUnverified && !state.savingDraft);
+        elements.editor.disabled = state.completionUnconfirmed || state.releasing || state.releaseUncertain || (state.draftUnverified && !state.savingDraft);
         const busy = state.completionPending || state.savingDraft || elements.editor.disabled;
         const claimDisabled = completed || Boolean(state.lock) || busy;
         elements.claimButton.disabled = claimDisabled;

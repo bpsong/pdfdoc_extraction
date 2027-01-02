@@ -1,1 +1,1 @@
-import './controller.js?v=recovery-21';
+import './controller.js?v=recovery-22';

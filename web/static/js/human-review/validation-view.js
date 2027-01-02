@@ -1,6 +1,6 @@
 /** Accessible business-check summary and annotations, independent of source mode. */
 
-import { pointerParts } from './validation.js?v=recovery-19';
+import { pointerParts } from './validation.js?v=recovery-22';
 
 const OUTCOMES = {passed: 'Passed', failed: 'Check failed', not_evaluated: 'Cannot evaluate', error: 'Validation error', skipped: 'Skipped', disabled: 'Disabled', not_applicable: 'Not applicable'};
 const outcomeKey = (check) => check.status === 'skipped' ? check.code === 'disabled' ? 'disabled' : 'not_applicable' : check.status;

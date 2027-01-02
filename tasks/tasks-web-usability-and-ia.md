@@ -2,7 +2,11 @@
 
 [Product requirements and acceptance criteria](prd-web-usability-and-ia.md) · 21 December 2026
 
-**Phases 0–21 complete.** [Phase 21 verification](uat-web-usability-and-ia-phase21.md)
+**Phases 0–22 complete.** [Phase 22 verification](uat-web-usability-and-ia-phase22.md)
+closed [all five findings](prd-web-usability-and-ia.md#a22--regression-hardening)
+from the 2 January 2027 review. Local regression sign-off passed.
+
+[Phase 21 verification](uat-web-usability-and-ia-phase21.md)
 closed all [seven findings](prd-web-usability-and-ia.md#a21--manual-split-recovery-and-information-accuracy).
 Both Manual Split recovery cases passed for operators and administrators.
 
@@ -49,9 +53,10 @@ for acceptance criteria.
   work here. Check an item only after its implementation and verification pass.
   Close a phase only after all its child items, visual checks and acceptance
   criteria pass. Record results in the verification log below.
-- Keep all work in the production UI and its tests and guides. Preserve the
-  PRD boundaries, existing routes, role checks, CSRF, same-origin previews,
-  request shapes except for A11.2, SQLite state, validation rules and immutable versions.
+- Keep work in the production UI, tests and guides except for the PRD's
+  scoped server safeguards. Preserve existing routes, role checks, CSRF,
+  same-origin previews, request shapes except for A11.2 and A22.2,
+  SQLite state, validation rules and immutable versions.
   Keep the current functionality available to each role.
 - Extend existing tests with observable outcomes for every change. Use temporary
   SQLite databases, generated PDFs and local synthetic providers. Keep credentials,
@@ -93,6 +98,7 @@ findings without requiring the original files.
 | 19 | 06, 07, 11 | Verify replacement lines and recover from failed pagination, settings conflicts and unavailable settings | A19.1–A19.6 |
 | 20 | 03, 05, 06, 11, 15 | Protect split edits, recover queue and folder pages, keep the overview current and retain report focus | A20.1–A20.7 |
 | 21 | 03, 05, 11, 15 | Verify interrupted split writes, distinguish stale or unavailable data and clarify folder identity, paging and access | A21.1–A21.8 |
+| 22 | 03, 05, 07, 11, 15 | Reconcile late decisions, protect shared timeout changes, refresh folder identity and preserve keyboard focus | A22.1–A22.6 |
 
 ## Relevant Files
 
@@ -270,6 +276,18 @@ materially changed file as implementation proceeds.
 | `test/visual/{test_human_review_modules,test_operator_page_modules,test_ui_performance_assets}.py`, `test/integration/test_new_ui_routes.py` | Updated release references for both features |
 | `docs/operator/reviewing-extracted-data.md`, `docs/operator/assets/tag-preview.png` | Verify tag replacements and interpret position changes |
 | `docs/admin/accounts-and-settings.md`, `docs/admin/assets/settings-range.png` | Recover from oversized settings without losing edits |
+| `tasks/{prd-web-usability-and-ia,tasks-web-usability-and-ia}.md` | Phase 22 requirements, implementation order, regression and visual acceptance plan |
+| `web/static/js/manual-split-review/index.js`, `web/templates/manual_split_review.html` | R1 · Reconcile successful but delayed draft responses |
+| `modules/services/admin_settings_service.py`, `modules/api_router.py` | R2 · Compare the shared timeout, serialize writers and restore configuration after failed commits |
+| `web/static/js/reports/{index,controller}.js`, `web/templates/reports.html` | R3 and R5 · Refresh folder names and respect focus after Task history closes |
+| `web/static/js/human-review/{controller,view}.js`, `web/templates/human_review.html` | R4 · Verify uncertain completion and protect corrections |
+| `web/static/js/human-review/{index,field-view,form-errors,lookup-review,validation-view}.js` | Human Review import versions for recovery-22 |
+| `test/visual/{test_delayed_responses,test_report_availability}.py` | Both roles, delayed responses, keyboard recovery, folder and access checks |
+| `test/integration/test_admin_review_split_settings_api.py`, `test/services/test_admin_settings_service.py` | Timeout comparison, concurrency, rollback, audit and restart |
+| `test/visual/{test_human_review_modules,test_operator_page_modules}.py`, `test/integration/test_new_ui_routes.py` | Asset versions on authenticated routes and module imports |
+| `docs/operator/{manual-splitting,reviewing-extracted-data,monitoring-and-results,troubleshooting}.md`, `docs/admin/{accounts-and-settings,managing-watch-folders}.md`, `docs/reference/api-contracts.md`, `docs/developer/testing-and-verification.md` | Recovery, folder identity, keyboard navigation, client migration and verification |
+| `docs/operator/assets/{split-verify-draft,review-check-status}.png`, `docs/admin/assets/folder-binding-id.png` | Synthetic views of keyboard recovery and the binding ID fallback |
+| `tasks/uat-web-usability-and-ia-phase22.md` | Phase 22 acceptance record and evidence by finding |
 
 ## Verification for every phase
 
@@ -1945,6 +1963,159 @@ include any additional test files in the verification record.
 .\.venv\Scripts\python.exe -m pytest -v test/visual/test_watch_folder_management_visual.py test/integration/test_watch_folder_management_api.py test/integration/test_watch_folder_binding_api.py test/services/test_ingress_binding_service.py test/integration/test_new_ui_routes.py
 ```
 
+## Phase 22 — Regression hardening
+
+[Phase 21 is complete](uat-web-usability-and-ia-phase21.md). Use
+[A22.1–A22.6](prd-web-usability-and-ia.md#a22--regression-hardening) for
+acceptance. Keep the review's numbering and implement R1, R2 and R4 first.
+The local report is `output/playwright/web-usability-ia/review-81e56fd/review.md`.
+The cases below can be reproduced without that ignored directory.
+
+The review of `81e56fd` recorded 2,462 passes, one failure in
+`test_operator_can_pick_up_review_and_find_batch`, six skips and one warning.
+R1 and R3 are new. R2 extended a YAML overwrite to SQLite. R4 and R5
+also reproduced on `5327887`. The original role journeys and offline
+Windows package checks passed. These are baseline results only.
+
+- [x] **22.0 Establish a repeatable pre-fix baseline.**
+  - [x] Use isolated Chromium sessions, synthetic four-page PDFs,
+    disposable YAML and SQLite, two tabs for the same account and
+    separate admin clients. Keep the original review evidence intact.
+  - [x] Add failing regressions for each finding before its fix. Hold
+    successful responses after commit, drop replies and delay reads
+    independently. Record request order, revisions, claims, accepted
+    values, write counts and focus events. Forward each write at most once.
+  - [x] Capture steps 03, 05, 07, 11 and 15 on `81e56fd`. Record the
+    parent comparison separately. Use matching fixture states after each fix.
+- [x] **22.1 R1 · OP-25 · A22.1 · Reconcile delayed Manual Split drafts.**
+  - [x] For each role, save after page 1 in tab A. Hold the HTTP success
+    after commit. In B replace the boundary with page 3 and confirm.
+    Deliver A's reply after B receives 202. Verify the authoritative
+    item before enabling edits. Discard obsolete responses.
+  - [x] Confirm A shows pages 1–3 and 4, Decision saved and the correct
+    batch link. Check again on reload. Assert one final decision and
+    continuation, correct child IDs and no conflicting request from A.
+    Repeat with Continue without splitting and verify the original ID.
+  - [x] Repeat with a newer draft, release, expired or transferred claim,
+    failed verification and recovery by keyboard. Preserve outstanding
+    edits and exit protection. Recheck clean saves, renewal, discard,
+    rejection and the interrupted writes from Phase 21.
+- [x] **22.2 R2 · AD-27 · A22.2 · Protect timeout updates across both APIs.**
+  - [x] Read `/api/admin/review-gate-rules` at 60. Save 45 through
+    `/api/admin/settings`. Submit the old full rules object with only the
+    confidence threshold edited to 0.96. Require either safe preservation
+    of 45 or a whole-request conflict. Repeat with a threshold-only
+    patch, which must still work. Test the reverse write order.
+  - [x] Use two connections and pause a threshold-only update after
+    its read. Commit 45 from the other writer and resume. Compare and
+    merge under writer protection. Test a deliberately changed timeout,
+    stale or missing comparison, same-value retry and unrelated edits.
+    Preserve typed `expected` on the dashboard endpoint, including
+    400 for missing or malformed values and 409 for genuine conflicts.
+  - [x] Compare both GETs, SQLite, saved YAML, in-memory values, versions
+    and audit events. Inject file replacement and database commit failures.
+    Verify rollback, no event for rejected or unchanged data, and one
+    event and version per effective update. Verify active 60, saved 45,
+    unchanged existing expiry and 45 for a new claim after restart.
+  - [x] Recheck invalid legacy values, bounds, CSRF and operator denial.
+    Preserve threshold-only clients. Document any change needed for
+    explicit gate timeout edits and test a client using the previous shape.
+- [x] **22.3 R3 · AD-28 · A22.3 · Refresh folder identity with activity.**
+  - [x] Open a filtered report, rename the same binding in another
+    session and refresh without reloading. Match the new folder name
+    with Watch Folders, the selected page and all batch destinations.
+  - [x] Exercise delayed, missing and failed label reads, a second rename
+    and recovery. Show the stable binding ID when the name is unavailable.
+    Preserve focus, polling, page boundaries and retry behavior. Prevent
+    parent path disclosure. On operator 403 verify zero folder-list calls,
+    no automatic retry and a working All reports link.
+  - [x] Derive the initial folder name from the selected binding and
+    verify all 20 page-two destinations regardless of fixture order.
+- [x] **22.4 R4 · OP-26 · A22.4 · Verify Human Review completion.**
+  - [x] For both roles submit 75, confirm the server committed and drop
+    the HTTP 200 reply. Hold the authorized status read. Block editing,
+    draft save, release and another completion while uncertain. Show a
+    persistent explanation and keyboard-accessible Check status action.
+  - [x] Recover to the accepted 75 and completed state in the item and
+    History. Attempt to type 99 and submit again. Assert no second POST,
+    one accepted decision, one expected resume job and one correct export.
+    Verify draft, lookup, validation and correction history remain intact.
+  - [x] Cover an abort before delivery, 502/503/504, a late commit after
+    an early open read, repeated read failure, changed claim or revision,
+    definite validation rejection and session expiry. Keep local work
+    inspectable and protected until resolved. Never replay a write.
+  - [x] Clear earlier draft retry advice during uncertain completion.
+    Check retained lookup selections, skips and file adoption after a
+    failed read, then verify accepted evidence on desktop and mobile.
+- [x] **22.5 R5 · SH-09 · A22.5 · Respect focus after Task history closes.**
+  - [x] For both roles reproduce the 1017 × 883 journey. Close history,
+    focus the filename before the deferred close event and press Enter.
+    Record the focus sequence. Assert one navigation to the correct batch
+    and no reopened dialog. Repeat after close settles and with Escape.
+  - [x] When focus has no new destination, restore the opener by batch ID.
+    Reorder rows during refresh, then remove the opener and check the
+    Refresh fallback. Preserve deliberate focus on another control.
+    Recheck keyboard activation and late detail responses.
+  - [x] Keep the original journey assertion. Add deterministic event-order
+    coverage and run the original operator case at least five consecutive
+    times on fresh fixtures. Record every outcome. Do not mask failures
+    with sleeps, relaxed assertions or retries until green.
+- [x] **22.6 Visual and journey acceptance · A22.6.**
+  - [x] Follow [verification for every phase](#verification-for-every-phase).
+    Compare applicable Phase 0 and 7–21 views, the post-21 review and
+    matched Phase 22 captures at 1366 × 768, 390 × 844, 1920 × 1080 and
+    real 200% tab zoom from 1366 × 768. Record missing equivalents.
+  - [x] For R1 and R4 capture both roles before submission, during
+    verification, after failed reads, on keyboard recovery and on reopen.
+    Inspect PDF markers, ranges, corrected values, visible focus, disabled
+    writes and persistent status after temporary notices clear.
+  - [x] Correct the low-contrast split verification text found in the
+    Phase 22 captures. Recheck contrast and keyboard focus at every width.
+  - [x] For R2 pair the existing settings, conflict and restart views with
+    actual reads and audit history. For R3 compare long old and new folder
+    names, fallback ID, retained rows and denied access. For R5 capture
+    the opener, immediate filename focus, fallback and destination. Check
+    keyboard order, live announcements, contrast, wrapping and overflow.
+  - [x] Repeat both Phase 7 journeys at 100% and 200%. Verify upload,
+    split and mixed outcomes, extraction 70, reopened draft 72, accepted
+    value and CSV 75, publication, unchanged assignments until explicit
+    upgrade, audit history and denial of all eight admin destinations.
+- [x] **22.7 Regression and release decision · A22.6.**
+  - [x] Run the focused groups below, any new suites and the
+    [shared verification commands](#phase-11-verification-commands).
+    Include full pytest, Pyright, release graphs, CSS build when required,
+    documentation tests, link checks and diff review. Repeat the
+    [offline Windows package and Edge checks](../docs/developer/testing-and-verification.md#testing-and-verification)
+    with an isolated build and disposable installation.
+  - [x] Update relevant guides, screenshots, asset versions and Relevant
+    Files. Index sanitized evidence under `output/playwright/web-usability-ia/phase-22/`.
+    Record exact commands, initial failures, repeats, skips, limitations
+    and a decision per finding in `tasks/uat-web-usability-and-ia-phase22.md`.
+  - [x] Hold release while R1, R2 or R4 remains open. Require all five
+    acceptance cases, visual comparisons, regression checks and both
+    journeys to pass before closing the phase. Update PRD status and
+    the verification log only after acceptance.
+
+### Phase 22 focused regression commands
+
+Run from the repository root. Extend the existing suites and record the
+commands for any additional tests. The final loop records every run.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v test/visual/test_delayed_responses.py
+.\.venv\Scripts\python.exe -m pytest -v test/visual/test_split_recovery.py test/visual/test_manual_split_ui.py test/integration/test_manual_split.py
+.\.venv\Scripts\python.exe -m pytest -v test/services/test_admin_settings_service.py test/services/test_admin_settings_edge_cases.py test/integration/test_admin_review_split_settings_api.py test/integration/test_pipeline_dry_run.py::test_admin_summary_and_settings_api test/visual/test_review_effective_settings.py
+.\.venv\Scripts\python.exe -m pytest -v test/visual/test_report_availability.py test/visual/test_watch_folder_management_visual.py test/integration/test_watch_folder_management_api.py test/services/test_ingress_binding_service.py
+.\.venv\Scripts\python.exe -m pytest -v test/visual/test_pending_work_visual.py test/visual/test_review_integrity.py test/visual/test_lookup_review_visual.py test/integration/test_review_ui_api.py test/services/test_review_service.py
+.\.venv\Scripts\python.exe -m pytest -v test/visual/test_journey_lookup.py test/visual/test_dashboard_recovery.py test/visual/test_document_work_visual.py test/integration/test_reports_api.py
+$results = foreach ($run in 1..5) {
+    .\.venv\Scripts\python.exe -m pytest -v test/visual/test_journey_lookup.py::test_operator_can_pick_up_review_and_find_batch | Out-Host
+    [pscustomobject]@{ Run = $run; ExitCode = $LASTEXITCODE }
+}
+$results
+if ($results | Where-Object ExitCode -NE 0) { throw "Review pickup or batch navigation failed." }
+```
+
 ## Verification log
 
 Replace each pending entry with the date, exact commands, outcomes, evidence
@@ -1974,3 +2145,4 @@ locations, observed limitations and remaining open tasks when work is performed.
 | 19 | 2,432 passed, 6 skipped, 1 warning · Pyright clean · 16 release graphs | Steps 06, 07 and 11 against applicable Phase 0 and 7–18 views, 84 matched pairs and both journeys at 100% and 200% | [A19.1–A19.6 passed locally](uat-web-usability-and-ia-phase19.md) · No Phase 19 release blocker |
 | 20 | 1 Jan 2027 · [Commands and outcomes](uat-web-usability-and-ia-phase20.md#commands-and-results) · 2,442 passed, 6 skipped, 1 warning · Pyright clean · 16 release graphs | [Steps 03, 05, 06, 11 and 15](../output/playwright/web-usability-ia/phase-20/index.md) against applicable Phase 0 and 7–19 views · 124 before, 180 after and 48 journey captures | [A20.1–A20.7 passed locally](uat-web-usability-and-ia-phase20.md) · No Phase 20 release blocker |
 | 21 | 1 Jan 2027 · [Commands and results](uat-web-usability-and-ia-phase21.md#commands-and-results) · 2,463 passed, 6 skipped, 1 warning · Pyright clean · 16 release graphs | [Steps 03, 05, 11 and 15](../output/playwright/web-usability-ia/phase-21/index.md) against applicable Phase 0 and 7–20 views and post-Phase 20 review · 112 before, 176 after and 48 journey captures | [A21.1–A21.8 passed locally](uat-web-usability-and-ia-phase21.md) · No Phase 21 release blocker |
+| 22 | 2 Jan 2027 · [Commands and results](uat-web-usability-and-ia-phase22.md#commands-and-results) · 2,491 passed, 6 skipped, 1 warning · Pyright clean · 16 release graphs · Windows and Edge passed | [Steps 03, 05, 07, 11 and 15](../output/playwright/web-usability-ia/phase-22/index.md) against applicable Phase 0 and 7–21 views and the post-21 review · 326 indexed captures including both journeys | [A22.1–A22.6 passed locally](uat-web-usability-and-ia-phase22.md) · All five findings closed |

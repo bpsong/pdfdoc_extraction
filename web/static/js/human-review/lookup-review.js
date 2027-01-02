@@ -1,7 +1,7 @@
 /** Manage provisional CSV lookup decisions and render their server evidence. */
 
-import { reviewPointer } from './validation.js?v=recovery-19';
-import { scrollReviewTarget } from './validation-view.js?v=recovery-19';
+import { reviewPointer } from './validation.js?v=recovery-22';
+import { scrollReviewTarget } from './validation-view.js?v=recovery-22';
 
 const MODES = {case_sensitive: "Case-sensitive text", case_insensitive: "Case-insensitive text", numeric: "Numeric"};
 const OUTCOMES = {matched: "Unique match", no_match: "No match", multiple_matches: "Multiple matches"};

@@ -5,7 +5,7 @@
 | Audience | Developers and IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-27 verified conditional settings updates and fractional rejections in isolated API tests. 2026-12-18 — repository/source review; no live deployment check. Reviewed Reports progress fields. 2026-11-29: Reviewed lookup digests and cleanup preview responses. 2026-11-25: lookup request, error and resume contracts checked in isolated integration tests. |
+| Last verified | 2027-01-02 — Shared timeout comparisons and compatibility in isolated API tests. 2026-12-27 verified conditional settings updates and fractional rejections in isolated API tests. 2026-12-18 — repository/source review; no live deployment check. Reviewed Reports progress fields. 2026-11-29: Reviewed lookup digests and cleanup preview responses. 2026-11-25: lookup request, error and resume contracts checked in isolated integration tests. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Discovery, authentication and request safety
@@ -78,6 +78,31 @@ repair to a different value returns 409. Valid saved timeouts remain integers.
 The server compares and persists under a SQLite writer reservation.
 One effective update records one version and one admin settings event.
 Role checks, cookie CSRF protection and the editable key list are unchanged.
+
+### Shared timeout in review-gate rules
+
+An admin can still send a threshold-only patch to
+`PUT /api/admin/review-gate-rules`, for example
+`{"settings":{"confidence_threshold":0.96}}`. Omit the timeout when
+editing other rules. Both endpoints merge under the same SQLite writer lock.
+
+To change the timeout, read `GET /api/admin/review-gate-rules` first.
+Use its integer `settings.lock_timeout_minutes` as the comparison.
+
+```json
+{
+  "settings": {"lock_timeout_minutes": 45},
+  "expected": {"lock_timeout_minutes": 60}
+}
+```
+
+Older full submissions still work if the timeout matches the saved value.
+A change without a comparison or with a stale comparison returns **409**
+and rejects the whole patch. Preserve the edits, reread the rules and
+confirm the intended timeout before resubmitting. A malformed comparison
+returns **400**. Repair invalid legacy values through Overview & Settings.
+An unchanged retry creates no event or version. A saved timeout takes effect
+for new claims after restart. Existing claims keep their original expiry.
 
 ## Report and admin summary fields
 

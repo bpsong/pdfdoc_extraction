@@ -1,11 +1,11 @@
-import { createHumanReviewModel, createReviewRows } from "./model.js?v=recovery-19";
-import { createHumanReviewApi } from "./api.js?v=recovery-19";
-import { createHumanReviewFieldView } from "./field-view.js?v=recovery-19";
-import { createHumanReviewView } from "./view.js?v=recovery-19";
-import { createReviewValidation, valueSignature } from './validation.js?v=recovery-19';
-import { createReviewValidationView } from './validation-view.js?v=recovery-19';
-import { createLookupReview } from './lookup-review.js?v=recovery-19';
-import { completionFindings, createFormErrors } from './form-errors.js?v=recovery-19';
+import { createHumanReviewModel, createReviewRows } from "./model.js?v=recovery-22";
+import { createHumanReviewApi } from "./api.js?v=recovery-22";
+import { createHumanReviewFieldView } from "./field-view.js?v=recovery-22";
+import { createHumanReviewView } from "./view.js?v=recovery-22";
+import { createReviewValidation, valueSignature } from './validation.js?v=recovery-22';
+import { createReviewValidationView } from './validation-view.js?v=recovery-22';
+import { createLookupReview } from './lookup-review.js?v=recovery-22';
+import { completionFindings, createFormErrors } from './form-errors.js?v=recovery-22';
 
 (function () {
     "use strict";
@@ -29,6 +29,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         panePercent: 52,
         preferredPanePercent: 52,
         completionPending: false,
+        completionUnconfirmed: false,
         savingDraft: false,
         draftUnverified: false,
         recoveredDraft: false,
@@ -61,6 +62,8 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         elements.releaseButton = document.getElementById("review-release-button");
         elements.saveButton = document.getElementById("review-save-button");
         elements.actionStatus = document.getElementById("review-action-status");
+        elements.verify = document.getElementById("review-verify");
+        elements.verificationNote = document.getElementById("review-verification-note");
         elements.completeButton = document.getElementById("review-complete-button");
         elements.diffButton = document.getElementById("review-diff-button");
         elements.sourceModeSelect = document.getElementById("review-source-mode-select");
@@ -106,7 +109,9 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
     function guardExit(trigger, destination) {
         const dialog = document.getElementById("review-leave");
         const release = !destination;
-        dialog.querySelector("p").textContent = release
+        dialog.querySelector("p").textContent = state.completionUnconfirmed
+            ? "Completion is unconfirmed. Leaving discards your local entries and cannot cancel a submitted review."
+            : release
             ? "Releasing returns this review to the queue. Only saved corrections will remain."
             : "Leaving won’t save your changes or release your claim. Stay to continue reviewing.";
         dialog.querySelector('[value="discard"]').textContent = release ? "Discard and release" : "Discard and leave";
@@ -130,11 +135,11 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         status.hidden = !model.hasOwnLock() || model.isComplete() || state.completionPending;
         const proposals = lookup.hasProposals();
         const current = JSON.stringify(state.values);
-        state.dirty = state.draftUnverified || proposals || formErrors.numericErrors().length > 0
+        state.dirty = state.completionUnconfirmed || state.draftUnverified || proposals || formErrors.numericErrors().length > 0
             || current !== state.acknowledged
             || (state.savingDraft && current !== state.submittedValues);
         if (!state.dirty && !saveConflict) elements.saveError.hidden = true;
-        elements.lookupDraft.hidden = !lookup.active() || model.isComplete() || !model.hasOwnLock();
+        elements.lookupDraft.hidden = state.completionPending || !lookup.active() || model.isComplete() || !model.hasOwnLock();
         if (!elements.lookupDraft.hidden) elements.saveButton.setAttribute("aria-describedby", "review-lookup-draft");
         else elements.saveButton.removeAttribute("aria-describedby");
         if (state.dirty) window.addEventListener("beforeunload", warnBeforeUnload);
@@ -166,7 +171,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         } else {
             elements.revalidateButton.setAttribute('aria-describedby', 'review-validation-status');
         }
-        if (state.releasing || state.releaseUncertain || state.draftUnverified) elements.revalidateButton.disabled = true;
+        if (state.releasing || state.releaseUncertain || state.draftUnverified || state.completionPending) elements.revalidateButton.disabled = true;
         if (validation.current().enabled && validation.current().conflict) {
             elements.saveButton.disabled = true;
             elements.completeButton.disabled = true;
@@ -468,6 +473,41 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         }
     }
 
+    async function verifyCompletion() {
+        if (!state.completionUnconfirmed || elements.verify.disabled) return;
+        elements.verify.disabled = true;
+        elements.actionStatus.textContent = "Checking completion…";
+        elements.verificationNote.hidden = false;
+        elements.verificationNote.textContent = "The reply was lost. Checking the accepted values without submitting again.";
+        let current;
+        try {
+            current = await api.load();
+        } catch {
+            // A failed read cannot establish whether the original request committed.
+        }
+        if (state.sessionExpired) return;
+        if (current?.review_item?.status === "completed") {
+            state.completionUnconfirmed = false;
+            elements.verify.classList.add("hidden");
+            elements.verificationNote.hidden = true;
+            setCompletionPending(false);
+            applyPayload(current);
+            renderValidation();
+            elements.completionBanner.focus();
+            return;
+        }
+        // Even an open item can be an early read while completion is still in flight.
+        const changed = current && (current.review_revision !== state.reviewRevision
+            || current.lock?.id !== state.lock?.id || current.lock?.locked_by !== state.operator
+            || Date.parse(current.lock?.expires_at) <= Date.now());
+        elements.actionStatus.textContent = "Completion unconfirmed";
+        elements.verificationNote.textContent = changed
+            ? "The claim or review changed. Your entries are read only. Check status or reopen the item to compare before continuing."
+            : "Your entries are read only. Processing may have started. Check status again before leaving this page.";
+        elements.verify.disabled = false;
+        elements.verify.focus();
+    }
+
     async function completeReview() {
         if (formErrors.blockInvalidNumbers()) return;
         if (state.completionPending || state.savingDraft || !lookup.canComplete()) {
@@ -478,10 +518,28 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         const ticket = validation.capture();
         try {
             await api.complete(collectCorrections(), lookup.request(true));
+            if (state.sessionExpired) return;
             window.removeEventListener("beforeunload", warnBeforeUnload);
             window.DocFlow.showToast("Review completed", "success");
             window.location.href = "/app/review";
         } catch (error) {
+            if (window.DocFlow.isUnconfirmedWrite(error)) {
+                state.completionUnconfirmed = true;
+                elements.workspace.classList.remove("is-completing");
+                elements.fieldsContainer.inert = false;
+                elements.editor.disabled = true;
+                elements.lockSummary.classList.add("hidden");
+                elements.statusBadge.classList.add("hidden");
+                elements.documentSubtitle.textContent = "Completion unconfirmed";
+                elements.saveError.hidden = true;
+                elements.releaseError.hidden = true;
+                elements.completeButton.removeAttribute("aria-busy");
+                elements.completeButton.textContent = "Complete Review";
+                elements.verify.classList.remove("hidden");
+                updateDraftStatus();
+                await verifyCompletion();
+                return;
+            }
             setCompletionPending(false);
             renderLockState();
             if (error.detail?.lookup_review) {
@@ -520,7 +578,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
             if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey
                 || event.shiftKey || event.altKey || link.target === "_blank" || link.hasAttribute("download")
                 || link.getAttribute("href").startsWith("#")) return;
-            if (state.completionPending || state.savingDraft || state.releasing) event.preventDefault();
+            if ((state.completionPending && !state.completionUnconfirmed) || state.savingDraft || state.releasing) event.preventDefault();
             else if (state.dirty) {
                 event.preventDefault();
                 guardExit(link, link.href);
@@ -529,6 +587,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         elements.saveButton.addEventListener("click", saveDraft);
         elements.diffButton.addEventListener("click", previewDiff);
         elements.completeButton.addEventListener("click", completeReview);
+        elements.verify.addEventListener("click", verifyCompletion);
         elements.revalidateButton.addEventListener('click', revalidate);
         elements.diffCloseButton.addEventListener("click", () => {
             elements.diffPanel.classList.add("hidden");

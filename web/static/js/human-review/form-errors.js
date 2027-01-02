@@ -1,5 +1,5 @@
 /** Present only known form findings. Never echo a server exception or payload. */
-import { scrollReviewTarget } from './validation-view.js?v=recovery-19';
+import { scrollReviewTarget } from './validation-view.js?v=recovery-22';
 import { integerRangeHint, numberIssue } from "../numeric-input.js?v=lists-1";
 
 export function completionFindings(detail) {

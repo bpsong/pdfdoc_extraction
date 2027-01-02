@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from contextlib import ExitStack
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from pathlib import Path
 import sqlite3
@@ -140,29 +141,48 @@ class AdminSettingsService:
 
     def update_review_gate_rules(self, payload: dict[str, Any], *, user: str | None = None) -> dict[str, Any]:
         """Persist normalized review-gate settings and audit the change."""
-        before = self.get_review_gate_rules()["settings"]
+        with self._settings_transaction() as rollback:
+            return self._apply_gate_patch(payload, user, rollback)
+
+    def _apply_gate_patch(
+        self, payload: dict[str, Any], user: str | None, rollback: ExitStack,
+    ) -> dict[str, Any]:
+        """Merge partial rules against the latest saved timeout under the writer lock."""
+        snapshot = self.get_review_gate_rules()
+        before = snapshot["settings"]
         incoming = self._payload_settings(payload)
         config = self._active_config()
-        # The gate read model uses the safe fallback. Never persist it as
-        # an implicit repair when only a threshold or rule was edited.
-        _check_timeout(incoming.get("lock_timeout_minutes", _get_nested(config, TIMEOUT_KEY, 60)))
+        # Overview & Settings can compare and repair invalid legacy values.
+        _check_timeout(_get_nested(config, TIMEOUT_KEY, 60))
+        key = "lock_timeout_minutes"
+        if key in incoming:
+            _check_timeout(incoming[key])
         after = self._normalize_review_gate_rules({**before, **incoming})
+        expected = payload.get("expected", {})
+        if "expected" in payload and (
+            key not in incoming or not isinstance(expected, dict) or expected.keys() != {key}
+            or type(expected[key]) is not int or not valid_lock_minutes(expected[key])
+        ):
+            raise AdminSettingsError("Supply expected.lock_timeout_minutes as the saved integer timeout.")
+        if after[key] != before[key] and expected.get(key) != before[key]:
+            raise AdminSettingsConflict({key: before[key]})
+        if after == before:
+            return snapshot
 
-        self._apply_review_gate_to_config(config, after)
-        # Both administrative surfaces write the same deployment timeout.
         saved = self.settings.get(ADMIN_SETTINGS_KEY, {})
         if isinstance(saved, dict):
+            for name in EDITABLE_SETTINGS.keys() & saved.keys():
+                _set_nested(config, name, saved[name])
             self.settings.set(ADMIN_SETTINGS_KEY, {
-                **saved, TIMEOUT_KEY: after["lock_timeout_minutes"],
+                **saved, TIMEOUT_KEY: after[key],
             })
+        self._apply_review_gate_to_config(config, after)
         self.settings.set(REVIEW_GATE_SETTINGS_KEY, after)
         published = self._record_config_version(
             config_type=REVIEW_GATE_CONFIG_TYPE,
             settings=after,
             user=user,
         )
-        self._write_active_config(config)
-        self._replace_in_memory_config(config)
         self.audit.append_event(
             event_type="admin_review_gate_rules_updated",
             user=user,
@@ -170,6 +190,7 @@ class AdminSettingsService:
             after=after,
             metadata={"config_version_id": published.get("id") if published else None},
         )
+        self._publish_config(config, rollback)
         return self.get_review_gate_rules()
 
     def get_split_settings(self) -> dict[str, Any]:
@@ -298,15 +319,18 @@ class AdminSettingsService:
         if TIMEOUT_KEY in incoming:
             _check_timeout(incoming[TIMEOUT_KEY])
         patch = {key: self._normalize_admin_setting(key, value) for key, value in incoming.items()}
+        with self._settings_transaction() as rollback:
+            return self._apply_settings_patch(patch, expected, user, rollback)
+
+    @contextmanager
+    def _settings_transaction(self) -> Iterator[ExitStack]:
+        """Serialize both settings endpoints and keep YAML reversible until commit."""
         if self.conn.in_transaction:
             raise AdminSettingsError("Settings updates require a dedicated transaction.")
-
-        # The file replacement must also be reversible until SQLite commits.
         with ExitStack() as rollback:
             with immediate_transaction(self.conn):
-                return_value = self._apply_settings_patch(patch, expected, user, rollback)
+                yield rollback
             rollback.pop_all()
-        return return_value
 
     def _apply_settings_patch(
         self, patch: dict[str, Any], expected: dict[str, Any], user: str | None, rollback: ExitStack,
@@ -329,6 +353,14 @@ class AdminSettingsService:
             return snapshot
 
         config = self._active_config()
+        # A read-only startup snapshot may predate a saved gate edit.
+        gate = self.settings.get(REVIEW_GATE_SETTINGS_KEY, {})
+        if isinstance(gate, dict) and gate:
+            rules = self.get_review_gate_rules()["settings"]
+            rules["lock_timeout_minutes"] = after[TIMEOUT_KEY]
+            self._apply_review_gate_to_config(config, rules)
+            if gate.get("lock_timeout_minutes") != after[TIMEOUT_KEY]:
+                self.settings.set(REVIEW_GATE_SETTINGS_KEY, {**gate, "lock_timeout_minutes": after[TIMEOUT_KEY]})
         for key, value in after.items():
             _set_nested(config, key, value)
         self.settings.set(ADMIN_SETTINGS_KEY, after)
@@ -343,15 +375,19 @@ class AdminSettingsService:
             metadata={"config_version_id": published.get("id") if published else None},
         )
         result = self.get_admin_settings()
+        self._publish_config(config, rollback)
+        return result
+
+    def _publish_config(self, config: dict[str, Any], rollback: ExitStack) -> None:
+        """Preserve the actual memory snapshot without uncommitted SQLite overrides."""
         config_path = getattr(self.config_manager, "_config_path", None)
         if config_path:
             path = Path(config_path)
             previous = path.read_bytes() if path.exists() else None
             self._write_active_config(config)
             rollback.callback(self._restore_config_file, path, previous)
-        rollback.callback(self._replace_in_memory_config, self._active_config())
+        rollback.callback(self._replace_in_memory_config, deepcopy(get_all_config(self.config_manager)))
         self._replace_in_memory_config(config)
-        return result
 
     @staticmethod
     def _restore_config_file(path: Path, previous: bytes | None) -> None:

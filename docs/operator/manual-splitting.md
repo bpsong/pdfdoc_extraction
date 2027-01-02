@@ -104,6 +104,11 @@ re-uploading the original bundle.
 Keep the tab open. **Check status** reads the saved plan without submitting
 it again. If the connection is still down, wait and check again.
 
+- **Draft received** means the server saved your draft, but the page
+  could not verify the latest plan and claim. Editing stays locked. Press
+  Enter on **Check status**. If another tab finished the split, compare
+  the accepted page ranges and choose **View processing**. If you see a
+  newer draft warning, note your intended ranges before reloading.
 - **Draft save unconfirmed** means the server may already have the new
   boundaries. Check the page ranges you want to keep. For example, if you
   saved boundaries after pages 1 and 3 and then removed the second one,
@@ -117,6 +122,8 @@ it again. If the connection is still down, wait and check again.
 
 ![A pending decision with Check status focused and editing disabled](assets/split-check-status.png)
 
+![Check status after the server received a draft but the current plan could not be read](assets/split-verify-draft.png)
+
 See [getting help](troubleshooting.md) for the handoff information.
 
 <details>
@@ -127,7 +134,7 @@ See [getting help](troubleshooting.md) for the handoff information.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2027-01-01 — repository/source review; no live deployment check. Release and recovery in local Chromium with synthetic PDFs |
+| Last verified | 2027-01-02 — repository/source review; no live deployment check. Delayed saves and keyboard recovery in local Chromium with both roles |
 | Applies to | Current application screens |
 
 </details>

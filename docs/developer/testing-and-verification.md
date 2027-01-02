@@ -5,7 +5,7 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-28 verified numeric editing in local Chromium. 2026-12-27 verified interrupted saves in local Chromium. 2026-12-18 — repository/source review; no live deployment check. Reviewed editor smoke coverage and asset checks. 2026-12-14: portable setup reviewed. 2026-11-29: Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
+| Last verified | 2027-01-02 — Phase 22 browser regressions and isolated Windows package checks. 2026-12-28 verified numeric editing in local Chromium. 2026-12-27 verified interrupted saves in local Chromium. 2026-12-18 — repository/source review; no live deployment check. Reviewed editor smoke coverage and asset checks. 2026-12-14: portable setup reviewed. 2026-11-29: Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Testing and verification
@@ -247,6 +247,17 @@ Fail the report and settings reads independently, then verify real counts
 and the active and saved timeouts. Check identical timestamps and exact
 20-row boundaries in both folder views. Distinguish denied access, session
 expiry, missing folders and temporary failures.
+
+For [Phase 22](../../tasks/tasks-web-usability-and-ia.md#phase-22--regression-hardening),
+run `test/visual/test_delayed_responses.py` and the focused groups. Hold a
+successful draft reply across a second tab's decision. Drop an accepted
+Human Review reply and fail the verification read independently. Check
+the accepted values, audit event and continuation count before retrying
+any read. Delay a folder label past a later refresh. Move focus to the
+filename in the same turn as closing Task history, then press Enter after
+the close event. Run the unchanged operator journey five times on fresh
+fixtures. Exercise both timeout writers on separate connections, including
+rollback of the saved file after a failed commit.
 
 ### Verify interrupted manual saves
 

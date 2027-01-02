@@ -319,3 +319,136 @@ def test_commit_failure_preserves_active_settings(tmp_path: Path) -> None:
         assert not service.versions.list_versions("admin_settings")
         assert config.get("ui.page_size") == 25
         assert config._config_path.read_bytes() == original
+
+
+@pytest.mark.parametrize("failure", ["replace", "commit"])
+def test_gate_rollback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str) -> None:
+    import sqlite3
+
+    config = _config(tmp_path)
+    original = config._config_path.read_bytes()
+
+    def reject_commit(code: int, statement: str | None, *_: object) -> int:
+        if code == sqlite3.SQLITE_TRANSACTION and statement == "COMMIT":
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    def reject_replace(*_: object) -> None:
+        raise OSError("synthetic replacement failure")
+
+    with connect(config) as conn:
+        service = AdminSettingsService(config, conn)
+        if failure == "commit":
+            conn.set_authorizer(reject_commit)
+        else:
+            monkeypatch.setattr(Path, "replace", reject_replace)
+        with pytest.raises(sqlite3.DatabaseError if failure == "commit" else OSError):
+            service.update_review_gate_rules({
+                "settings": {"confidence_threshold": 0.96, "lock_timeout_minutes": 45},
+                "expected": {"lock_timeout_minutes": 60},
+            })
+        conn.set_authorizer(None)
+        assert service.get_review_gate_rules()["settings"]["confidence_threshold"] == 0.9
+        assert service.get_admin_settings()["settings"]["review.lock_timeout_minutes"] == 60
+        assert config.get("review.lock_timeout_minutes") == 60
+        assert config._config_path.read_bytes() == original
+        assert not service.versions.list_versions("review_gate_rules")
+        assert not any(e["event_type"] == "admin_review_gate_rules_updated"
+                       for e in AuditRepository(conn).list_admin_events())
+
+
+def test_overlapping_settings_writers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pause the gate read and prove a second connection cannot commit between read and merge."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    gate_read, attempted, resume = Event(), Event(), Event()
+    config = _config(tmp_path)
+    key = "review.lock_timeout_minutes"
+
+    def update_gate() -> None:
+        with connect(config) as conn:
+            service = AdminSettingsService(config, conn)
+            read = service.get_review_gate_rules
+
+            def pause() -> dict[str, Any]:
+                result = read()
+                assert conn.in_transaction
+                gate_read.set()
+                assert resume.wait(10)
+                return result
+
+            monkeypatch.setattr(service, "get_review_gate_rules", pause)
+            service.update_review_gate_rules({"confidence_threshold": 0.96}, user="admin")
+
+    def update_dashboard() -> None:
+        with connect(config) as conn:
+            conn.set_trace_callback(lambda sql: attempted.set() if sql.startswith("BEGIN IMMEDIATE") else None)
+            AdminSettingsService(config, conn).update_admin_settings({
+                "settings": {key: 45, "ui.page_size": 41}, "expected": {key: 60, "ui.page_size": 25},
+            }, user="admin")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(update_gate)
+        assert gate_read.wait(10)
+        second = pool.submit(update_dashboard)
+        try:
+            assert attempted.wait(5)
+            assert not second.done()
+        finally:
+            resume.set()
+        first.result()
+        second.result()
+
+    with connect(config) as conn:
+        service = AdminSettingsService(config, conn)
+        assert service.get_admin_settings()["settings"][key] == 45
+        assert service.get_review_gate_rules()["settings"]["lock_timeout_minutes"] == 45
+        assert service.settings.get("admin.review_gate_rules", {})["lock_timeout_minutes"] == 45
+        assert config.get(key) == 45
+        saved = yaml.safe_load(config._config_path.read_bytes())
+        assert saved["review"]["lock_timeout_minutes"] == 45
+        assert saved["tasks"]["review"]["params"]["confidence_threshold"] == 0.96
+        assert saved["ui"]["page_size"] == 41
+        for kind in ("admin_settings", "review_gate_rules"):
+            assert len(service.versions.list_versions(kind)) == 1
+            event = "admin_settings_updated" if kind == "admin_settings" else "admin_review_gate_rules_updated"
+            assert sum(e["event_type"] == event for e in AuditRepository(conn).list_admin_events()) == 1
+
+
+def test_gate_timeout_restart(tmp_path: Path) -> None:
+    from datetime import datetime, timedelta
+
+    from modules.services.review_service import ReviewService
+    from test.helpers_business_validation import seed_business_review
+
+    class Snapshot(TempConfig):
+        @property
+        def config(self) -> dict[str, Any]:
+            return self.get_all()
+
+    config = _config(tmp_path)
+    startup = Snapshot(tmp_path / "app.sqlite3", config.get_all())
+    seeded = seed_business_review(startup, tmp_path)
+    item = seeded["task"].run(seeded["context"])["review_item_id"]
+    key = "review.lock_timeout_minutes"
+    with connect(startup) as conn:
+        reviews = ReviewService(conn, startup)
+        reviews.claim(item, "operator")
+        original = reviews.reviews.get_lock(item)
+        assert original
+        settings = AdminSettingsService(startup, conn)
+        settings.update_admin_settings({"settings": {key: 45}, "expected": {key: 60}})
+        settings.update_review_gate_rules({"confidence_threshold": 0.96})
+        assert settings.get_admin_settings()["active_timeout"] == 60
+        assert settings.get_review_gate_rules()["settings"]["lock_timeout_minutes"] == 45
+        restarted = Snapshot(tmp_path / "app.sqlite3", yaml.safe_load(config._config_path.read_bytes()))
+        current = ReviewService(conn, restarted)
+        assert current.reviews.get_lock(item) == original
+        current.release(item, "operator")
+        current.claim(item, "operator")
+        new = current.reviews.get_lock(item)
+        assert new
+        for lock, minutes in ((original, 60), (new, 45)):
+            duration = datetime.fromisoformat(lock["expires_at"]) - datetime.fromisoformat(lock["locked_at"])
+            assert duration == timedelta(minutes=minutes)

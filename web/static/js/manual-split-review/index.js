@@ -1,5 +1,5 @@
-import {ranges} from './model.js?v=recovery-21';
-import {mountPages} from './viewer.js?v=recovery-21';
+import {ranges} from './model.js?v=recovery-22';
+import {mountPages} from './viewer.js?v=recovery-22';
 
 const root = document.getElementById('manual-split-workspace');
 const api = window.DocFlow;
@@ -12,18 +12,19 @@ let releaseUnverified = false;
 let pendingWrite = null;
 const verify = el('split-verify');
 const awaitingDecision = () => pendingWrite?.kind === 'complete';
+const writesBlocked = () => awaitingDecision() || pendingWrite?.acknowledged === true;
 const selected = () => [...boundaries].sort((a, b) => a - b);
 const matches = (saved, values) => saved.length === values.length && saved.every((page, i) => page === values[i]);
 
 function owned() { return !releaseUnverified && detail?.lock?.locked_by === root.dataset.operator && Date.parse(detail.lock.expires_at) > Date.now(); }
-function editable() { return ready && !busy && !stale && !awaitingDecision() && owned() && detail?.review_item?.status !== 'completed'; }
+function editable() { return ready && !busy && !stale && !writesBlocked() && owned() && detail?.review_item?.status !== 'completed'; }
 function controls() {
     const completed = detail?.review_item?.status === 'completed';
     verify.classList.toggle('hidden', !pendingWrite);
     verify.disabled = busy;
-    el('split-claim').disabled = busy || completed || awaitingDecision();
+    el('split-claim').disabled = busy || completed || writesBlocked();
     el('split-claim').textContent = owned() ? 'Renew claim' : 'Claim';
-    el('split-release').disabled = !owned() || busy || completed || awaitingDecision();
+    el('split-release').disabled = !owned() || busy || completed || writesBlocked();
     el('split-save').disabled = !editable();
     el('split-retry').hidden = !completed || !detail.manual_split.can_retry;
     el('split-retry').disabled = busy;
@@ -33,7 +34,7 @@ function controls() {
 }
 function status(message, error = false) {
     el('split-status').textContent = message;
-    el('split-status').classList.toggle('text-error', error);
+    el('split-status').classList.toggle('review-field-error', error);
 }
 function plan() {
     const sorted = selected();
@@ -153,6 +154,10 @@ discard.addEventListener('close', () => {
     else el('split-release').focus();
 });
 function showUnconfirmed() {
+    if (pendingWrite.acknowledged) {
+        status('Draft received. The current plan and claim could not be verified. Check status before editing.', true);
+        return;
+    }
     status(awaitingDecision()
         ? 'Decision unconfirmed. Processing may have started. Check status before taking further action.'
         : 'Draft save unconfirmed. Your selections may differ from the saved plan. Check status before handing over.', true);
@@ -226,16 +231,11 @@ async function submitPlan(kind) {
         return;
     }
     if (!result) return;
-    pendingWrite = null;
     if (kind === 'draft') {
-        detail.manual_split = result.manual_split;
-        if (result.manual_split.revision !== revision + 1 || !matches(result.manual_split.boundaries, plan)) {
-            stale = dirty = true;
-            status('The saved draft changed in another session. Your selections are still shown. Reload before saving or completing.', true);
-            return;
-        }
-        dirty = false;
-        status('Draft saved. Processing remains paused.');
+        // A later decision in another tab can precede delivery of this reply.
+        pendingWrite = {kind, plan, revision, acknowledged: true};
+        dirty = true;
+        await verifyWrite();
         return;
     }
     // The decision is final even if reading the processing status fails.
