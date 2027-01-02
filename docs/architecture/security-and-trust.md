@@ -5,7 +5,7 @@
 | Audience | Software architects and technical leads |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check; portable launcher and saved-key boundary reviewed. 2026-11-13: offline regressions |
 | Applies to | Production application; SQLite schema 12 |
 
 ## API, authentication, and trust boundaries
@@ -84,6 +84,33 @@ code on 2026-10-11 at commit `6a67a26`; no live deployment check. The PDF previe
 endpoint requires authentication and safe paths but has no document-owner
 filter: it provides shared authenticated access, not per-user document isolation.
 
+
+## Portable Windows launcher boundary
+
+The unsigned `DocFlow.exe` Windows x64 launcher requires .NET Framework 4.8. It
+extracts its embedded Python runtime and tracked application files into
+`DocFlowData\runtime-<hash>` beside the EXE, never from `PATH`, and holds
+`DocFlowData\launcher.lock` so only one instance uses that data folder. The
+bundled interpreter runs `tools.portable.launch` with `DOCFLOW_DATA` set; the
+launch helper strips inherited `PREFECT_*` and `DOCFLOW_*` variables, forces
+production login and disables reload. Setup writes `DocFlowData\config.yaml`
+with loopback host `127.0.0.1`, a random signing secret and absolute paths, and
+refuses to start if the configured host or database path changed.
+
+Interactive key entry is non-echoing, rejects malformed or duplicate pastes,
+and verifies LlamaCloud project access before saving; access checks do not
+upload a PDF and do not prove split/extract permissions. The key is persisted
+only after Windows DPAPI protection for the current Windows account in
+`DocFlowData\llamacloud.dpapi`; a failed save leaves any previous file intact.
+Another Windows account cannot decrypt that file, so keep the data folder
+private; copying it does not move usable key access to a different account or
+computer. An
+inherited `LLAMA_CLOUD_API_KEY` takes precedence on ordinary startup and is
+never saved by the launcher; `--set-key` prompts for a replacement. The
+generated configuration opts into `use_llamacloud_environment: true`, so a
+nonblank inherited variable supplies `llamacloud-primary` only when YAML does
+not define that alias. Keep the data folder private and verify the EXE checksum
+before replacing it; the build is not code-signed.
 
 ## Local-provider boundary
 

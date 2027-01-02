@@ -21,6 +21,8 @@ and saves.
 | Blocking error | Correct the indicated task/field or missing dependency; save and validate again. Publication remains blocked. |
 | Warning | Decide whether the reported situation is intentional. For example, duplicate output tasks may be deliberate; a questionable task order still needs checking. |
 | No blocking findings | Proceed to publication and controlled document testing. This does not establish extraction accuracy, provider reachability or usable output. |
+| Review field differences | A successful check can still show a difference count. Choose **View step** to open the affected **Review Gate** and compare its chosen form version with enabled extraction fields. Missing columns are advice; unknown coverage needs checking. |
+| Newer revision reported | Reload the draft and review the changes before publishing. Record any local edits first so they are not lost, then validate the current draft again. |
 | Missing/inactive review form | Publish and activate the form, then choose its exact published version in Review Gate. |
 | Input/output/runtime-limit finding | Read the extraction guide's limits. Change only settings that preserve required evidence and fit the deployment; ask IT about memory/model capacity. |
 
@@ -85,7 +87,7 @@ message when requesting help. Use an approved channel for any sensitive details.
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

@@ -175,3 +175,26 @@ def test_review_service_corrects_missing_glm_object_and_array_fields(tmp_path):
     ]
     assert fields["summary"]["review_status"] == "corrected"
     assert fields["items"]["review_status"] == "corrected"
+
+
+@pytest.mark.parametrize("minutes,expected", [(1, 1), (525600, 525600), (9999999999, 60), ("invalid", 60)])
+def test_review_claim_uses_safe_startup_timeout(tmp_path, minutes: object, expected: int) -> None:
+    """Accept supported durations and keep legacy deployments claimable."""
+    from datetime import datetime, timedelta
+
+    config = TempConfig(tmp_path / "review.sqlite3", {"review": {"lock_timeout_minutes": minutes}})
+    initialize_database(config)
+    seeded = seed_business_review(config, tmp_path)
+    item = seeded["task"].run(seeded["context"])["review_item_id"]
+    with connect(config) as conn:
+        service = ReviewService(conn, config)
+        service.claim(item, "operator")
+        lock = service.reviews.get_lock(item)
+        assert lock
+        start = datetime.fromisoformat(lock["locked_at"])
+        assert datetime.fromisoformat(lock["expires_at"]) - start == timedelta(minutes=expected)
+        service.claim(item, "operator")
+        with pytest.raises(ReviewServiceError):
+            service.claim(item, "other")
+        service.release(item, "operator")
+        assert service.reviews.get_lock(item) is None

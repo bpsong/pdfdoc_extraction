@@ -22,6 +22,7 @@ from modules.db.repositories import (
     TaskRunRepository,
 )
 from modules.services.fan_in_service import FanInService
+from modules.services.review_timeout import effective_lock_minutes
 from modules.services.schema_service import SchemaService
 from modules.services.review_schema_version_service import ReviewSchemaVersionService
 from modules.services.workflow_state_service import WorkflowStateService
@@ -892,7 +893,7 @@ class ReviewService:
     def _lock_timeout_minutes(self) -> int:
         if self.config_manager is None:
             return 60
-        return int(self.config_manager.get("review.lock_timeout_minutes", 60))
+        return effective_lock_minutes(self.config_manager.get("review.lock_timeout_minutes", 60))
 
     def _final_values(self, document_id: str) -> dict[str, Any]:
         values: dict[str, Any] = {}

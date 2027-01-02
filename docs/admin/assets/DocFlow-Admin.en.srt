@@ -1,0 +1,273 @@
+1
+00:00:00,440 --> 00:00:04,105
+You've added a table to extraction. Will
+your reviewers see it?
+
+2
+00:00:04,105 --> 00:00:06,840
+That depends on which form your pipeline
+uses.
+
+3
+00:00:07,200 --> 00:00:10,260
+In DocFlow, Pipeline and Review Forms are
+separate.
+
+4
+00:00:10,260 --> 00:00:13,200
+That means several pipelines can share one
+form.
+
+5
+00:00:13,560 --> 00:00:16,638
+Let's update Invoice intake. We'll use
+line items,
+
+6
+00:00:16,638 --> 00:00:20,640
+but the same steps work for a list of
+obligations in a contract.
+
+7
+00:00:21,000 --> 00:00:25,240
+In the extraction step, expand your table
+and choose Edit row schema.
+
+8
+00:00:25,600 --> 00:00:27,738
+Here, all four columns fit together.
+
+9
+00:00:27,738 --> 00:00:31,480
+Check each key, type and required setting
+alongside its label.
+
+10
+00:00:31,840 --> 00:00:36,240
+Open Column options when you need extra
+guidance for a particular value.
+
+11
+00:00:36,600 --> 00:00:40,380
+For example, tell the extractor what
+belongs in the description.
+
+12
+00:00:40,380 --> 00:00:42,920
+Choose Done, then save the pipeline draft.
+
+13
+00:00:43,280 --> 00:00:47,190
+Look beside the draft status. There are
+five differences to check.
+
+14
+00:00:47,190 --> 00:00:49,560
+That's one table, and its four columns.
+
+15
+00:00:49,920 --> 00:00:52,045
+Follow the warning to the review gate.
+
+16
+00:00:52,045 --> 00:00:55,400
+Expand the group to check exactly which
+fields are missing.
+
+17
+00:00:55,760 --> 00:00:59,080
+Choose Open in Review Forms to work on the
+linked form.
+
+18
+00:00:59,440 --> 00:01:01,234
+Check Used by before you edit.
+
+19
+00:01:01,234 --> 00:01:05,720
+Two pipelines share this form, and each
+chooses its own published version.
+
+20
+00:01:06,080 --> 00:01:07,737
+Open Use extraction fields.
+
+21
+00:01:07,737 --> 00:01:11,480
+You can bring the table across without
+retyping each column.
+
+22
+00:01:11,840 --> 00:01:13,731
+Expand Use extraction fields.
+
+23
+00:01:13,731 --> 00:01:18,360
+Check the source pipeline, saved revision
+and enabled extraction task.
+
+24
+00:01:18,720 --> 00:01:21,672
+Tick the table once to include all four
+columns.
+
+25
+00:01:21,672 --> 00:01:24,440
+Existing fields keep their labels and
+rules.
+
+26
+00:01:24,800 --> 00:01:27,300
+Refresh comparison checks
+the source again.
+
+27
+00:01:27,300 --> 00:01:29,816
+Here, one unchanged selection was kept.
+
+28
+00:01:29,816 --> 00:01:33,080
+A new revision clears the selection and
+explains why.
+
+29
+00:01:33,440 --> 00:01:36,538
+Apply selected adds the table to your
+working draft.
+
+30
+00:01:36,538 --> 00:01:39,160
+You can undo those additions before
+saving.
+
+31
+00:01:39,520 --> 00:01:42,965
+To find a column quickly, type its key
+into Find a field.
+
+32
+00:01:42,965 --> 00:01:44,960
+Then choose the matching result.
+
+33
+00:01:45,320 --> 00:01:47,178
+The table opens automatically.
+
+34
+00:01:47,178 --> 00:01:51,080
+The heading and key sit just below the
+toolbar, ready to edit.
+
+35
+00:01:51,440 --> 00:01:54,035
+Column options keeps help text, defaults
+and
+
+36
+00:01:54,035 --> 00:01:57,160
+validation rules out of the way until you
+need them.
+
+37
+00:01:57,520 --> 00:02:00,199
+Preview with sample data shows how the
+table
+
+38
+00:02:00,199 --> 00:02:03,000
+handles long descriptions and missing
+values.
+
+39
+00:02:03,360 --> 00:02:05,780
+Switch the preview width to Narrow review
+
+40
+00:02:05,780 --> 00:02:08,200
+pane to approximate a smaller workspace.
+
+41
+00:02:08,560 --> 00:02:10,331
+Notice the clipped description.
+
+42
+00:02:10,331 --> 00:02:13,760
+Scroll across the sample to check the
+columns on the right.
+
+43
+00:02:14,120 --> 00:02:16,801
+Here's Unit Price. These are synthetic
+values,
+
+44
+00:02:16,801 --> 00:02:20,240
+so you can check the layout without
+processing a document.
+
+45
+00:02:20,600 --> 00:02:23,988
+Choose Save and validate. Saving sorts
+fields by key,
+
+46
+00:02:23,988 --> 00:02:26,800
+so check the saved order before
+publishing.
+
+47
+00:02:27,160 --> 00:02:29,600
+When the form is valid, choose Publish.
+
+48
+00:02:29,960 --> 00:02:32,490
+Review the changes and publish the form.
+
+49
+00:02:32,490 --> 00:02:36,600
+This creates version two, leaving both
+pipelines on version one.
+
+50
+00:02:36,960 --> 00:02:40,840
+Use Return to pipeline to go straight back
+to the same review gate.
+
+51
+00:02:41,200 --> 00:02:46,120
+The gate still points to version one.
+Select version two for Invoice intake.
+
+52
+00:02:46,480 --> 00:02:48,607
+The field differences have cleared.
+
+53
+00:02:48,607 --> 00:02:51,280
+The other pipeline keeps its original
+form.
+
+54
+00:02:51,640 --> 00:02:56,240
+Save and validate this pipeline draft.
+Check for any remaining warnings.
+
+55
+00:02:56,600 --> 00:03:00,360
+Once you're ready, choose Publish to see
+the proposed changes.
+
+56
+00:03:00,720 --> 00:03:03,633
+Check the summary and confirm Publish
+version.
+
+57
+00:03:03,633 --> 00:03:06,800
+New submissions can now use the updated
+pipeline.
+
+58
+00:03:07,160 --> 00:03:12,680
+Remember the two decisions. Publish the
+form, then choose where to use it.

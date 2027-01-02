@@ -5,7 +5,7 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-14 Windows x64 build, offline login and restart verified on an alternate loopback port. 2026-11-29 — repository/source review; no live deployment check. Reviewed release assets, archive blockers and cleanup previews. 2026-11-18: isolated browser and retention restart verification. |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check. Reviewed editor release assets and schema 12 rollback wording. 2026-12-14: Windows x64 build, offline login and restart verified on an alternate loopback port. 2026-11-29: Reviewed release assets, archive blockers and cleanup previews. 2026-11-18: isolated browser and retention restart verification. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Try a portable Windows deployment
@@ -157,6 +157,17 @@ verify that cleanup asks for a fresh preview. After a successful cleanup,
 check the reported counts. See the
 [retention guide](../admin/archiving-and-retention.md).
 
+### Editor build evidence
+
+| Evidence | What it covers |
+| --- | --- |
+| [Phase 6 Windows candidate](../../tasks/tasks-admin-usability.md#phase-6-release-verification--18-december-2026), EXE SHA-256 beginning `22B3CFA1` | The packaged shared-form test passed with synthetic contracts. The [live invoice test](../../tasks/uat-admin-usability-phase6.md) stopped at extraction on both attempts. |
+| Source revision `53f06e3`, editor assets `admin-6a` | Includes subsequent fixes for field selection and comparison. The earlier EXE test does not verify these fixes in a package. |
+
+For a new release, record the source revision and EXE checksum together.
+Repeat the shared-form test after restart and follow a sample through review
+and export. Record editor and extraction outcomes separately.
+
 ### Maintainer handoff
 
 Ask maintainers for the release verification record before promotion.
@@ -165,7 +176,8 @@ values to the server, templates, and committed assets in the release artifact.
 
 | Asset | Cache query value |
 | --- | --- |
-| Pipeline entry, controller and feature imports | `liteparse-backend-3` |
+| Pipeline editor entry, controller, feature imports and shared editor stylesheet | `admin-6a` |
+| Review Forms editor entry, imports and shared editor stylesheet | `admin-6a` |
 | Human Review entry and local module imports | `durable-review-1` |
 | Upload entry and feature imports, including purged-receipt recovery | `pipeline-cleanup-1` |
 | Shared `app.css` | `r3-lookup-1` |
@@ -180,6 +192,12 @@ database fixtures:
 .\.venv\Scripts\python.exe -m tools.frontend_release_check check
 npm run build:css
 ```
+
+For a packaged Windows release, also run
+`.\.venv\Scripts\python.exe -B -m tools.smoke_admin_editors --exe .\dist\DocFlow.exe`
+after the standard offline smoke test, adding `--previous-exe` with the earlier
+package path for upgrade coverage. See
+[testing and verification](../developer/testing-and-verification.md#testing-and-verification).
 
 Maintainers also run the full pytest suite before promotion. See the
 [verification record](../../tasks/archive/tasks-pipeline-archive-cleanup.md).
@@ -275,8 +293,9 @@ Keep reviewed validator code, catalog metadata, and compatible generic frontend
 widgets together in the release. Operators cannot access the admin catalog.
 Catalog retries must retain existing drafts unchanged.
 
-**Maintainer release detail.** The schema editor uses `generic-rules-1`; use the
-current Human Review and shared CSS values in the table above. A release needs
+**Maintainer release detail.** The Pipeline and Review Forms editors use
+`admin-6a`; use the current Human Review and shared CSS values in the table
+above. A release needs
 `compare_number:v1` if any published form references it. The catalog does not
 migrate existing forms or hashes. Validators ship in the backend registry.
 
@@ -301,7 +320,7 @@ need to change. For a shared-module,
 template-shell, CSS, or server/API regression, restore a complete compatible
 artifact. Check database schema compatibility before starting it.
 
-Schema 11 has no supported downgrade. Run an older artifact only with its
+Schema 12 has no supported downgrade. Run an older artifact only with its
 supported schema. Recover a schema-changing deployment using a matching
 artifact and verified consistent database backup, with a plan
 for any work accepted since that backup. Restoring static assets does not undo

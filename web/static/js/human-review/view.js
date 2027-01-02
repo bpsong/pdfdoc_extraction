@@ -1,9 +1,11 @@
 /** PDF, lock, diff, source-mode, and pane presentation for review. */
 
+import { scrollReviewTarget } from './validation-view.js?v=recovery-19';
+
 export function createHumanReviewView(state, elements, model, callbacks, docFlow, pdfViewerRuntime) {
     const { escapeHtml, titleCase, pathString, fieldForPath, fieldLabel,
         isComplete, hasOwnLock, formatValue, normalizeSourceValueMode } = model;
-    const renderEditor = callbacks.renderEditor;
+    const refreshSources = callbacks.refreshSources;
 
     function storageGet(key) {
         try {
@@ -41,7 +43,7 @@ export function createHumanReviewView(state, elements, model, callbacks, docFlow
         if (elements.workspace) {
             elements.workspace.dataset.sourceValueMode = state.sourceValueMode;
         }
-        renderEditor();
+        refreshSources();
     }
 
     function renderPdfPreview() {
@@ -140,7 +142,7 @@ export function createHumanReviewView(state, elements, model, callbacks, docFlow
                 : "";
         }
 
-        elements.editor.disabled = state.releasing || state.releaseUncertain || state.draftUnverified;
+        elements.editor.disabled = state.releasing || state.releaseUncertain || (state.draftUnverified && !state.savingDraft);
         const busy = state.completionPending || state.savingDraft || elements.editor.disabled;
         const claimDisabled = completed || Boolean(state.lock) || busy;
         elements.claimButton.disabled = claimDisabled;
@@ -250,25 +252,82 @@ export function createHumanReviewView(state, elements, model, callbacks, docFlow
         const refreshPaneSize = () => {
             setPanePercent(state.preferredPanePercent, false);
             refreshScrollOffset();
+            // A late PDF render can push the focused preview below the viewport.
+            if (document.activeElement === elements.diffPanel
+                && elements.diffCloseButton.getBoundingClientRect().bottom > window.innerHeight) {
+                scrollReviewTarget(elements.diffPanel, "start");
+            }
         };
         window.addEventListener("resize", refreshPaneSize);
         new ResizeObserver(refreshPaneSize).observe(elements.workspace);
     }
 
-    function renderDiff(diff) {
-        elements.diffPanel.classList.remove("hidden");
-        const changes = diff.changes || [];
-        if (!changes.length) {
-            elements.diffBody.innerHTML = '<div class="text-base-content/60">No changes from current final values.</div>';
-            return;
+    function previewValue(field, value) {
+        if (value == null || value === "") return "Empty";
+        const option = model.optionItems(field).find(item => item.value === value);
+        return option?.label ?? formatValue(value);
+    }
+
+    function previewRows(change) {
+        const field = model.fieldForSchemaPath([change.field]);
+        const label = field?.type === "array" ? fieldLabel(field) : titleCase(change.field);
+        const rows = [{...change, label}];
+        if (field?.type !== "array") return rows;
+        const item = field.item_schema || {};
+        const table = Array.isArray(item.fields);
+        const columns = table ? item.fields.filter(column => !column.readonly) : [item];
+        // Compare positions in the two snapshots, without inferring row identity.
+        const before = Array.isArray(change.old_value) ? change.old_value : [];
+        const after = Array.isArray(change.new_value) ? change.new_value : [];
+        const replaced = table && before.length === after.length && item.fields.some(column =>
+            column.readonly && before.some((entry, i) => entry?.[column.key] !== after[i]?.[column.key]));
+        if (before.length !== after.length || replaced) {
+            // Use the editor schema, never arbitrary properties of the source row.
+            const ordered = entries => entries.map((entry, index) => {
+                const value = table ? item.fields.map(column =>
+                    `${fieldLabel(column)}: ${previewValue(column, entry?.[column.key])}`).join(", ")
+                    : previewValue(item, entry);
+                return `${index + 1}. ${value}`;
+            }).join(" · ") || "No items";
+            if (replaced) rows[0].originalSummary = ordered(before);
+            rows[0].summary = `Compared by position. Items can shift when the list changes. Resulting ${label}: ${ordered(after)}`;
         }
-        elements.diffBody.innerHTML = changes.map((change) => `
+        for (let i = 0; i < Math.max(before.length, after.length); i++) {
+            for (const column of columns) {
+                const original = table ? before[i]?.[column.key] : before[i];
+                const current = table ? after[i]?.[column.key] : after[i];
+                if (i < before.length && i < after.length && original === current) continue;
+                rows.push({
+                    label: table ? `${label} · Row ${i + 1} · ${fieldLabel(column)}`
+                        : `${label} · Item ${i + 1}`,
+                    old_value: i < before.length ? previewValue(column, original) : "Not present",
+                    new_value: i < after.length ? previewValue(column, current) : "Position no longer present",
+                });
+            }
+        }
+        return rows;
+    }
+
+    function renderDiff(diff) {
+        const changes = diff.changes || [];
+        elements.diffBody.innerHTML = changes.length ? changes.flatMap(previewRows).map((change) => `
             <div class="review-diff-row">
-                <div class="font-medium">${escapeHtml(titleCase(change.field))}</div>
-                <div class="review-diff-value"><strong>Original</strong><br>${escapeHtml(formatValue(change.old_value))}</div>
-                <div class="review-diff-value"><strong>Your change</strong><br>${escapeHtml(formatValue(change.new_value))}</div>
+                <div class="font-medium break-words">${escapeHtml(change.label)}</div>
+                <div class="review-diff-value"><strong>Original</strong><br>${escapeHtml(formatValue(change.old_value))}${change.originalSummary
+                    ? `<p class="mt-1">${escapeHtml(change.originalSummary)}</p>` : ""}</div>
+                <div class="review-diff-value"><strong>Your change</strong><br>${escapeHtml(formatValue(change.new_value))}${change.summary
+                    ? `<p class="mt-1">${escapeHtml(change.summary)}</p>` : ""}</div>
             </div>
-        `).join("");
+        `).join("") : '<div class="text-base-content/60">No changes from current final values.</div>';
+
+        // Position the finished comparison below the sticky review header.
+        // An async reply must not pull someone away from a newer edit.
+        elements.diffPanel.classList.remove("hidden");
+        elements.diffPanel.scrollTop = 0;
+        if (document.activeElement === document.body || document.activeElement === elements.diffButton) {
+            elements.diffPanel.focus({preventScroll: true});
+            if (document.activeElement === elements.diffPanel) scrollReviewTarget(elements.diffPanel, "start");
+        }
     }
 
     return { initializeSourceValueMode, setSourceValueMode, renderPdfPreview,

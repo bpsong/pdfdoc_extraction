@@ -135,7 +135,7 @@ def test_lookup_review_evidence_resolution_and_completion(tmp_path: Path, viewpo
         page.once("dialog", stay_here)
         page.evaluate("location.reload()")
         assert prompts == ["beforeunload"]
-        pending.pop().fulfill(status=503, json={})
+        pending.pop().fulfill(status=422, json={"detail": "Invalid correction"})
         expect(page.locator("#review-draft-status")).to_have_text("Save failed")
         expect(optional).to_contain_text("Skipped")
         page.get_by_role("link", name="Back to Queue").click()
@@ -184,6 +184,18 @@ def test_lookup_review_evidence_resolution_and_completion(tmp_path: Path, viewpo
         adoption = lookup.get_by_role("button", name="Use current reference file")
         adoption.scroll_into_view_if_needed()
         capture_lookup(page, f"review-adoption-{viewport}")
+        # Losing the ownership read must lock file adoption too. No release
+        # reaches the server here, so a fresh read can restore this claim.
+        page.route("**/release", lambda r: r.abort(), times=1)
+        page.route(f"{base}/api/review/items/{reviews['corrected']}", lambda r: r.abort(), times=1)
+        page.locator("#review-release-button").click()
+        expect(page.locator("#review-release-error")).to_be_focused()
+        expect(adoption).to_be_disabled()
+        expect(page.locator("#review-recovery")).to_be_hidden()
+        page.reload()
+        expect(tax).to_have_value("00999")
+        _revalidate(page)
+        expect(adoption).to_be_enabled()
         (tmp_path / "register.csv").write_text("Wrong,Header\n", encoding="utf-8")
         submit_action("lookup", "Use current reference file", "Check replacement register")
         invalid = lookup.get_by_text("The current CSV contains invalid data", exact=False)

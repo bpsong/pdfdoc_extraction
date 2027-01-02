@@ -30,6 +30,54 @@ def _run_module(module_name: str, expression: str) -> Any:
     return json.loads(result.stdout)
 
 
+def test_numeric_representation_and_precision() -> None:
+    """Check decimal equivalence without letting a rounded fraction pass."""
+    result = _run_module("../numeric-input.js", """
+        const check = (value, dataset = {}, stepMismatch = false) => module.numberIssue({
+            type: "number", value, valueAsNumber: Number(value), dataset, validity: {stepMismatch},
+        });
+        const integer = {integer: "true"};
+        return [
+            check("87.000000000000001", integer), check("870e-1", integer),
+            check("-0.0000", integer), check("3e-1", integer),
+            check("4.759", {places: "2"}), check("4.759", {places: "3"}),
+            check("4.7500", {places: "2"}), check("-475e-2", {places: "2"}),
+            check("4.75000000000000001"), check("1.25", {}, true),
+            check("0.0000001", {places: "7"}), check("1e-400", integer),
+        ];
+    """)
+    assert result == [
+        "integer", None, None, "integer", "places", None, None, None,
+        "precision", "step", None, "integer",
+    ]
+
+
+def test_row_identity_across_removal_submission_and_acknowledgement() -> None:
+    """Duplicate values must never determine which row was removed."""
+    result = _run_module("model.js", """
+        const remove = index => {
+            const rows = module.createReviewRows();
+            rows.change(["items"], 3, index);
+            const {changes, snapshotPath} = rows.recovery(false);
+            return [changes[0].text, ...[0, 1].map(i => snapshotPath(["items", String(i), "qty"], 0)[1])];
+        };
+        const rows = module.createReviewRows();
+        rows.change(["items"], 1);
+        rows.submit();
+        rows.change(["items"], 2, 0);
+        rows.acknowledge(true);
+        const recovered = rows.recovery(false);
+        return [remove(0), remove(1), remove(2), recovered.changes.length,
+            recovered.snapshotPath(["items", "0", "qty"], 0)];
+    """)
+    assert result == [
+        ["Original row 1 removed locally.", 1, 2],
+        ["Original row 2 removed locally.", 0, 2],
+        ["Original row 3 removed locally.", 0, 1],
+        1, ["items", 1, "qty"],
+    ]
+
+
 def test_review_model_paths_edit_policy_and_corrections() -> None:
     result = _run_module(
         "model.js",
@@ -135,9 +183,9 @@ def test_review_entry_uses_matching_asset_version_and_no_controller_transport() 
     entry = (MODULE_ROOT / "index.js").read_text(encoding="utf-8")
     controller = (MODULE_ROOT / "controller.js").read_text(encoding="utf-8")
     model = (MODULE_ROOT / "model.js").read_text(encoding="utf-8")
-    assert "human-review/index.js?v=recovery-1" in template
-    assert 'import "./controller.js?v=recovery-1"' in entry
-    assert "./lookup-review.js?v=recovery-1" in controller
+    assert "human-review/index.js?v=recovery-19" in template
+    assert 'import "./controller.js?v=recovery-19"' in entry
+    assert "./lookup-review.js?v=recovery-19" in controller
     assert "window.DocFlow.apiGet" not in controller
     assert "window.DocFlow.apiPost" not in controller
     assert "window." not in model

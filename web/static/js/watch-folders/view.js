@@ -24,7 +24,18 @@ export function createView(deps) {
         $("watch-summary").textContent = `${visible.length} shown · ${live.length} current bindings · ${live.filter(row => row.enabled).length} enabled · ${updates} ${updates === 1 ? "update" : "updates"} available`;
     }
     function renderActivity(payload, activityId, activityOffset) {
-        $("watch-activity-body").innerHTML = `<p><a href="/app/reports?ingress_binding_id=${encodeURIComponent(activityId)}">View this folder in Batches &amp; Reports →</a></p><h3>Recent batches</h3><ul>${payload.batches.map(batch => `<li><a href="/app/batches/${encodeURIComponent(batch.id)}">${escape(date(batch.created_at))} · ${escape(batch.status)}</a></li>`).join("") || "<li>No batches on this page.</li>"}</ul><h3>Configuration history</h3><ul>${payload.events.map(event => `<li>${escape(date(event.created_at))} · ${escape(event.event_type)} · ${escape(event.user || "system")}</li>`).join("") || "<li>No changes on this page.</li>"}</ul>`;
+        const folder = getRows().find(row => row.id === activityId);
+        const name = folder?.folder_path?.split(/[\\/]/).filter(Boolean).pop() || `Binding ${activityId}`;
+        $("watch-activity-title").textContent = `Folder activity · ${name} · page ${activityOffset / 20 + 1}`;
+        $("watch-activity-body").innerHTML = `
+            <p><a href="/app/reports?ingress_binding_id=${encodeURIComponent(activityId)}">View this folder in Batches &amp; Reports →</a></p>
+            <h3>Recent batches</h3>
+            <ul>${payload.batches.map(batch => `<li class="break-all py-2">
+                <a class="link" href="/app/batches/${encodeURIComponent(batch.id)}">Batch ${escape(batch.id)}</a>
+                <span class="block text-sm">${escape(date(batch.created_at))} · ${escape(batch.status)}</span>
+            </li>`).join("") || "<li>No batches on this page.</li>"}</ul>
+            <h3>Configuration history</h3>
+            <ul>${payload.events.map(event => `<li>${escape(date(event.created_at))} · ${escape(event.event_type)} · ${escape(event.user || "system")}</li>`).join("") || "<li>No changes on this page.</li>"}</ul>`;
         $("watch-activity-prev").disabled = activityOffset === 0;
         $("watch-activity-next").disabled = payload.batches.length < 20 && payload.events.length < 20;
     }

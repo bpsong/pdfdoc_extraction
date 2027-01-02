@@ -29,6 +29,13 @@ Give the app your PDFs. It reads information such as invoice totals. When it nee
    distinguish retry actions and give support the right information.
 
 <details>
+<summary>What's new in December 2026</summary>
+
+- **Watch progress update in Batches & Reports.** **Recent Batches** shows the same percentage as the processing dashboard and refreshes every five seconds while a listed batch is active. Updates pause while the browser tab is hidden. Check **Last updated** or click **Refresh** for an immediate update. [Monitor processing](monitoring-and-results.md#find-your-batch).
+
+</details>
+
+<details>
 <summary>What's new in November 2026</summary>
 
 - **Find your batch by filename.** In **Batches & Reports**, open **Recent Batches** and click the source PDF name. For several PDFs submitted together, one filename represents the batch. **Task history** shows the other documents and their history. [Find your batch](monitoring-and-results.md#find-your-batch).
@@ -79,7 +86,7 @@ Give the app your PDFs. It reads information such as invoice totals. When it nee
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

@@ -5,7 +5,7 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-25 verified interrupted saves in local Chromium. 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed recorded CSV digest and lookup recovery. 2026-11-25: CSV lookup recovery scenarios verified in synthetic workflows. |
+| Last verified | 2026-12-28 verified numeric editing in local Chromium. 2026-12-27 verified interrupted saves in local Chromium. 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed recorded CSV digest and lookup recovery. 2026-11-25: CSV lookup recovery scenarios verified in synthetic workflows. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Establish scope and preserve evidence
@@ -56,17 +56,68 @@ copy completion and conflicts with another bound path. **Check now** does not
 ingest a PDF or prove move/delete permissions. Verify with one approved synthetic
 file after fixing the cause; avoid duplicate customer submissions.
 
+## Whole-number warning
+
+Check the field name, row and configured type. A local whole-number warning
+blocks submission. If the source requires fractions, refer the form to its
+owner before completing the review. Never advise rounding the source data.
+For page size and review timeout, check for positive whole numbers across
+the patch. An invalid value returns HTTP 400 to API clients and leaves
+the entire update unapplied. A separate earlier timeout may still need
+the checks below.
+
+For a price warning, check the pinned form's decimal places and step
+against the source. Do not round a price on the operator's behalf.
+An unfinished number may still be visible in the editor even when the
+browser cannot provide its text for comparison or recovery. Keep the
+tab open and ask the user to check the original field before leaving.
+
+## Review timeout pending or invalid
+
+If settings show **Unavailable**, ask the administrator to retry the
+settings read or refresh the dashboard. A loaded overview alone cannot
+confirm the timeout. After a canceled conflict, check the **Saved** value
+separately from any unsaved number in the field. Confirm the intended
+saved value with the administrator before arranging a restart.
+
+Compare **Active** and **Saved** in Overview & Settings. An unsupported
+startup timeout falls back to 60 minutes. Saving any dashboard setting
+requires a valid timeout. Preserve current work and have an administrator
+explicitly correct the timeout to a whole number from 1 to 525600. If the settings
+page cannot load, check the deployment configuration and escalate to the
+deployment owner. Avoid editing lock records directly. Schedule the service
+restart, click **Refresh** in the dashboard and verify that both durations
+agree on each instance. If the active value is unconfirmed, verify service
+availability and repeat the read before scheduling another restart. Check
+a fresh claim against the expected expiry. Existing locks keep their timestamps.
+
 ## Save interrupted before confirmation
 
 Ask the user to keep the original tab open and pause further writes.
+A gateway response (HTTP 502, 503 or 504) can arrive after a successful
+write. Verify the stored outcome before advising another submission.
+The original request can also finish after a recovery read. A matching
+value alone cannot establish that processing ended. For settings, keep
+the tab open and compare the next Refresh with the update history.
+Discarding local edits cannot cancel an earlier request. For a review,
+preserve the row-change summaries along with current corrections and
+compare rows before reapplying anything. Never infer identity from a
+row number alone after insertions or removals.
+For **Check claim** after Release, preserve any needed read-only corrections
+securely, then reload to confirm ownership before resuming work.
 Record the time, affected screen and permitted item identifier. Never
 request a PDF, password, token or raw field values in the ticket.
 For **Human Review**, wait for the draft check. If the claim or revision
-cannot be verified, have the operator preserve corrections securely before
+cannot be verified, have the operator use Tab, Ctrl+A and Ctrl+C in
+**Your edits · Read only** to preserve each correction securely before
 reloading. Confirm ownership and the stored draft before reapplying edits.
 For **Overview & Settings**, use **Refresh** and compare the values with
 the authorized admin. Check the corresponding audit event. **Keep my edit**
-requires a separate save. Avoid retrying an unconfirmed write blindly.
+requires a separate save. A settings conflict (HTTP 409) leaves the
+whole update unapplied. If an older client lacks expected values (HTTP
+400), preserve edits and reload the current page or update the client
+using the [settings contract](../reference/api-contracts.md#admin-settings-updates).
+Avoid retrying an unconfirmed write blindly.
 Escalate an unresolved discrepancy without forcing a release or changing
 the database manually.
 

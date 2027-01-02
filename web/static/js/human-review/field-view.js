@@ -1,10 +1,13 @@
 /** DOM rendering for scalar, object, and array review fields. */
 
-import { reviewPointer } from './validation.js?v=recovery-1';
+import { scrollReviewTarget } from './validation-view.js?v=recovery-19';
+import { reviewPointer } from './validation.js?v=recovery-19';
+import { numberIssue } from "../numeric-input.js?v=lists-1";
 
 export function createHumanReviewFieldView(state, elements, model, view, callbacks = {}) {
     const { escapeHtml, titleCase, defaultValueForField, getByPath, setByPath, pathString, formatValue, optionItems, encodedOptionValue, decodedOptionValue, numberStep, formatInputValue, scalarTextValue, fieldLabel, fieldHelpText, isComplete, canEditPath, isHighlighted, shouldShowSourceValue, fieldForPath, confidenceInfoForPath, parseInputValue, defaultObjectArrayRow } = model;
     const { selectPdfField } = view;
+    const sourceUpdates = [];
 
     function applyInputConstraints(input, field) {
         if (field.required) {
@@ -31,6 +34,9 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
                 input.max = String(field.max_value);
             }
             input.step = numberStep(field);
+            const places = model.decimalPlaces(field);
+            if (places !== null) input.dataset.places = String(places);
+            if (field.type === "integer") input.dataset.integer = "true";
         }
     }
 
@@ -171,7 +177,10 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         input.disabled = !editable;
         const eventName = input.tagName === "SELECT" ? "change" : "input";
         input.addEventListener(eventName, () => {
-            setByPath(state.values, pathParts, parseInputValue(input, field));
+            // Invalid digits must survive row redraws. Submission stays
+            // blocked until the control has an exact numeric representation.
+            const value = numberIssue(input) ? input.value : parseInputValue(input, field);
+            setByPath(state.values, pathParts, value);
             setConstraintState(input, wrapper);
             callbacks.changed?.(input);
         });
@@ -224,7 +233,9 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         row.addEventListener("input", () => updateSourceVisibility(row, pathParts, fieldInfo, extracted));
         row.addEventListener("change", () => updateSourceVisibility(row, pathParts, fieldInfo, extracted));
         row.querySelector("input, textarea, select")?.addEventListener("focus", () => selectPdfField(pathParts, field));
-        updateSourceVisibility(row, pathParts, fieldInfo, extracted);
+        const refresh = () => updateSourceVisibility(row, pathParts, fieldInfo, extracted);
+        sourceUpdates.push(refresh);
+        refresh();
         container.appendChild(row);
     }
 
@@ -286,10 +297,11 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         addButton.type = "button";
         addButton.disabled = !canEditPath(pathParts);
         addButton.addEventListener("click", () => {
+            if (!callbacks.rowChange(pathParts, value.length)) return;
             value.push(defaultValueForField(field.item_schema || { type: "string" }));
             setByPath(state.values, pathParts, value);
             callbacks.changed?.();
-            renderEditor();
+            redrawList(pathParts, value.length - 1);
         });
         header.appendChild(addButton);
         group.appendChild(header);
@@ -307,12 +319,14 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
             row.appendChild(renderScalarInput(itemField, [...pathParts, index], item, canEditPath(pathParts)));
             const removeButton = createElement("button", "btn btn-ghost btn-xs", "Remove");
             removeButton.type = "button";
+            removeButton.setAttribute("aria-label", `Remove ${fieldLabel(field)} ${index + 1}`);
             removeButton.disabled = !canEditPath(pathParts);
             removeButton.addEventListener("click", () => {
+                if (!callbacks.rowChange(pathParts, value.length, index)) return;
                 value.splice(index, 1);
                 setByPath(state.values, pathParts, value);
                 callbacks.changed?.();
-                renderEditor();
+                redrawList(pathParts, Math.min(index, value.length - 1));
             });
             row.appendChild(removeButton);
             body.appendChild(row);
@@ -340,10 +354,11 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         addButton.type = "button";
         addButton.disabled = !canEditPath(pathParts);
         addButton.addEventListener("click", () => {
+            if (!callbacks.rowChange(pathParts, value.length)) return;
             value.push(defaultObjectArrayRow(itemFields));
             setByPath(state.values, pathParts, value);
             callbacks.changed?.();
-            renderEditor();
+            redrawList(pathParts, value.length - 1);
         });
         header.appendChild(addButton);
         group.appendChild(header);
@@ -390,12 +405,14 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
                 const actionCell = createElement("td", "text-right");
                 const removeButton = createElement("button", "btn btn-ghost btn-xs", "Remove");
                 removeButton.type = "button";
+                removeButton.setAttribute("aria-label", `Remove ${fieldLabel(field)} ${index + 1}`);
                 removeButton.disabled = !canEditPath(pathParts);
                 removeButton.addEventListener("click", () => {
+                    if (!callbacks.rowChange(pathParts, value.length, index)) return;
                     value.splice(index, 1);
                     setByPath(state.values, pathParts, value);
                     callbacks.changed?.();
-                    renderEditor();
+                    redrawList(pathParts, Math.min(index, value.length - 1));
                 });
                 actionCell.appendChild(removeButton);
                 row.appendChild(actionCell);
@@ -420,7 +437,20 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         }
     }
 
+    function redrawList(path, index) {
+        renderEditor();
+        const group = Array.from(elements.fieldsContainer.querySelectorAll(".review-nested-group"))
+            .find(node => node.dataset.validationPath === reviewPointer(path));
+        const row = group?.querySelectorAll(".review-array-row, tr[data-validation-row]")[index];
+        const target = row?.querySelector("[data-field-path]:enabled") || group?.querySelector("button:enabled");
+        if (target) {
+            target.focus({preventScroll: true});
+            scrollReviewTarget(target);
+        }
+    }
+
     function renderEditor() {
+        sourceUpdates.length = 0;
         elements.fieldsContainer.innerHTML = "";
         if (!state.schemaFields.length) {
             elements.fieldsContainer.innerHTML = '<div class="empty-panel">No fields loaded</div>';
@@ -436,5 +466,7 @@ export function createHumanReviewFieldView(state, elements, model, view, callbac
         callbacks.rendered?.();
     }
 
-    return { renderEditor };
+    // An unfinished native number may expose no readable text. Keep its
+    // live control intact when only the Source preference changes.
+    return { renderEditor, refreshSources: () => sourceUpdates.forEach(refresh => refresh()) };
 }

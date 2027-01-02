@@ -5,8 +5,8 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight. 2026-11-13: offline regressions. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check. Reviewed portable package prerequisites and configuration preflight. 2026-11-13: offline regressions. |
+| Applies to | Production application; SQLite schema 12 |
 
 Work from the repository root in PowerShell. Python 3.13 and the repository
 virtual environment are the supported baseline. Runtime application packages
@@ -56,6 +56,12 @@ before starting the isolated deployment.
 Build and publish a test pipeline/form through the app. Legacy `tasks` and
 `pipeline` YAML blocks are import sources, not new runtime workflow settings.
 Provider installation belongs in [provider setup](../it-support/installation-and-provider-setup.md).
+
+The portable Windows package builds from the same environment with Python 3.13
+x64, Git and the .NET Framework C# compiler; see
+[Build and verify the EXE](../it-support/deployment-and-upgrades.md#build-and-verify-the-exe)
+and the packaged editor smoke check in
+[testing and verification](testing-and-verification.md#testing-and-verification).
 
 ## Production versus prototype
 

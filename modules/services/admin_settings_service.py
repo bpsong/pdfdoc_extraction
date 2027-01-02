@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
 import sqlite3
@@ -10,7 +11,7 @@ from typing import Any
 import yaml
 
 from modules.config_protocol import ConfigProvider as ConfigManager, get_all_config
-from modules.db.connection import json_loads
+from modules.db.connection import immediate_transaction, json_loads
 from modules.db.repositories import (
     AppSettingsRepository,
     AuditRepository,
@@ -19,10 +20,12 @@ from modules.db.repositories import (
 )
 from modules.services.config_validation_service import ConfigValidationService
 from modules.services.audit_service import AuditService
+from modules.services.review_timeout import MAX_LOCK_MINUTES, effective_lock_minutes, valid_lock_minutes
 from modules.services.pipeline_config_service import PipelineConfigService
 
 
 ADMIN_SETTINGS_KEY = "admin.non_secret_settings"
+TIMEOUT_KEY = "review.lock_timeout_minutes"
 REVIEW_GATE_SETTINGS_KEY = "admin.review_gate_rules"
 SPLIT_SETTINGS_KEY = "admin.split_settings"
 ADMIN_SETTINGS_CONFIG_TYPE = "admin_settings"
@@ -72,7 +75,7 @@ EDITABLE_SETTINGS: dict[str, dict[str, Any]] = {
         "type": "string",
         "default": "default_review",
     },
-    "review.lock_timeout_minutes": {
+    TIMEOUT_KEY: {
         "group": "review",
         "label": "Review Lock Timeout",
         "type": "positive_int",
@@ -83,6 +86,14 @@ EDITABLE_SETTINGS: dict[str, dict[str, Any]] = {
 
 class AdminSettingsError(ValueError):
     """Raised when an admin settings payload is invalid."""
+
+
+class AdminSettingsConflict(AdminSettingsError):
+    """A submitted field changed after the caller's last settings read."""
+
+    def __init__(self, current: dict[str, Any]) -> None:
+        super().__init__("Settings changed. Compare your edits with the saved values.")
+        self.current = current
 
 
 class AdminSettingsService:
@@ -106,11 +117,13 @@ class AdminSettingsService:
         config = self._active_config()
         task_key, task_params, all_task_keys = self._task_params(config, "ReviewGateTask")
         stored = self.settings.get(REVIEW_GATE_SETTINGS_KEY, {})
+        defaults = self._review_gate_defaults(config)
         current = self._normalize_review_gate_rules(
             {
-                **self._review_gate_defaults(config),
+                **defaults,
                 **task_params,
                 **(stored if isinstance(stored, dict) else {}),
+                "lock_timeout_minutes": defaults["lock_timeout_minutes"],
             }
         )
         return {
@@ -129,10 +142,19 @@ class AdminSettingsService:
         """Persist normalized review-gate settings and audit the change."""
         before = self.get_review_gate_rules()["settings"]
         incoming = self._payload_settings(payload)
+        config = self._active_config()
+        # The gate read model uses the safe fallback. Never persist it as
+        # an implicit repair when only a threshold or rule was edited.
+        _check_timeout(incoming.get("lock_timeout_minutes", _get_nested(config, TIMEOUT_KEY, 60)))
         after = self._normalize_review_gate_rules({**before, **incoming})
 
-        config = self._active_config()
         self._apply_review_gate_to_config(config, after)
+        # Both administrative surfaces write the same deployment timeout.
+        saved = self.settings.get(ADMIN_SETTINGS_KEY, {})
+        if isinstance(saved, dict):
+            self.settings.set(ADMIN_SETTINGS_KEY, {
+                **saved, TIMEOUT_KEY: after["lock_timeout_minutes"],
+            })
         self.settings.set(REVIEW_GATE_SETTINGS_KEY, after)
         published = self._record_config_version(
             config_type=REVIEW_GATE_CONFIG_TYPE,
@@ -211,6 +233,17 @@ class AdminSettingsService:
         )
         return status
 
+    def review_page_size(self) -> int:
+        """Expose only the effective queue preference to signed-in users."""
+        stored = self.settings.get(ADMIN_SETTINGS_KEY, {})
+        value = self.config_manager.get("ui.page_size", 25)
+        if isinstance(stored, dict):
+            value = stored.get("ui.page_size", value)
+        try:
+            return min(_positive_int(value, "ui.page_size"), 100)
+        except (AdminSettingsError, OverflowError):
+            return 25
+
     def get_admin_settings(self) -> dict[str, Any]:
         """Return editable non-secret runtime settings."""
         config = self._active_config()
@@ -231,7 +264,10 @@ class AdminSettingsService:
             key: self._normalize_admin_setting(key, value)
             for key, value in values.items()
         }
+        startup = self.config_manager.get(TIMEOUT_KEY, 60)
         return {
+            "active_timeout": effective_lock_minutes(startup),
+            "timeout_fallback": not valid_lock_minutes(startup),
             "settings": normalized,
             "groups": _settings_groups(normalized),
             "editable_keys": [
@@ -249,22 +285,56 @@ class AdminSettingsService:
         if unknown:
             raise AdminSettingsError(f"Unsupported admin setting key: {unknown[0]}.")
 
-        before = self.get_admin_settings()["settings"]
-        after = deepcopy(before)
+        expected = payload.get("expected")
+        if not isinstance(expected, dict) or expected.keys() != incoming.keys():
+            raise AdminSettingsError("Refresh settings and supply the expected value for each edited field.")
+        # Validate JSON numbers before int() can truncate them. Limit this
+        # check to updates so existing configuration reads remain compatible.
         for key, value in incoming.items():
-            after[key] = self._normalize_admin_setting(key, value)
+            if EDITABLE_SETTINGS[key]["type"] == "positive_int" and (
+                isinstance(value, bool) or (isinstance(value, float) and not value.is_integer())
+            ):
+                raise AdminSettingsError(f"{key} must be a positive integer.")
+        if TIMEOUT_KEY in incoming:
+            _check_timeout(incoming[TIMEOUT_KEY])
+        patch = {key: self._normalize_admin_setting(key, value) for key, value in incoming.items()}
+        if self.conn.in_transaction:
+            raise AdminSettingsError("Settings updates require a dedicated transaction.")
+
+        # The file replacement must also be reversible until SQLite commits.
+        with ExitStack() as rollback:
+            with immediate_transaction(self.conn):
+                return_value = self._apply_settings_patch(patch, expected, user, rollback)
+            rollback.pop_all()
+        return return_value
+
+    def _apply_settings_patch(
+        self, patch: dict[str, Any], expected: dict[str, Any], user: str | None, rollback: ExitStack,
+    ) -> dict[str, Any]:
+        """Compare and publish under the SQLite writer reservation."""
+        snapshot = self.get_admin_settings()
+        before = snapshot["settings"]
+        for key, value in expected.items():
+            if key == TIMEOUT_KEY and isinstance(value, str) and not valid_lock_minutes(value):
+                # A concurrent repair can change the saved type to an integer.
+                # Compare the original text below so this still returns 409.
+                continue
+            if type(value) is not type(before[key]) or self._normalize_admin_setting(key, value) != value:
+                raise AdminSettingsError("Invalid expected setting. Refresh and compare values again.")
+        if any(before[key] not in (expected[key], value) for key, value in patch.items()):
+            raise AdminSettingsConflict(before)
+        after = {**before, **patch}
+        _check_timeout(after[TIMEOUT_KEY])
+        if after == before:
+            return snapshot
 
         config = self._active_config()
         for key, value in after.items():
             _set_nested(config, key, value)
         self.settings.set(ADMIN_SETTINGS_KEY, after)
         published = self._record_config_version(
-            config_type=ADMIN_SETTINGS_CONFIG_TYPE,
-            settings=after,
-            user=user,
+            config_type=ADMIN_SETTINGS_CONFIG_TYPE, settings=after, user=user,
         )
-        self._write_active_config(config)
-        self._replace_in_memory_config(config)
         self.audit.append_event(
             event_type="admin_settings_updated",
             user=user,
@@ -272,12 +342,36 @@ class AdminSettingsService:
             after=after,
             metadata={"config_version_id": published.get("id") if published else None},
         )
-        return self.get_admin_settings()
+        result = self.get_admin_settings()
+        config_path = getattr(self.config_manager, "_config_path", None)
+        if config_path:
+            path = Path(config_path)
+            previous = path.read_bytes() if path.exists() else None
+            self._write_active_config(config)
+            rollback.callback(self._restore_config_file, path, previous)
+        rollback.callback(self._replace_in_memory_config, self._active_config())
+        self._replace_in_memory_config(config)
+        return result
+
+    @staticmethod
+    def _restore_config_file(path: Path, previous: bytes | None) -> None:
+        """Restore the exact YAML, including comments, after a failed commit."""
+        if previous is None:
+            path.unlink(missing_ok=True)
+            return
+        temp = path.with_name(f"{path.name}.rollback")
+        temp.write_bytes(previous)
+        temp.replace(path)
 
     def _active_config(self) -> dict[str, Any]:
         """Return a deep copy of the active config mapping."""
         config = get_all_config(self.config_manager)
-        return deepcopy(config) if isinstance(config, dict) else {}
+        snapshot = deepcopy(config) if isinstance(config, dict) else {}
+        # A write to another settings group must not undo a pending restart.
+        saved = self.settings.get(ADMIN_SETTINGS_KEY, {})
+        if isinstance(saved, dict) and TIMEOUT_KEY in saved:
+            _set_nested(snapshot, TIMEOUT_KEY, saved[TIMEOUT_KEY])
+        return snapshot
 
     @staticmethod
     def _payload_settings(payload: dict[str, Any]) -> dict[str, Any]:
@@ -290,6 +384,10 @@ class AdminSettingsService:
     @staticmethod
     def _normalize_admin_setting(key: str, value: Any) -> Any:
         """Normalize one allow-listed admin setting."""
+        if key == TIMEOUT_KEY and not valid_lock_minutes(value):
+            # Writes are checked before normalization. Preserve invalid
+            # legacy numbers exactly even outside JavaScript's safe range.
+            return str(value) if isinstance(value, (str, int, float)) else ""
         schema = EDITABLE_SETTINGS[key]
         setting_type = schema["type"]
         if setting_type == "bool":
@@ -335,7 +433,7 @@ class AdminSettingsService:
             "allow_operator_to_edit_high_confidence_fields": True,
             "schema_file": "",
             "resume_policy": "next_task",
-            "lock_timeout_minutes": int(review.get("lock_timeout_minutes") or 60),
+            "lock_timeout_minutes": effective_lock_minutes(review.get("lock_timeout_minutes")),
         }
 
     @staticmethod
@@ -736,6 +834,13 @@ def _positive_float(value: Any, field_name: str) -> float:
     if number <= 0:
         raise AdminSettingsError(f"{field_name} must be a positive number.")
     return number
+
+
+def _check_timeout(value: Any) -> None:
+    if not valid_lock_minutes(value):
+        raise AdminSettingsError(
+            f"review.lock_timeout_minutes must be a positive integer up to {MAX_LOCK_MINUTES} minutes."
+        )
 
 
 def _positive_int(value: Any, field_name: str) -> int:

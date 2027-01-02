@@ -1,5 +1,5 @@
-import { createView } from './view.js?v=work-1';
-import { createApi } from './api.js?v=work-1';
+import { createView } from './view.js?v=recovery-21';
+import { createApi } from './api.js?v=recovery-21';
 import { createPollingController } from '../polling.js?v=reports-progress-1';
 (function () {
     "use strict";
@@ -68,6 +68,16 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
     const refresh = document.getElementById("reports-refresh-button");
     const previous = document.getElementById("reports-binding-prev");
     const next = document.getElementById("reports-binding-next");
+    const bindingId = new URLSearchParams(window.location.search).get("ingress_binding_id");
+    const bindingError = document.getElementById("reports-binding-error");
+    const bindingLabel = document.getElementById("reports-binding-path");
+    const reportError = document.getElementById("reports-error");
+    let hasSummary = false;
+    let folderLabel;
+    let visibleBatches = [];
+    let endBatch;
+    let bindingOffset = 0;
+    let requestedOffset = null;
     const polling = createPollingController({
         task: refreshReports,
         intervalMs: 5000,
@@ -75,7 +85,8 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
     });
 
     async function refreshReports() {
-        refresh.disabled = true;
+        // Polling already prevents overlapping requests. Keep the keyboard target mounted and focusable.
+        refresh.setAttribute("aria-busy", "true");
         try {
             const batches = await loadReports();
             const active = batches.some(batch =>
@@ -86,37 +97,104 @@ import { createPollingController } from '../polling.js?v=reports-progress-1';
         } catch (error) {
             polling.setActive(false);
             updated.textContent = "Refresh failed";
-            window.DocFlow.showToast(error.message || "Unable to load reports", "error");
+            if (bindingId) {
+                if (error.status === 403 || error.status === 404) {
+                    polling.stop();
+                    updated.textContent = "";
+                    bindingLabel.textContent = "";
+                    document.getElementById("reports-binding-rows").replaceChildren();
+                    bindingError.textContent = error.status === 403
+                        ? "This folder report requires administrator access. Choose All reports to see your batches."
+                        : "This folder is unavailable. Choose All reports to see other batches.";
+                    const move = [refresh, next, previous].includes(document.activeElement);
+                    next.disabled = previous.disabled = refresh.disabled = true;
+                    if (move) document.querySelector("#reports-binding a").focus();
+                    return;
+                }
+                const page = (requestedOffset ?? bindingOffset) / 20 + 1;
+                const retry = requestedOffset === null ? "Refresh" : requestedOffset > bindingOffset ? "Next" : "Previous";
+                bindingError.textContent = `Could not load page ${page}. Choose ${retry} to try again.`;
+            } else {
+                reportError.hidden = false;
+                reportError.textContent = hasSummary
+                    ? "Reports could not be updated. These results may be out of date. Choose Refresh to try again."
+                    : "Reports unavailable. Choose Refresh to try again.";
+                if (!hasSummary) {
+                    workspace.querySelectorAll("tbody td[colspan]").forEach(cell => {
+                        cell.textContent = "Unavailable";
+                    });
+                }
+            }
         } finally {
-            refresh.disabled = false;
+            requestedOffset = null;
+            refresh.removeAttribute("aria-busy");
         }
     }
 
     async function loadReports() {
-        const bindingId = new URLSearchParams(window.location.search).get("ingress_binding_id");
         if (bindingId) {
-            document.getElementById("reports-workspace").hidden = true;
+            // The workspace's display:flex rule overrides the native hidden attribute.
+            workspace.classList.remove("app-workspace");
+            workspace.hidden = true;
             const section = document.getElementById("reports-binding");
             section.classList.remove("hidden");
-            const offset = Number(section.dataset.offset || 0);
+            const offset = requestedOffset ?? bindingOffset;
             const result = await api.getBindingActivity(bindingId, offset);
-            document.getElementById("reports-binding-path").textContent = `Binding ${bindingId} · page ${offset / 20 + 1}`;
-            document.getElementById("reports-binding-rows").innerHTML = result.batches.map(batch => `<p class="py-3 border-b"><a href="/app/batches/${encodeURIComponent(batch.id)}">${escapeHtml(batch.created_at)} · ${escapeHtml(batch.status)}</a></p>`).join("") || '<p class="py-4">No batches on this page.</p>';
+            if (!result) return [];
+            // A full page alone cannot tell us whether another batch exists.
+            if (offset > bindingOffset && !result.batches.length) {
+                endBatch = visibleBatches.at(-1)?.id;
+                bindingError.textContent = "End of folder batches. You are on the last page.";
+                const move = document.activeElement === next;
+                next.disabled = true;
+                if (move) (previous.disabled ? section.querySelector('a[href="/app/reports"]') : previous).focus();
+                return visibleBatches;
+            }
+            if (!folderLabel) {
+                folderLabel = `Binding ${bindingId}`;
+                try {
+                    const folders = await api.getBindings();
+                    const folder = folders?.bindings.find(row => row.id === bindingId);
+                    folderLabel = folder?.folder_path?.split(/[\\/]/).filter(Boolean).pop() || folderLabel;
+                } catch {
+                    // The activity itself is authorized even if the optional label is unavailable.
+                }
+            }
+            visibleBatches = result.batches;
+            bindingOffset = offset;
+            bindingError.textContent = "";
+            const focused = document.activeElement;
+            const rows = document.getElementById("reports-binding-rows");
+            const focusedLink = rows.contains(focused) && focused.href;
+            bindingLabel.textContent = `${folderLabel} · page ${offset / 20 + 1}`;
+            rows.innerHTML = result.batches.map(batch => `<p class="py-3 border-b break-all">
+                <a class="link" href="/app/batches/${encodeURIComponent(batch.id)}">Batch ${escapeHtml(batch.id)}</a>
+                <span class="block text-sm">${escapeHtml(window.DocFlow.formatDateTime(batch.created_at))} · ${escapeHtml(batch.status)}</span>
+            </p>`).join("") || '<p class="py-4">No batches on this page.</p>';
             previous.disabled = offset === 0;
-            next.disabled = result.batches.length < 20;
+            next.disabled = result.batches.length < 20 || result.batches.at(-1)?.id === endBatch;
+            if (endBatch && result.batches.at(-1)?.id === endBatch) bindingError.textContent = "End of folder batches.";
+            if (focused === previous && previous.disabled) (next.disabled ? refresh : next).focus();
+            if (focused === next && next.disabled) (previous.disabled ? refresh : previous).focus();
+            if (focusedLink) {
+                (Array.from(rows.querySelectorAll("a")).find(link => link.href === focusedLink) || refresh).focus();
+            }
             return result.batches;
         }
         const payload = await api.getSummary();
-        render(payload || {});
+        if (!payload) return [];
+        render(payload);
+        hasSummary = true;
+        reportError.hidden = true;
+        reportError.textContent = "";
         return payload?.recent_batches || [];
     }
 
     refresh.addEventListener("click", polling.runNow);
 
     ["prev", "next"].forEach(direction => document.getElementById(`reports-binding-${direction}`).addEventListener("click", () => {
-        if (refresh.disabled) return;
-        const section = document.getElementById("reports-binding");
-        section.dataset.offset = Math.max(0, Number(section.dataset.offset || 0) + (direction === "next" ? 20 : -20));
+        if (refresh.hasAttribute("aria-busy")) return;
+        requestedOffset = Math.max(0, bindingOffset + (direction === "next" ? 20 : -20));
         void polling.runNow();
     }));
 

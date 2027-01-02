@@ -2,6 +2,8 @@
 
 You set up what the app reads from each PDF, what a person checks, and where the finished results go. You do this through forms on screen. Some boxes need an exact name so the app can carry the same value from one step to the next.
 
+**Updating an existing pipeline?** [Follow the illustrated quick-start or watch the captioned walkthrough](quick-start.md).
+
 **New here?** [Set up your first invoice pipeline](first-invoice.md). Use one sample invoice to follow its total from the printed page to a saved file.
 
 ## Find your way around
@@ -54,10 +56,21 @@ Bold names in these guides match controls on screen. Use the left menu to open a
 | **Save Draft** | Keeps edits in the working copy. | Return to edit or check it. |
 | **Refresh** in Pipeline | Reloads the saved settings. Confirming a discard prompt loses unsaved task edits. | Click **Save Draft** first to keep those edits. |
 | **Reset draft to published version** | Replaces the pipeline draft with the latest published settings, including overwriting changes already saved in the draft. | To keep the draft for later, save and export it before resetting. |
-| **Validate** in a draft | Saves pending edits and checks the settings for problems. | Resolve blocking findings. Later, run a sample PDF to check the actual result. |
-| **Publish** | Creates a numbered version. | Choose the form version in **Review Gate**, or activate the pipeline for a controlled upload. |
+| **Validate** in a draft | Checks the saved draft. With pending edits, look for **Save and validate**. | Resolve blocking findings. Later, run a sample PDF to check the actual result. |
+| **Save and validate** | Appears when a draft has unsaved edits. Saves them, then checks the saved draft. | Resolve blocking findings and check any newer revision message. |
+| **Diff** / **Save and compare** in Pipeline | Compares the draft with the latest published version. **Save and compare** writes pending edits first. | Review the changes before publishing. |
+| **Publish** | Opens the publication summary. | Check the target and changes. Cancel to revise or confirm to create a version. |
+| **Publish version** in Pipeline | Creates a numbered pipeline version. | Record the version number and run a controlled test document. |
+| **Technical changes** in Pipeline | Expands the full change list in the publication dialog. | Check each gate's form name, key and version before confirming. |
+| **Back to steps** | Returns from a selected task to the ordered pipeline step list. | Choose another step, or save and validate. |
+| **View step** in Pipeline | Jumps to the Review Gate task named in a difference count. | Compare its chosen form version with the extraction fields. |
+| **Open in Review Forms** / **Return to pipeline** | Switches to the shared form editor for the selected form, and back again. | Publish the form, then choose its exact version in **Review Gate**. |
+| **Use extraction fields** in Review Forms | Lists fields from a chosen pipeline draft or published version. | Compare paths and types, apply selections and review the form. |
+| **Preview with sample data** | Shows the working form with sample values. Use **Preview width** to test a narrow review pane. | Use a test PDF to verify real review behaviour. |
+| **Publish form version** | Confirms publication of a checked review form. | Only for pipelines adopting this change, select the new version in **Review Gate**, validate and republish. Other pipelines keep their selected versions. |
+| **Hide library** / **Show library** in Review Forms | Hides or shows the form list to make room for wide tables. | Use **Show library** to switch forms. |
 | **Activate for uploads** | Makes a published pipeline available for uploads. | Choose its version on **Upload & Process** and test it. |
-| **Check now** in Watch folders | Checks whether the app can access the folder. | Put an approved sample there and follow its batch to the finished files. |
+| **Check now** in Watch Folders | Checks whether the app can access the folder. | Put an approved sample there and follow its batch to the finished files. |
 | **Export** in Pipeline | Copies saved draft settings to a file. | Use IT support's backup procedure for documents and history. |
 | **Import** in Pipeline | Updates the selected destination draft. | Check the destination, form, connections and folders before publishing. |
 | **Archive pipeline** | Permanently retires the pipeline from new use. | Check linked folders before confirming. Existing work can finish. |
@@ -79,6 +92,15 @@ For supplier registers and other reference identifiers, start with
 [Publish a supplier lookup](managing-pipelines.md#publish-a-supplier-lookup).
 
 <details>
+<summary>What's new in December 2026</summary>
+
+- **Compare the review form with extraction before publishing.** The action bar shows a difference count for review fields. Choose **View step** to open the affected **Review Gate**, then expand the groups to inspect field paths. **Save and compare** separately compares the pipeline draft with its latest publication. Missing table columns are advice, not blockers, so still check the gate yourself. [Compare a gate with extraction](managing-pipelines.md#compare-a-review-gate-with-extraction).
+- **Reuse extraction fields and preview a form.** In **Review Forms**, expand **Use extraction fields**, apply selected additions, then check the working draft with **Preview with sample data**. Use **Narrow review pane** to see how a wide table scrolls and which long values may be clipped. [Reuse fields and preview](managing-review-forms.md#reuse-extraction-fields-and-preview-a-draft).
+- **Check progress more easily in Batches & Reports.** **Recent Batches** shows the same progress as the dashboard and refreshes while work is active, with **Last updated** beside **Refresh**. [Monitor processing](../operator/monitoring-and-results.md#find-your-batch).
+
+</details>
+
+<details>
 <summary>What's new in November 2026</summary>
 
 - **Fill in a supplier code from a register.** Add **CSV reference lookup** to compare details read from the PDF with rows in a spreadsheet-style file. Choose what happens when no row or several rows match. Test that the chosen code reaches the expected output. [Set up a supplier lookup](managing-pipelines.md#publish-a-supplier-lookup).
@@ -97,7 +119,7 @@ For supplier registers and other reference identifiers, start with
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

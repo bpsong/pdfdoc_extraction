@@ -5,7 +5,7 @@
 | Audience | IT support and deployment owners |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed supervised startup after restore. 2026-11-25: CSV lookup persistence and recovery contract reviewed. |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check. 2026-12-14: portable setup reviewed. 2026-11-29: Reviewed supervised startup after restore. 2026-11-25: CSV lookup persistence and recovery contract reviewed. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Portable backup and restore
@@ -87,7 +87,7 @@ versions; restore those from a consistent database backup.
    From the repository root, the default launch command is
    `.\.venv\Scripts\python.exe main.py`. Use the restored deployment's configuration
    when following the [startup procedure](starting-and-stopping.md). Check schema
-   acceptance and readiness for every supervised component. Schema 11 has no
+   acceptance and readiness for every supervised component. Schema 12 has no
    supported downgrade.
 4. Verify both logins, representative batches, pending reviews, pinned versions,
    folder assignments and readable source/output artifacts. Inspect interrupted

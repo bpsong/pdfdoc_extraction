@@ -870,7 +870,7 @@ def test_review_revert_after_failed_save(page: Page, visual_app: dict[str, str])
             expect(status).to_have_text(clean)
         amount.fill("75")
         approved.select_option("true")
-        tab.route("**/draft", lambda route: route.fulfill(status=503, json={}), times=1)
+        tab.route("**/draft", lambda route: route.fulfill(status=422, json={"detail": "Invalid correction"}), times=1)
         save.click()
         expect(status).to_have_text("Save failed")
         assert float(amount.input_value()) == 75
@@ -911,7 +911,8 @@ def test_review_draft_race_and_expiry(page: Page, visual_app: dict[str, str]) ->
     assert response.ok
     route.fulfill(response=response)
     expect(status).to_have_text("Unsaved changes")
-    expect(amount).to_have_value("73.00")
+    expect(amount).to_be_focused()
+    expect(amount).to_have_value("73")
     amount.fill("72")
     expect(status).to_have_text("Draft saved")
     tab.reload()
@@ -1600,10 +1601,8 @@ def test_schema_editor_reorders_and_safely_deletes_fields(page: Page, visual_app
     _assert_no_horizontal_overflow(page)
 
 
-def test_operator_visual_login_hides_and_blocks_admin_surfaces(
-    page: Page, visual_app: dict[str, str]
-) -> None:
-    """Verify operator restrictions against the started application."""
+def _switch_to_operator(page: Page) -> None:
+    """Switch the disposable admin session to the operator account."""
     page.get_by_role("radio").first.wait_for()
     page.get_by_role("button", name="admin", exact=True).click()
     page.get_by_role("link", name="Sign out").click()
@@ -1613,6 +1612,12 @@ def test_operator_visual_login_hides_and_blocks_admin_surfaces(
     page.locator('button[type="submit"]').click()
     page.wait_for_url("**/app/upload")
 
+
+def test_operator_visual_login_hides_and_blocks_admin_surfaces(
+    page: Page, visual_app: dict[str, str]
+) -> None:
+    """Verify operator restrictions against the started application."""
+    _switch_to_operator(page)
     assert page.locator('nav[aria-label="Admin navigation"]').count() == 0
     assert page.locator('a[href^="/app/admin"]').count() == 0
     assert page.get_by_text("Signed in as operator").count() == 1
@@ -1668,3 +1673,86 @@ def test_operator_visual_login_hides_and_blocks_admin_surfaces(
     ]
     assert mutation_statuses == [403] * len(mutations)
     _assert_no_horizontal_overflow(page)
+
+
+def test_list_preview_positions(page: Page) -> None:
+    """Exercise production rendering with repeated choices and mixed row types."""
+    result = page.evaluate("""async () => {
+        const {createHumanReviewModel} = await import('/static/js/human-review/model.js');
+        const {createHumanReviewView} = await import('/static/js/human-review/view.js');
+        const item = {type:'enum', option_items:[{value:'u', label:'Urgent'}]};
+        const schemaFields = [
+            {key:'tags', type:'array', item_schema:item},
+            {key:'lines', type:'array', item_schema:{type:'object', fields:[
+                {key:'sku', type:'string', label:'SKU', readonly:true},
+                {key:'part', type:'string', label:'Part name'}, {key:'qty', type:'integer'}
+            ]}}
+        ];
+        const model = createHumanReviewModel({schemaFields});
+        const diffPanel = document.createElement('div');
+        const diffBody = document.createElement('div');
+        const view = createHumanReviewView({}, {diffPanel, diffBody}, model, {});
+        const long = '<img>' + 'Z'.repeat(200);
+        const row = {sku:long, qty:2, hidden:'private'};
+        const blank = {qty:2};
+        view.renderDiff({changes:[{field:'lines', old_value:[row,row,blank], new_value:[row,blank,blank]}]});
+        const snapshots = diffBody.querySelectorAll('.review-diff-value');
+        if (snapshots.length !== 2 || diffBody.querySelector('img') || diffBody.textContent.includes('private')
+            || !snapshots[0].textContent.includes('2. SKU: ' + long)
+            || !snapshots[1].textContent.includes('2. SKU: Empty')) throw Error('Missing replacement context');
+        view.renderDiff({changes:[{field:'lines', old_value:[row], new_value:[{...row,qty:3}]}]});
+        if (diffBody.textContent.includes(long) || diffBody.children.length !== 2) throw Error('Unexpected identifier diff');
+        function compare(field, old_value, new_value) {
+            view.renderDiff({changes:[{field,old_value,new_value}]});
+            if (diffBody.querySelector('img')) throw Error('Rendered markup');
+            if (field === 'lines') {
+                const summary = diffBody.querySelector('p').textContent;
+                if (summary.includes('private') || !summary.includes('SKU: Empty')
+                    || summary.split('SKU: <img>').length !== 3) throw Error('Incorrect read-only context');
+            }
+            return [...diffBody.children].slice(1).map(row =>
+                [...row.children].map(cell => cell.textContent));
+        }
+        return [
+            compare('tags', ['u','x','u'], ['x','u']),
+            compare('tags', ['u'], []),
+            compare('tags', [], ['u','u']),
+            compare('lines', [{part:'A',qty:1}], [
+                {sku:'<img>', part:'<img src=x>',qty:2,hidden:'private'},
+                {sku:'<img>',part:'',qty:null}, {sku:'',part:'',qty:null}
+            ])
+        ];
+    }""")
+    assert result[0] == [
+        ["Tags · Item 1", "OriginalUrgent", "Your changex"],
+        ["Tags · Item 2", "Originalx", "Your changeUrgent"],
+        ["Tags · Item 3", "OriginalUrgent", "Your changePosition no longer present"],
+    ]
+    assert result[1] == [["Tags · Item 1", "OriginalUrgent", "Your changePosition no longer present"]]
+    assert result[2] == [
+        [f"Tags · Item {i}", "OriginalNot present", "Your changeUrgent"] for i in (1, 2)
+    ]
+    assert result[3] == [
+        ["Lines · Row 1 · Part name", "OriginalA", "Your change<img src=x>"],
+        ["Lines · Row 1 · Qty", "Original1", "Your change2"],
+        ["Lines · Row 2 · Part name", "OriginalNot present", "Your changeEmpty"],
+        ["Lines · Row 2 · Qty", "OriginalNot present", "Your changeEmpty"],
+        ["Lines · Row 3 · Part name", "OriginalNot present", "Your changeEmpty"],
+        ["Lines · Row 3 · Qty", "OriginalNot present", "Your changeEmpty"],
+    ]
+
+
+def test_integer_range_boundaries(page: Page) -> None:
+    issues = page.evaluate("""async () => {
+        const {numberIssue} = await import('/static/js/numeric-input.js');
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.dataset.integer = 'true';
+        return ['-9007199254740992','-9007199254740991','9007199254740991',
+                '9007199254740992','9007199254740993','3.0000000000000001',
+                '2e1','3.00'].map(value => {
+            input.value = value;
+            return numberIssue(input);
+        });
+    }""")
+    assert issues == ["range", None, None, "range", "range", "integer", None, None]

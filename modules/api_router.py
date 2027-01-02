@@ -47,6 +47,7 @@ from .db.repositories import (
 )
 from .services.admin_settings_service import (
     AdminAuditService,
+    AdminSettingsConflict,
     AdminSettingsError,
     AdminSettingsService,
     AdminSummaryService,
@@ -1175,6 +1176,11 @@ def build_router() -> APIRouter:
         try:
             with managed_connect(config) as conn:
                 return AdminSettingsService(config, conn).update_admin_settings(payload, user=user)
+        except AdminSettingsConflict as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"message": str(exc), "settings": exc.current},
+            ) from exc
         except AdminSettingsError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 

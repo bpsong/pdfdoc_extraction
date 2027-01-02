@@ -1,4 +1,5 @@
 import { actionLabel, targetLabel } from "../admin-event-labels.js?v=governance-1";
+import { numberIssue } from "../numeric-input.js?v=lists-1";
 /** Rendering and presentation for admin-dashboard. */
 export function createView(deps) {
     const { state, docFlow, workspace } = deps;
@@ -105,12 +106,28 @@ export function createView(deps) {
                 </label>
             `;
         }
-        const inputType = setting.type === "positive_int" ? "number" : "text";
+        if (setting.type === "positive_int") {
+            const timeout = setting.key === "review.lock_timeout_minutes";
+            const maximum = workspace.dataset.timeoutLimit;
+            const hint = timeout ? `Use 1 to ${maximum} minutes. Changes require a service restart.`
+                : "New Review Queue visits use this size, up to 100 rows. Your selection takes priority.";
+            return `
+                <div class="form-control admin-setting-control bg-base-200/60 rounded-lg p-3">
+                    <label class="label-text mb-2" for="setting-${key}">${label}</label>
+                    <input class="input input-bordered input-sm w-full" id="setting-${key}"
+                        data-admin-setting-key="${key}" data-admin-setting-type="${type}"
+                        type="number" min="1" step="1" required data-integer="true" value="${escapeHtml(setting.value)}"
+                        ${timeout ? `max="${maximum}"` : ""} aria-describedby="hint-${key}">
+                    <span class="label-text mt-1" id="hint-${key}">${hint}</span>
+                    <span hidden class="review-field-error" id="error-${key}">Enter a positive whole number.</span>
+                </div>
+            `;
+        }
         return `
             <label class="form-control admin-setting-control bg-base-200/60 rounded-lg p-3">
                 <span class="label-text mb-2">${label}</span>
                 <input class="input input-bordered input-sm w-full" data-admin-setting-key="${key}" data-admin-setting-type="${type}"
-                    type="${inputType}" value="${escapeHtml(setting.value || "")}">
+                    type="text" value="${escapeHtml(setting.value || "")}">
             </label>
         `;
     }
@@ -123,7 +140,8 @@ export function createView(deps) {
             if (type === "bool") {
                 settings[key] = input.checked;
             } else if (type === "positive_int") {
-                settings[key] = Number(input.value || 0);
+                // Invalid text must not compare equal to an acknowledged number.
+                settings[key] = !input.validity.valid || numberIssue(input) ? input.value : input.valueAsNumber;
             } else {
                 settings[key] = input.value;
             }

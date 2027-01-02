@@ -5,7 +5,7 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-25 verified interrupted saves in local Chromium. 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
+| Last verified | 2026-12-28 verified numeric editing in local Chromium. 2026-12-27 verified interrupted saves in local Chromium. 2026-12-18 — repository/source review; no live deployment check. Reviewed editor smoke coverage and asset checks. 2026-12-14: portable setup reviewed. 2026-11-29: Reviewed configuration preflight and warning exit code. 2026-11-25: R3 integration, Chromium and full-suite verification recorded. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Testing and verification
@@ -176,12 +176,87 @@ review and use desktop/mobile screenshots to verify the affected controls. The
 [R3 verification record](../../tasks/archive/tasks-r3-csv-reference-lookup.md#phase-6--end-to-end-release-and-regression-verification)
 records the tested paths and environment limits.
 
+### Verify whole-number inputs
+
+Run the [Phase 14 checks](../../tasks/tasks-web-usability-and-ia.md#phase-14--numeric-input-integrity-and-validation-consistency)
+against synthetic data. Enter 2.5 over Quantity 2, then 3.5. Check focus,
+the row description, exit protection and the absence of requests. Test
+revalidation with business rules enabled. Confirm that 3 and a unit price
+of 4.75 survive completion. Compare the saved values after reopening.
+
+Test page size and timeout separately and together. Verify both the
+browser's refusal to submit a fraction and HTTP 400 for an invalid direct
+update with matching expectations. Compare stored settings, versions and
+audit events before rejection, after rejection and after correction.
+
+For the [Phase 15 cases](../../tasks/tasks-web-usability-and-ia.md#phase-15--numeric-editing-continuity-and-display-integrity),
+type an incomplete exponent with the keyboard. Switching Source should
+leave the same control in place. Try a three-place price in a two-place
+column, then verify the corrected preview, submitted value and reopened
+draft. Test a long fractional tail that would otherwise disappear during
+conversion. Use a second admin tab to compare unfinished and empty entries.
+Check both the retained input and the number of requests.
+
+### Verify effective review settings
+
+Follow the [Phase 17 checklist](../../tasks/tasks-web-usability-and-ia.md#phase-17--settings-effectiveness-and-review-editing-accessibility).
+Keep a disposable configuration and database across server restarts.
+Compare the saved setting with the actual duration of new locks, retain
+an existing claim for comparison and exercise legacy timeout recovery.
+Check the first queue request in a new session and the page restored when
+returning from review. Exercise list editing with the keyboard alone.
+
+For [Phase 18](../../tasks/tasks-web-usability-and-ia.md#phase-18--settings-integrity-and-review-verification),
+start with a disposable timeout of 1.5 and edit only the page size. Verify
+no write and a 60-minute claim after restart. Repair 9007199254740993 to
+45 and compare the exact expected value, version and audit event. Refresh
+the original tab after restart. Verify 45 minutes on a new claim. Compare
+opposite deletions of two equal-price lines with different read-only SKUs.
+On both accounts check focus and the live region at each queue boundary.
+
+For [Phase 19](../../tasks/tasks-web-usability-and-ia.md#phase-19--review-accuracy-and-error-recovery),
+run `test/visual/test_review_integrity.py` and `test/visual/test_review_recovery.py`
+on the disposable server. Compare both equal-length replacements with
+the stored draft and completed rows. Fail the middle page in each direction
+and compare all 23 review IDs. At 390 px, click the pager immediately
+after failure to catch overlays. With 13 results, check keyboard Retry,
+the focus target and the number of announcements. In separate admin tabs
+cancel a timeout conflict and re-enter the original value. Fail the first
+settings read independently. Check request methods, versions and audit
+events before and after recovery.
+
+For [Phase 20](../../tasks/tasks-web-usability-and-ia.md#phase-20--unsaved-split-protection-and-consistent-recovery),
+run the focused groups plus `test/visual/test_dashboard_recovery.py`.
+Use both roles for split release, queue query changes and report focus.
+Compare rejected and lost release replies with saved boundaries. Fail
+the first read after a page-size change and check the next request starts
+at zero. Hold an older overview read across a second administrator's
+save. Check active and saved timeout separately and count published
+versions separately from archived versions. Traverse 43 folder batches
+in both directions and compare their IDs in both activity views.
+Verify focus and wrapping at mobile width and actual 200% browser zoom.
+
+For [Phase 21](../../tasks/tasks-web-usability-and-ia.md#phase-21--manual-split-recovery-and-information-accuracy),
+run `test/visual/test_split_recovery.py` and
+`test/visual/test_report_availability.py` with the focused groups.
+Compare stored revisions and boundaries with the visible plan after
+a dropped response. Hold continuation pending and check the original
+or child IDs after resuming once. Verify the first read can precede a
+late commit. Test the tab-close prompt in an explicit browser context.
+Fail the report and settings reads independently, then verify real counts
+and the active and saved timeouts. Check identical timestamps and exact
+20-row boundaries in both folder views. Distinguish denied access, session
+expiry, missing folders and temporary failures.
+
 ### Verify interrupted manual saves
 
-Use disposable fixtures and intercept one request in Playwright. Test three
-outcomes separately. Reject before writing, deliver a successful response
-late, then accept the write and drop the response. For the last case use
-`route.fetch()`, verify success and abort delivery to the page. Check a
+Use disposable fixtures and intercept one request in Playwright. Test a
+definite validation rejection, a delayed success and a dropped reply
+independently. For the dropped reply, use `route.fetch()`, verify success
+and abort delivery to the page. Exercise HTTP 502, 503 and 504 with an HTML
+body both before forwarding and after confirming the write. Never forward
+the same mutation twice. Include an uncertain release with and without
+local edits. Verify keyboard copying and blocked lookup adoption. Check a
 second authenticated read, the original tab's exit warning, intended edits,
 request counts and settings audit events. See the [release audit](../../tasks/audit-web-usability-and-ia-final.md)
 for concrete review and settings sequences. Run
@@ -189,6 +264,33 @@ for concrete review and settings sequences. Run
 focus. Use `test/visual/test_admin_editor_usability.py` for publication action
 bounds and keyboard checks. Repeat with real browser zoom as described in
 the [Phase 10 report](../../tasks/uat-web-usability-and-ia-phase10.md).
+
+For delayed commits, retain the intercepted request and deliver a simulated
+504 without forwarding it. Finish the recovery read first. Then forward
+the original request once with `page.request.fetch` and verify the next
+comparison, audit count and persisted revision independently. Keep a
+separate case where the request never reaches the application.
+
+Repeat with a removed final row, duplicate rows and a new row removed
+while saving. Check that recovery describes original, submitted and current
+positions without copying removed content. Verify that an unrelated settings
+save preserves uncertainty and that discarding local edits makes no request
+to update settings.
+
+### Verify editing during saves and competing settings writes
+
+Use the disposable browser fixtures in `test/visual/test_pending_work_visual.py`.
+Hold a successful draft reply until the operator types 7, then deliver it
+and type 5 with the keyboard without refocusing. Verify focus, the live
+value 75, the stored value 72 and reopening after the next explicit save.
+Abort delivery separately and check keyboard selection and copying in an
+isolated browser context when verification fails.
+
+For settings, pause tab A's PUT after its GET. Commit tab B's conflicting
+value before resuming A. Verify [HTTP 409](../reference/api-contracts.md#admin-settings-updates),
+the comparison, the absence of a second update event and explicit resolution.
+Run `test/services/test_admin_settings_service.py` for simultaneous SQLite
+writers and rollback on audit, file and commit failures.
 
 ## Static type checking
 

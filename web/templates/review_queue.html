@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="app-workspace" id="review-queue-workspace" data-operator="{{ username|default('') }}">
+<div class="app-workspace" id="review-queue-workspace" data-page-size="{{ review_page_size }}" data-operator="{{ username|default('') }}">
     <p>Review documents that need attention. Completed reviews are available in History.</p>
     <div class="flex items-center gap-2 flex-wrap" role="group" aria-label="Review status">
         <strong>Status</strong>
@@ -66,5 +66,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/review-queue/index.js?v=work-1"></script>
+<script type="module" src="/static/js/review-queue/index.js?v=recovery-20"></script>
 {% endblock %}

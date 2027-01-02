@@ -1,5 +1,71 @@
 /** Browser-independent human-review values, permissions, and corrections. */
 
+// Row identities stay in this tab, separate from the values sent to the API.
+// Matching by value would misidentify shifted rows and identical siblings.
+export function createReviewRows() {
+    const tables = new Map();
+
+    function change(path, length, removedIndex) {
+        const key = path.join(".");
+        if (!tables.has(key)) {
+            const saved = Array.from({length}, () => Symbol());
+            tables.set(key, {path, saved, submitted: saved, current: saved.slice()});
+        }
+        const {current} = tables.get(key);
+        if (removedIndex === undefined) current.push(Symbol());
+        else current.splice(removedIndex, 1);
+    }
+
+    function submit() {
+        for (const table of tables.values()) table.submitted = table.current.slice();
+    }
+
+    function acknowledge(keepEdits) {
+        if (!keepEdits) tables.clear();
+        else for (const table of tables.values()) table.saved = table.submitted;
+    }
+
+    function recovery(includeSubmission) {
+        const changes = [];
+        const positions = new Map();
+        for (const [key, {path, saved, submitted, current}] of tables) {
+            const original = new Map(saved.map((id, index) => [id, index]));
+            const sent = new Map(submitted.map((id, index) => [id, index]));
+            const remaining = new Set(current);
+            const cleared = current.length ? "" : " Table cleared.";
+            for (const [id, index] of original) {
+                if (!remaining.has(id)) {
+                    changes.push({path, text: `Original row ${index + 1} removed locally.${cleared}`});
+                }
+            }
+            if (includeSubmission) {
+                for (const [id, index] of sent) {
+                    if (!original.has(id) && !remaining.has(id)) {
+                        changes.push({path, text: `Submitted row ${index + 1} removed locally.${cleared}`});
+                    }
+                }
+            }
+            current.forEach((id, index) => {
+                if (!original.has(id)) changes.push({path, text: `Current row ${index + 1} added locally.`});
+                positions.set(key + "." + index, [original.get(id), sent.get(id)]);
+            });
+        }
+        // Resolve current cell paths against each snapshot independently.
+        function snapshotPath(parts, snapshot) {
+            const row = parts.findIndex(part => /^\d+$/.test(part));
+            if (row < 0) return parts;
+            const indices = positions.get(parts.slice(0, row + 1).join("."));
+            if (!indices) return parts;
+            const index = indices[snapshot];
+            if (index === undefined) return null;
+            return [...parts.slice(0, row), index, ...parts.slice(row + 1)];
+        }
+        return {changes, snapshotPath};
+    }
+
+    return {change, submit, acknowledge, recovery};
+}
+
 export function createHumanReviewModel(state) {
     function escapeHtml(value) {
         return String(value ?? "")
@@ -195,8 +261,10 @@ export function createHumanReviewModel(state) {
         if (field.type === "number" || field.type === "float") {
             const places = decimalPlaces(field);
             const numeric = Number(value);
-            if (places !== null && Number.isFinite(numeric)) {
-                return numeric.toFixed(places);
+            if (places !== null && typeof value === "number" && Number.isFinite(numeric)) {
+                const formatted = numeric.toFixed(places);
+                // Never hide extra digits in an extracted value or a saved draft.
+                return Number(formatted) === numeric ? formatted : String(value);
             }
         }
         if (field.type === "date") {
@@ -450,8 +518,9 @@ export function createHumanReviewModel(state) {
             if (input.value === "") {
                 return null;
             }
-            const value = field.type === "integer" ? Number.parseInt(input.value, 10) : Number.parseFloat(input.value);
-            return Number.isNaN(value) ? null : value;
+            // Keep fractions distinct from saved integers until the user corrects them.
+            // Parse the entire value, including any exponent.
+            return Number(input.value);
         }
         if (field.type === "date") {
             return input.value || null;

@@ -39,7 +39,7 @@
   - Sets document state to `review_required` and pauses the workflow.
   - Operators use **Review Queue** to claim an item, save draft corrections, preview changes, and complete review.
   - Completed corrections are persisted in SQLite and the document resumes downstream workflow steps according to `resume_policy`.
-- **Locking:** Review claims use `review.lock_timeout_minutes`, defaulting to 60 minutes. Claims are atomic: the current operator can renew a claim, another operator can take over an expired claim, and an active claim cannot be overwritten.
+- **Locking:** Review claims use `review.lock_timeout_minutes` (1–525600 minutes, default 60). Invalid startup values fall back to 60. Saved changes apply to new claims after restart. Claims are atomic: the current operator can renew a claim, another operator can take over an expired claim, and an active claim cannot be overwritten.
 
 For schema-driven review field types, validation behavior, and LlamaCloud date-format guidance, see the [review schema administrator guide](../../admin/managing-review-forms.md).
 

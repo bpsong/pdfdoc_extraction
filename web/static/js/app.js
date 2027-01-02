@@ -103,6 +103,11 @@
         return response.json();
     }
 
+    // A proxy can return an error after the application committed the write.
+    function isUnconfirmedWrite(error) {
+        return !error.status || [502, 503, 504].includes(error.status);
+    }
+
     async function refreshSessionAfterActivity() {
         const now = Date.now();
         if (
@@ -440,6 +445,7 @@
     }
 
     window.DocFlow = {
+        isUnconfirmedWrite,
         apiGet,
         apiPost,
         apiPut,

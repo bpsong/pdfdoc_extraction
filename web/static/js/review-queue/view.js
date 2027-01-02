@@ -147,15 +147,17 @@ export function createView(deps) {
         });
     }
 
-    function render() {
-        renderCounts();
+    function renderQueryPending() {
         renderFilters();
-        renderRows();
-        const start = state.total ? state.offset + 1 : 0;
-        const end = Math.min(state.offset + state.items.length, state.total);
-        document.getElementById("review-page-summary").textContent = `${start}-${end} of ${state.total}`;
-        document.getElementById("review-prev").disabled = state.offset === 0;
-        document.getElementById("review-next").disabled = state.offset + state.limit >= state.total;
+        document.getElementById("review-ownership").classList.toggle("hidden", state.filter === "completed");
+        document.querySelectorAll('[id^="review-count-"]').forEach(count => { count.textContent = "—"; });
+        document.getElementById("review-page-summary").textContent = "Loading";
+        document.getElementById("review-prev").disabled = true;
+        document.getElementById("review-next").disabled = true;
+        renderSort();
+    }
+
+    function renderSort() {
         document.querySelectorAll("[data-review-sort]").forEach((button) => {
             const active = button.dataset.reviewSort === state.sortBy;
             button.closest("th").setAttribute("aria-sort", active ? (state.sortDir === "asc" ? "ascending" : "descending") : "none");
@@ -163,5 +165,17 @@ export function createView(deps) {
         });
     }
 
-    return { statusBadge, confidenceText, confidenceBand, confidenceBadge, itemHasLowConfidence, documentLabel, documentType, renderCounts, renderFilters, activeOwner, actionButtons, renderRows, render };
+    function render() {
+        renderCounts();
+        renderFilters();
+        renderRows();
+        renderSort();
+        const start = state.total ? state.offset + 1 : 0;
+        const end = Math.min(state.offset + state.items.length, state.total);
+        document.getElementById("review-page-summary").textContent = `${start}-${end} of ${state.total}`;
+        document.getElementById("review-prev").disabled = state.offset === 0;
+        document.getElementById("review-next").disabled = state.offset + state.limit >= state.total;
+    }
+
+    return { statusBadge, confidenceText, confidenceBand, confidenceBadge, itemHasLowConfidence, documentLabel, documentType, renderCounts, renderFilters, activeOwner, actionButtons, renderRows, render, renderQueryPending };
 }

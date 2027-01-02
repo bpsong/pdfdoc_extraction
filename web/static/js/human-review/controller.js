@@ -1,11 +1,11 @@
-import { createHumanReviewModel } from "./model.js?v=recovery-1";
-import { createHumanReviewApi } from "./api.js?v=recovery-1";
-import { createHumanReviewFieldView } from "./field-view.js?v=recovery-1";
-import { createHumanReviewView } from "./view.js?v=recovery-1";
-import { createReviewValidation, valueSignature } from './validation.js?v=recovery-1';
-import { createReviewValidationView } from './validation-view.js?v=recovery-1';
-import { createLookupReview } from './lookup-review.js?v=recovery-1';
-import { completionFindings, createFormErrors } from './form-errors.js?v=recovery-1';
+import { createHumanReviewModel, createReviewRows } from "./model.js?v=recovery-19";
+import { createHumanReviewApi } from "./api.js?v=recovery-19";
+import { createHumanReviewFieldView } from "./field-view.js?v=recovery-19";
+import { createHumanReviewView } from "./view.js?v=recovery-19";
+import { createReviewValidation, valueSignature } from './validation.js?v=recovery-19';
+import { createReviewValidationView } from './validation-view.js?v=recovery-19';
+import { createLookupReview } from './lookup-review.js?v=recovery-19';
+import { completionFindings, createFormErrors } from './form-errors.js?v=recovery-19';
 
 (function () {
     "use strict";
@@ -78,6 +78,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
     }
 
     const model = createHumanReviewModel(state);
+    const rows = createReviewRows();
     let fieldView;
     const { initializeValues, collectCorrections } = model;
     let initializeSourceValueMode;
@@ -129,7 +130,8 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         status.hidden = !model.hasOwnLock() || model.isComplete() || state.completionPending;
         const proposals = lookup.hasProposals();
         const current = JSON.stringify(state.values);
-        state.dirty = state.draftUnverified || proposals || current !== state.acknowledged
+        state.dirty = state.draftUnverified || proposals || formErrors.numericErrors().length > 0
+            || current !== state.acknowledged
             || (state.savingDraft && current !== state.submittedValues);
         if (!state.dirty && !saveConflict) elements.saveError.hidden = true;
         elements.lookupDraft.hidden = !lookup.active() || model.isComplete() || !model.hasOwnLock();
@@ -188,13 +190,19 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         elements.saveError.hidden = true;
         elements.diffPanel.classList.add("hidden");
         lookup.load(payload);
+        const newerEdits = preservedValues && valueSignature(preservedValues) !== valueSignature(state.values);
+        rows.acknowledge(Boolean(newerEdits));
         if (preservedValues) state.values = preservedValues;
-        if (preservedValues) lookup.changed();
-        renderHeader();
+        if (newerEdits) lookup.changed();
+        // Replacing a live control loses the caret and partial input (e.g. "7.").
+        // A draft acknowledgement does not change the schema or PDF.
+        const keepEditor = preservedValues && model.hasOwnLock() && !model.isComplete();
+        if (!keepEditor) renderHeader();
         renderLockState();
-        renderEditor();
+        if (!keepEditor) renderEditor();
+        else formErrors.render();
         validation.load(payload);
-        if (preservedValues) validation.changed();
+        if (newerEdits) validation.changed();
     }
 
     async function loadReviewItem() {
@@ -212,7 +220,9 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         elements.claimButton.disabled = true;
         try {
             await api.claim();
-            window.DocFlow.showToast("Review item claimed", "success");
+            // The persistent claim summary is visible in the editor. Keep
+            // the first row's feedback unobscured on narrow screens.
+            window.DocFlow.announce("Review item claimed");
             await loadReviewItem();
         } catch (error) {
             elements.claimButton.disabled = false;
@@ -258,12 +268,83 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         if (stillOwned) state.lock = lock;
         renderLockState();
         renderValidation();
-        elements.releaseError.textContent = stillOwned
-            ? "Release failed. You still hold the claim. Your edits are here. Save Draft or try Release again."
-            : "Release or claim status changed. Copy your edits, then reload to check who holds the claim before editing.";
+        if (stillOwned) {
+            elements.releaseError.textContent = "Release failed. You still hold the claim. Your edits are here. Save Draft or try Release again.";
+        } else {
+            elements.releaseError.textContent = "Release or claim status changed. "
+                + renderRecovery() + "Please reload to check who holds the claim before editing.";
+        }
         elements.releaseError.hidden = false;
         (stillOwned ? elements.releaseButton : elements.releaseError).focus();
         elements.releaseError.scrollIntoView({block: "center"});
+    }
+
+    function renderRecovery(submittedValues) {
+        const panel = document.getElementById("review-recovery");
+        const list = panel.querySelector("div");
+        const saved = JSON.parse(state.acknowledged);
+        const snapshots = submittedValues ? [saved, JSON.parse(submittedValues)] : [saved];
+        const {changes, snapshotPath} = rows.recovery(Boolean(submittedValues));
+        list.replaceChildren();
+        for (const {path, text} of changes) {
+            const name = path.map((_, index) => {
+                const field = model.fieldForSchemaPath(path.slice(0, index + 1));
+                return field ? model.fieldLabel(field) : path[index];
+            }).join(" · ");
+            appendRecovery(list, path.join("."), name, name + " · " + text);
+        }
+        const controls = elements.fieldsContainer.querySelectorAll(
+            "input[data-field-path], textarea[data-field-path], select[data-field-path]"
+        );
+        for (const input of controls) {
+            if (input.disabled) continue;
+            const path = input.dataset.fieldPath;
+            const parts = path.split(".");
+            const current = model.getByPath(state.values, parts);
+            const unfinished = input.validity.badInput;
+            if (!unfinished && snapshots.every((values, index) => {
+                const previous = snapshotPath(parts, index);
+                return previous && valueSignature(model.getByPath(values, previous)) === valueSignature(current);
+            })) continue;
+            const field = state.schemaFields.find(item => item.key === parts[0]);
+            const context = field && parts.length > 1 ? model.fieldLabel(field) + " · " : "";
+            const text = unfinished ? "Unfinished number — check the original field before reloading." :
+                input.value === "" ? "Empty" :
+                input.tagName === "SELECT" ? input.selectedOptions[0].textContent : input.value;
+            appendRecovery(list, path, context + (input.getAttribute("aria-label") || path), text);
+        }
+        panel.hidden = !list.childElementCount;
+        return panel.hidden ? "" : "Tab to each read-only value. Press Ctrl+A then Ctrl+C to copy it. ";
+    }
+
+    function appendRecovery(list, path, name, text) {
+        const label = document.createElement("strong");
+        label.id = "recovery-label-" + list.childElementCount;
+        label.textContent = name;
+        // A selectable text block remains keyboard reachable inside the
+        // disabled fieldset, without re-enabling any editing controls.
+        const value = document.createElement("pre");
+        value.tabIndex = 0;
+        value.dataset.path = path;
+        value.setAttribute("role", "textbox");
+        value.setAttribute("aria-readonly", "true");
+        value.setAttribute("aria-labelledby", label.id);
+        value.textContent = text;
+        value.addEventListener("keydown", event => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+                event.preventDefault();
+                window.getSelection().selectAllChildren(value);
+            }
+        });
+        list.append(label, value);
+    }
+
+    function editingField() {
+        return elements.fieldsContainer.contains(document.activeElement);
+    }
+
+    function revealSaveError() {
+        if (!editingField()) elements.saveError.scrollIntoView({block: "center"});
     }
 
     async function checkInterruptedSave(corrections) {
@@ -285,8 +366,9 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
             && metadata.edit_revision === (state.metadata.edit_revision || 0) + 1
             && valueSignature(metadata.draft.corrections) === valueSignature(corrections);
         if (!sameClaim || !payload.review_revision || !accepted) {
-            elements.saveError.textContent = "Could not verify the save, revision or claim. Copy your edits, then reload and check the stored draft before continuing.";
-            elements.saveError.scrollIntoView({block: "center"});
+            elements.saveError.textContent = "Could not verify the save, revision or claim. "
+                + renderRecovery(state.submittedValues) + "Please reload and check the stored draft.";
+            elements.saveError.focus();
             return;
         }
 
@@ -303,15 +385,17 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
             elements.saveError.textContent = detail + "The stored draft differs from your edits. Review the values on screen and choose Save Draft to keep them.";
             elements.saveError.hidden = false;
             state.recoveredDraft = true;
-            elements.saveError.scrollIntoView({block: "center"});
+            revealSaveError();
         }
     }
 
     async function saveDraft() {
         if (state.savingDraft || state.completionPending || state.draftUnverified) return;
+        if (formErrors.blockInvalidNumbers()) return;
         state.recoveredDraft = false;
         elements.releaseError.hidden = true;
         state.submittedValues = JSON.stringify(state.values);
+        rows.submit();
         state.savingDraft = true;
         elements.saveError.hidden = true;
         renderLockState();
@@ -321,11 +405,12 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         try {
             const payload = await api.saveDraft(corrections);
             if (!payload) return;
-            const preservedValues = state.submittedValues === JSON.stringify(state.values)
-                ? null : model.cloneValue(state.values);
+            const preservedValues = editingField() || formErrors.numericErrors().length
+                || state.submittedValues !== JSON.stringify(state.values)
+                ? state.values : null;
             applyPayload(payload, preservedValues);
         } catch (error) {
-            if (!error.status) {
+            if (window.DocFlow.isUnconfirmedWrite(error)) {
                 await checkInterruptedSave(corrections);
                 return;
             }
@@ -336,7 +421,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
                 ? "Draft not saved. The claim or review changed. Copy your edits before reloading and check who holds the claim."
                 : "Draft save failed. Your edits are still here. Check your connection and try Save Draft again.";
             elements.saveError.hidden = false;
-            elements.saveError.scrollIntoView({block: "center"});
+            revealSaveError();
         } finally {
             state.savingDraft = false;
             renderLockState();
@@ -345,6 +430,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
     }
 
     async function revalidate() {
+        if (formErrors.blockInvalidNumbers()) return;
         if (lookup.active() ? !lookup.canCheck() || validation.current().conflict : !validation.canCheck()) return;
         if (lookup.active()) lookup.start();
         const ticket = validation.capture(true);
@@ -367,6 +453,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
     }
 
     async function previewDiff() {
+        if (formErrors.blockInvalidNumbers()) return;
         const revision = ++previewRevision;
         elements.diffButton.disabled = true;
         try {
@@ -382,6 +469,7 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
     }
 
     async function completeReview() {
+        if (formErrors.blockInvalidNumbers()) return;
         if (state.completionPending || state.savingDraft || !lookup.canComplete()) {
             return;
         }
@@ -442,7 +530,10 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
         elements.diffButton.addEventListener("click", previewDiff);
         elements.completeButton.addEventListener("click", completeReview);
         elements.revalidateButton.addEventListener('click', revalidate);
-        elements.diffCloseButton.addEventListener("click", () => elements.diffPanel.classList.add("hidden"));
+        elements.diffCloseButton.addEventListener("click", () => {
+            elements.diffPanel.classList.add("hidden");
+            elements.diffButton.focus();
+        });
         if (elements.sourceModeSelect) {
             elements.sourceModeSelect.addEventListener("change", () => setSourceValueMode(elements.sourceModeSelect.value));
         }
@@ -460,12 +551,24 @@ import { completionFindings, createFormErrors } from './form-errors.js?v=recover
             return;
         }
         const view = createHumanReviewView(state, elements, model,
-            { renderEditor: () => fieldView.renderEditor() },
+            { refreshSources: () => fieldView.refreshSources() },
             window.DocFlow, window.DocFlowPdfViewer);
         formErrors = createFormErrors(elements.fieldsContainer, document.getElementById("review-form-error"));
         validationView = createReviewValidationView(elements, model, validation);
         lookup = createLookupReview(elements.lookupPanel, state, model, revalidate);
         fieldView = createHumanReviewFieldView(state, elements, model, view, {
+            rowChange: (path, length, index) => {
+                // A structural redraw would drop text hidden by a native
+                // number control. Let the operator finish or clear it first.
+                const unfinished = Array.from(elements.fieldsContainer.querySelectorAll('input[type="number"]'))
+                    .some(input => !input.disabled && input.validity.badInput);
+                if (unfinished) {
+                    formErrors.blockInvalidNumbers();
+                    return false;
+                }
+                rows.change(path, length, index);
+                return true;
+            },
             changed: (input) => {
                 formErrors.changed(input);
                 previewRevision++;

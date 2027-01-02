@@ -59,6 +59,18 @@ pass the manual step automatically without a queue decision.
 
 ## Claims and recovery
 
+If you've changed the boundaries, **Release** asks whether to discard
+your changes. Choose **Stay** or press Escape to keep editing. To hand
+over your changes, choose **Save draft**, wait for **Draft saved**, then
+choose **Release**. **Discard and release** leaves only the last saved
+plan for the next reviewer. Reverting all edits also removes the prompt.
+
+![Manual Split asks before discarding boundaries and starts on Stay](assets/split-release.png)
+
+If release fails, check the message. Your selections stay visible. If
+the app cannot verify ownership, choose **Claim** and check the plan
+before saving. A visible selection alone does not confirm a saved draft.
+
 | Situation | What to do |
 | --- | --- |
 | Buttons/checkboxes unavailable | Wait for the PDF, check whether you own the claim and whether the decision is already saved. Claim when available. |
@@ -87,9 +99,23 @@ child's later failure. If an attempt already started, the app can require admini
 repair. Give your administrator the exact message instead of repeatedly clicking or
 re-uploading the original bundle.
 
-If the status refresh fails after confirmation, the decision may already be
-saved. Open History or the processing dashboard to check; avoid making a second
-submission merely because the latest status could not load.
+## When a save reply is missing
+
+Keep the tab open. **Check status** reads the saved plan without submitting
+it again. If the connection is still down, wait and check again.
+
+- **Draft save unconfirmed** means the server may already have the new
+  boundaries. Check the page ranges you want to keep. For example, if you
+  saved boundaries after pages 1 and 3 and then removed the second one,
+  the two-document plan may still need **Save draft**. Use **Stay** to keep
+  editing. **Discard and release** leaves the stored plan for the next reviewer.
+- **Decision unconfirmed** means processing may have started. Editing and
+  release stay locked while the outcome is uncertain. Use **Check status**.
+  When **Decision saved** appears, follow **View processing**. If the decision
+  stays unconfirmed, ask your administrator to check the review and batch
+  before trying again. Do not submit another decision from a second tab.
+
+![A pending decision with Check status focused and editing disabled](assets/split-check-status.png)
 
 See [getting help](troubleshooting.md) for the handoff information.
 
@@ -101,7 +127,7 @@ See [getting help](troubleshooting.md) for the handoff information.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2027-01-01 — repository/source review; no live deployment check. Release and recovery in local Chromium with synthetic PDFs |
 | Applies to | Current application screens |
 
 </details>

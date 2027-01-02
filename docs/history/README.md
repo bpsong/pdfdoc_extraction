@@ -5,7 +5,7 @@
 | Audience | All documentation readers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — historical index and repository links reviewed |
+| Last verified | 2026-12-18 — historical index and repository links reviewed |
 | Applies to | Original checkpoint or snapshot documented below |
 
 These records describe past checkpoints. Dates and test results are historical
@@ -14,6 +14,7 @@ Use [current documentation](../README.md) for procedures.
 
 ## Change records
 
+- [Portable Windows package and admin editor usability, 2026-12-14 to 2026-12-18](changes/2026-12-18-portable-deployment-admin-editors.md)
 - [R3 CSV reference lookup and enrichment, 2026-11-25](changes/2026-11-25-r3-csv-reference-lookup.md)
 - [Documentation reorganisation, 2026-10-10](changes/2026-10-10.md)
 - [Change summary, 2026-09-05](changes/2026-09-05.md)

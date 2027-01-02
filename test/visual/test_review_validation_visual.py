@@ -39,7 +39,10 @@ def validation_app(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[d
     schema = invoice_review_schema()
     mode = getattr(request, 'param', 'rules')
     extracted: dict[str, Any] = {'items': [{'quantity': 3, 'unit_price': 10, 'line_total': 300}], 'subtotal': 30}
-    if mode == 'plain':
+    if mode == 'integer':
+        schema['fields']['items']['items']['properties']['quantity']['type'] = 'integer'
+        schema['fields']['items']['items']['properties']['unit_price']['decimal_places'] = 2
+    elif mode == 'plain':
         del schema['business_validation']
     elif mode == 'nested':
         schema['fields']['totals'] = {'type': 'object', 'properties': {'subtotal': schema['fields'].pop('subtotal')}}
@@ -110,6 +113,41 @@ def test_review_header_fits_when_scrollbar_reserves_viewport_space(validation_ap
             page.locator('html').evaluate("element => { element.style.scrollbarGutter = 'stable'; }")
             widths = page.evaluate('({client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})')
             assert widths['scroll'] <= widths['client']
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("validation_app", ["integer"], indirect=True)
+def test_integer_revalidation(validation_app: dict[str, Any]) -> None:
+    """Business validation cannot check a silently shortened quantity."""
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            login_review(page, validation_app)
+            page.locator("#review-claim-button").click()
+            qty = page.locator('input[data-field-path="items.0.quantity"]')
+            qty.fill("3.5")
+            requests: list[str] = []
+            page.on("request", lambda r: requests.append(r.url) if r.url.endswith("/revalidate") else None)
+            page.get_by_role("button", name="Revalidate", exact=True).click()
+            expect(qty).to_be_focused()
+            expect(qty).to_have_attribute("aria-invalid", "true")
+            assert not requests
+            qty.fill("9007199254740993")
+            page.get_by_role("button", name="Revalidate", exact=True).click()
+            expect(qty).to_be_focused()
+            expect(qty).to_have_attribute("aria-invalid", "true")
+            assert not requests
+            qty.fill("4")
+            price = page.locator('input[data-field-path="items.0.unit_price"]')
+            price.fill("4.759")
+            page.get_by_role("button", name="Revalidate", exact=True).click()
+            expect(price).to_be_focused()
+            assert not requests
+            price.fill("4.75")
+            checked(page)
+            assert len(requests) == 1
         finally:
             browser.close()
 
@@ -196,11 +234,11 @@ def test_multiple_rules_stale_async_rows_blocking_warning_drafts_and_mobile(
             checked(page)
             expect(page.locator('.review-business-row-findings').last).to_contain_text('Row 2')
             expect(summary).to_contain_text('cannot evaluate')
-            page.get_by_role('button', name='Remove', exact=True).first.click()
+            page.get_by_role('button', name='Remove Invoice items 1', exact=True).click()
             checked(page)
             expect(page.locator('.review-business-row-findings')).to_contain_text('Row 1')
             expect(page.locator('.review-business-row-findings')).not_to_contain_text('Row 2')
-            page.get_by_role('button', name='Remove', exact=True).click()
+            page.get_by_role('button', name='Remove Invoice items 1', exact=True).click()
             checked(page)
             expect(summary).to_contain_text('2 cannot evaluate')
             page.get_by_role('button', name='Add Row', exact=True).click()

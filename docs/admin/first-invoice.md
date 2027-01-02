@@ -22,7 +22,7 @@ Use one test invoice with a clearly printed total, for example **125.00**. You w
 
 1. Add **Review Gate** next. Choose the **Published review form version** from stage 1. Choose **Entire document** for **Reviewer editing scope**. Enable **Always require review** and **Allow editing high-confidence fields** so you can practise the review.
 2. Add **Store Metadata As Json** last. JSON is a text file that stores named values. Set **Data output directory** to the test folder and **Filename template** to `{id}` so each document gets its own filename.
-3. Check the task order: **Lite Parse Extract**, **Review Gate**, **Store Metadata As Json**. Choose **Stop the pipeline** for **If this task fails** on each. Click **Save Draft**, then **Validate**. Resolve blocking findings. Click **Publish**, confirm **Publish version** and note the number. Click **Activate for uploads** in the agreed test window.
+3. Check the task order: **Lite Parse Extract**, **Review Gate**, **Store Metadata As Json**. Choose **Stop the pipeline** for **If this task fails** on each. Click **Save Draft**, then **Validate** (or **Save and validate**). Resolve blocking findings. Click **Publish**, confirm **Publish version** and note the number. Click **Activate for uploads** in the agreed test window.
 
 ## 4. Follow one total into the saved file
 
@@ -41,7 +41,7 @@ For a design that includes suppliers, invoice lines and a PDF copy, see the [ful
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-28 — repository/source review; no live deployment check |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

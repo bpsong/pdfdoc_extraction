@@ -69,6 +69,37 @@ def _config(tmp_path: Path) -> TempConfig:
     return config
 
 
+@pytest.mark.parametrize("override", [False, True])
+@pytest.mark.parametrize("legacy", [0, -1, 1.5, 9999999999, 9007199254740993])
+def test_invalid_timeout_requires_explicit_repair(tmp_path: Path, legacy: int | float, override: bool) -> None:
+    config = _config(tmp_path)
+    key = "review.lock_timeout_minutes"
+    config._values["review"]["lock_timeout_minutes"] = legacy
+    config._config_path.write_text(yaml.safe_dump(config.get_all()), encoding="utf-8")
+    original = config._config_path.read_bytes()
+    with connect(config) as conn:
+        service = AdminSettingsService(config, conn)
+        if override:
+            service.settings.set("admin.non_secret_settings", {key: legacy})
+            conn.commit()
+        changes = conn.total_changes
+        with pytest.raises(AdminSettingsError):
+            service.update_admin_settings({"settings": {"ui.page_size": 42}, "expected": {"ui.page_size": 25}})
+        with pytest.raises(AdminSettingsError):
+            service.update_review_gate_rules({"always_review": True})
+        assert conn.total_changes == changes
+        assert config._config_path.read_bytes() == original
+        snapshot = service.get_admin_settings()
+        assert snapshot["settings"][key] == str(legacy)
+        assert snapshot["settings"]["ui.page_size"] == 25
+        assert snapshot["active_timeout"] == 60 and snapshot["timeout_fallback"]
+        patch = {"settings": {key: 45}, "expected": {key: str(legacy)}}
+        result = service.update_admin_settings(patch, user="admin")
+        assert result["settings"][key] == 45
+        assert yaml.safe_load(config._config_path.read_bytes())["review"]["lock_timeout_minutes"] == 45
+        assert service.settings.get("admin.non_secret_settings", {})[key] == 45
+
+
 def test_admin_settings_service_updates_allowed_settings_and_audits(tmp_path: Path) -> None:
     config = _config(tmp_path)
 
@@ -78,6 +109,9 @@ def test_admin_settings_service_updates_allowed_settings_and_audits(tmp_path: Pa
 
         result = service.update_admin_settings(
             {
+                "expected": {key: before["settings"][key] for key in (
+                    "ui.app_name", "ui.page_size", "review.lock_timeout_minutes"
+                )},
                 "settings": {
                     "ui.app_name": "Invoice Ops",
                     "ui.page_size": 50,
@@ -109,6 +143,27 @@ def test_admin_settings_service_rejects_secret_and_unknown_settings(tmp_path: Pa
             service.update_admin_settings({"settings": {"api_key": "secret"}}, user="admin")
         with pytest.raises(AdminSettingsError):
             service.update_admin_settings({"settings": {"ui.admin_enabled": False}}, user="admin")
+
+
+@pytest.mark.parametrize("key", ["ui.page_size", "review.lock_timeout_minutes"])
+def test_integer_settings_reject_fraction(tmp_path: Path, key: str) -> None:
+    """An invalid key cannot commit even the valid part of a patch."""
+    config = _config(tmp_path)
+    with connect(config) as conn:
+        service = AdminSettingsService(config, conn)
+        before = service.get_admin_settings()["settings"]
+        events = AuditRepository(conn).list_admin_events()
+        count = "SELECT COUNT(*) FROM config_versions"
+        versions = conn.execute(count).fetchone()[0]
+        for value in (12.9, True, "87.5"):
+            patch = {key: value, "review.default_queue_name": "priority"}
+            with pytest.raises(AdminSettingsError, match=key):
+                service.update_admin_settings(
+                    {"settings": patch, "expected": {k: before[k] for k in patch}}, user="admin",
+                )
+        assert service.get_admin_settings()["settings"] == before
+        assert AuditRepository(conn).list_admin_events() == events
+        assert conn.execute(count).fetchone()[0] == versions
 
 
 def test_admin_audit_service_filters_admin_events_only(tmp_path: Path) -> None:
@@ -171,3 +226,96 @@ def test_admin_summary_counts_versions_without_loading_bodies(
         "drafts": 1,
         "published": 1,
     }
+
+
+def test_settings_simultaneous_writers(tmp_path: Path) -> None:
+    """Two independent writers starting from 25 cannot both replace it."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    config = _config(tmp_path)
+    start = Barrier(2)
+
+    def save(value: int) -> int | None:
+        with connect(config) as conn:
+            service = AdminSettingsService(config, conn)
+            start.wait(timeout=10)
+            try:
+                service.update_admin_settings({
+                    "settings": {"ui.page_size": value}, "expected": {"ui.page_size": 25}
+                })
+            except AdminSettingsError as error:
+                assert "changed" in str(error)
+                return None
+            return value
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(save, (87, 43)))
+    assert results.count(None) == 1
+    winner = next(v for v in results if v is not None)
+    with connect(config) as conn:
+        service = AdminSettingsService(config, conn)
+        assert service.get_admin_settings()["settings"]["ui.page_size"] == winner
+        assert config.get("ui.page_size") == winner
+        assert yaml.safe_load(config._config_path.read_text())["ui"]["page_size"] == winner
+        service.update_admin_settings({"settings": {"ui.page_size": winner}, "expected": {"ui.page_size": 25}})
+        with pytest.raises(AdminSettingsError, match="changed"):
+            service.update_admin_settings({
+                "settings": {"ui.page_size": 77, "review.lock_timeout_minutes": 43},
+                "expected": {"ui.page_size": 25, "review.lock_timeout_minutes": 60},
+            })
+        assert service.get_admin_settings()["settings"]["review.lock_timeout_minutes"] == 60
+        assert len(service.versions.list_versions("admin_settings")) == 1
+        events = AuditRepository(conn).list_admin_events()
+        assert sum(e["event_type"] == "admin_settings_updated" for e in events) == 1
+        service.update_admin_settings({
+            "settings": {"review.lock_timeout_minutes": 43}, "expected": {"review.lock_timeout_minutes": 60},
+        })
+        assert service.get_admin_settings()["settings"]["ui.page_size"] == winner
+
+
+@pytest.mark.parametrize("failure", ["audit", "file"])
+def test_settings_rollback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str) -> None:
+    config = _config(tmp_path)
+    original = config._config_path.read_bytes()
+
+    def fail(*args: Any, **kwargs: Any) -> None:
+        raise OSError("synthetic failure")
+
+    with connect(config) as conn:
+        service = AdminSettingsService(config, conn)
+        if failure == "audit":
+            monkeypatch.setattr(service.audit, "append_event", fail)
+        else:
+            monkeypatch.setattr(service, "_write_active_config", fail)
+        with pytest.raises(OSError, match="synthetic"):
+            service.update_admin_settings({"settings": {"ui.page_size": 87}, "expected": {"ui.page_size": 25}})
+        assert service.get_admin_settings()["settings"]["ui.page_size"] == 25
+        assert config.get("ui.page_size") == 25
+        assert config._config_path.read_bytes() == original
+        assert not service.versions.list_versions("admin_settings")
+        assert not any(e["event_type"] == "admin_settings_updated" for e in AuditRepository(conn).list_admin_events())
+
+
+def test_commit_failure_preserves_active_settings(tmp_path: Path) -> None:
+    """A failed SQLite commit must not leave a new deployment file behind."""
+    import sqlite3
+
+    config = _config(tmp_path)
+    original = config._config_path.read_bytes()
+
+    def reject_commit(code: int, statement: str | None, *_: object) -> int:
+        if code == sqlite3.SQLITE_TRANSACTION and statement == "COMMIT":
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    with connect(config) as conn:
+        service = AdminSettingsService(config, conn)
+        conn.set_authorizer(reject_commit)
+        with pytest.raises(sqlite3.DatabaseError):
+            service.update_admin_settings({"settings": {"ui.page_size": 87}, "expected": {"ui.page_size": 25}})
+        conn.set_authorizer(None)
+        assert service.get_admin_settings()["settings"]["ui.page_size"] == 25
+        assert not service.versions.list_versions("admin_settings")
+        assert config.get("ui.page_size") == 25
+        assert config._config_path.read_bytes() == original

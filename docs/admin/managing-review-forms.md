@@ -172,12 +172,12 @@ uses the same keys.
 
 | Add button / Type | Key | Label | Required and advice |
 | --- | --- | --- | --- |
-| **String** / `string` | `invoice_number` | Invoice number | Required; help: `Check the invoice reference, including leading zeros.` |
-| **String**, then `date` | `invoice_date` | Invoice date | Required; arrange date normalization in extraction or test that its result already uses `YYYY-MM-DD`. |
+| **Text** / `string` | `invoice_number` | Invoice number | Required; help: `Check the invoice reference, including leading zeros.` |
+| **Text**, then change **Type** to `date` | `invoice_date` | Invoice date | Required; arrange date normalization in extraction or test that its result already uses `YYYY-MM-DD`. |
 | **Enum** / `enum` | `currency` | Currency | Required; choices `SGD, USD, EUR` only if these are the complete currencies accepted by your process. |
 | **Number** / `number` | `invoice_total` | Invoice total | Required; money display, step `0.01`, two decimal places. |
-| **Object** / `object` | `customer` | Billed customer | Add children `name` and `address` as described below. |
-| **Array** / `array` | `line_items` | Invoice lines | Set **Items** to `object` and add the columns below. |
+| **Group** / `object` | `customer` | Billed customer | Add children `name` and `address` as described below. |
+| **Table** / `array` | `line_items` | Invoice lines | Check **Items** is `object` and add the columns below. |
 
 Adjust required settings to your process. For example, an invoice without a
 printed date must have an agreed handling procedure; making the date required
@@ -222,7 +222,7 @@ to read additional address lines.
    each row. Check a table continuing onto another page and legitimate repeated
    rows, not just a single-line invoice.
 
-For a list of serial numbers instead, add an array `serial_numbers` and set
+For a list of serial numbers instead, add a **List** `serial_numbers` and set
 **Items** to `string`. Configure **Item choices** or **Item default** only when
 the selected item type needs them. Review forms allow multiple repeating groups;
 the extraction step supports only one table of repeated objects. Adding a second
@@ -242,8 +242,12 @@ extraction and before exports or reference-file updates that need approved value
 3. Set the controls below. Start local extraction with **Entire document** and
    editable fields. Use **Always require review** during initial acceptance
    testing so that you can inspect the whole form on every test PDF.
-4. Click **Save Draft**, **Validate**, then **Publish**. Test using the newly
-   published pipeline. Watch folders need their version assignment updated too.
+4. Choose **Save and validate** for unsaved edits or **Validate** for a saved
+   draft. Resolve blocking findings. Choose **Publish**, check the gate's
+   form key and version, then confirm **Publish version**.
+5. Test the new pipeline version with a controlled upload. Update only the
+   watch folders intended to use it. Repeat for other pipelines only if they
+   should adopt the same form. See the [shared form example](quick-start.md#5-choose-which-pipelines-change).
 
 | Gate control | What it means and how to choose it |
 | --- | --- |
@@ -337,7 +341,7 @@ After changing processing settings, follow [Release a tested version](managing-p
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-11 — repository/source review; no live deployment check; generic authoring, isolated desktop/mobile workflows, and synthetic gate/exports |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check; generic authoring, isolated desktop/mobile workflows, and synthetic gate/exports |
 | Applies to | Current application screens |
 
 </details>

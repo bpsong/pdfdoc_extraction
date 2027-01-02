@@ -29,9 +29,12 @@ and save again to keep the value on screen. If you see
 **Save failed**, keep the page open and follow the guidance in the form.
 Restoring every field to its last saved or original value clears a temporary
 save error. If the claim changed, check who holds it before retrying.
-A saved draft leaves processing paused.
+A saved draft leaves processing paused. You can continue typing while
+**Saving draft…** is visible. If you submitted 72 and finish typing 75
+while the reply arrives, the draft still holds 72. Check **Unsaved changes**
+and choose **Save Draft** again to store 75.
 
-**If the connection drops during Save Draft**, keep the tab open while
+**If Save Draft times out or the connection drops**, keep the tab open while
 **Checking draft…** appears. The app checks your claim and the saved draft.
 For example, you might change 72 back to 70 while the server saves 72.
 If the stored amount differs, check the value on screen and choose
@@ -39,9 +42,30 @@ If the stored amount differs, check the value on screen and choose
 
 ![Recovery notice showing a stored invoice amount of 72](assets/review-draft-recovery.png)
 
-If you see **Check draft**, copy your corrections to an approved secure
-location before reloading. Verify the saved draft and your claim before
-reapplying any changes. Contact support if you cannot verify either.
+If you see **Check draft**, keep the tab open. Editing and submission
+are blocked until the saved draft and your claim can be verified.
+
+1. Under **Your edits · Read only**, use Tab and Shift+Tab to move between
+   values. Check the field name and row number.
+2. Press Ctrl+A and Ctrl+C on each value you need. Paste it into an
+   approved secure location before copying another. **Empty** means you
+   cleared the field. Keep that field blank when restoring the correction.
+3. Reload, verify ownership and compare the stored draft before reapplying
+   any missing edits. Contact support if you cannot verify either.
+
+![Selected supplier correction and quantity for row 1](assets/review-copy.png)
+
+**Added or removed rows.** Copy the row change as well as the field values
+you need. **Original row** refers to the last verified form. **Submitted
+row** refers to a row sent in the interrupted save. **Current row** uses
+the order on screen. Removing the last row shows **Table cleared**. A
+blank cell shows **Empty**. A removal summary omits the deleted values.
+
+![Read-only Line items recovery after removing the first row and adding a replacement](assets/row-recovery.png)
+
+These entries describe local actions. A delayed save can still finish.
+Compare the reopened rows with your notes before making any changes so
+you avoid removing a different row or adding the same item twice.
 
 If you choose **Sign out** with unsaved edits, **Stay** or Escape keeps
 the review open and returns keyboard focus to **Sign out**.
@@ -74,8 +98,29 @@ Choose **Needs review** for outstanding work. **Unclaimed** shows items availabl
 | **Claimed by other accounts** | Inspect work reserved by another account; do not assume it is available to edit. |
 | **History** | Inspect completed reviews and split plans; it is not the unfinished-work list. |
 | Column heading buttons | Sort by Document, Pipeline, Fields to check, Review signal, Queued at or Status; click again to change direction. |
-| **Rows per page**, **Previous**, **Next** | Browse 10, 25, 50 or 100 rows per page. Filters/page-size changes return to page one; sorting applies to all matching items, not just visible rows. |
+| **Rows per page**, **Previous**, **Next** | Fresh visits use the configured size, normally 25, up to 100. Choose a different size to start at page one. Returning from a review restores your selection and filters. Sorting applies to all matching items. |
 | **Refresh**, or **Retry** beside a load error | Reload queue information. This does not restart document processing. |
+
+Use Enter or Space on **Next** or **Previous**. The queue announces the new
+range. When you reach the first or last page and the button becomes
+unavailable, focus moves to **Rows per page**. Press Tab to reach the
+available page button or Shift+Tab to return to the results.
+
+If **Next** fails, the footer keeps the last range you saw. For example,
+if it still shows 1–10 and the error names 11–20, choose **Retry** or
+**Next** to load 11–20. **Previous** works the same way going back.
+After a keyboard retry, listen for the new range. Focus moves to
+**Rows per page** unless you have already moved elsewhere.
+
+![Failed request for rows 11–13 with Retry above the last loaded range](assets/queue-retry.png)
+
+Changing a filter, search, sort order or page size starts a new list.
+If that read fails, check the selections beside **Retry**. Dashes mean
+the counts are unavailable. Choose **Retry** to load the first page.
+For example, after changing from 25 to 10 rows, wait for **1–10** before
+using **Next**. When returning from a review, Retry loads the page you left.
+
+![Failed change to 10 rows with Retry and both page buttons disabled](assets/queue-query-retry.png)
 
 **Fields to check** summarises why the item needs attention; open it for the
 full form. **Review signal** shows extraction confidence or missing confidence.
@@ -119,6 +164,34 @@ items and avoid editing the same document in several tabs or computers.
 | Required | A blank value can prevent completion. If the fact is absent from the PDF, request guidance; do not invent it. |
 | Read only | You cannot correct the value through that control. Report an incorrect read-only value. |
 
+When the form asks for a whole number, a value such as **3.5** stays
+visible and unsaved. Save Draft, Complete Review, Preview Diff and
+Revalidate return you to the field. Check the row number against the PDF.
+If the source really shows a fraction, ask the administrator to check the
+form before proceeding. Never round a quantity to get past the warning.
+Decimal fields such as Unit price still accept **4.75**.
+
+If Quantity says **Use at most 9007199254740991**, check the digits against
+the PDF. This is the largest whole number the browser can handle reliably
+in this field. The form may specify a smaller limit. If the printed value
+exceeds the limit, ask the form owner for help. Keep all original digits.
+
+![Quantity in row 1 requires a whole number while the unit price retains its decimal places](assets/quantity-error.png)
+
+**Check the price before saving.** If Unit price allows two decimal
+places, entering **4.759** leaves the original digits visible. Changing
+**Source** keeps your edits. Check the PDF before correcting the price.
+If the printed value needs more places than the form allows, ask the form
+owner for guidance. **Preview Diff** shows changed numeric cells by row
+and column so you can check both prices before completing the review.
+
+![Preview of the original and corrected quantity and unit price in row 1](assets/price-preview.png)
+
+If a number is unfinished, finish typing or deliberately clear it before
+adding or removing rows. The browser may hide the digits of an incomplete
+number from the recovery list. If you see **Unfinished number**, check
+the original control before leaving the page.
+
 ### Check repeating lists and tables
 
 Use **Add** for a repeated simple value, such as another serial number, and
@@ -126,6 +199,36 @@ Use **Add** for a repeated simple value, such as another serial number, and
 creates another row and **Remove** removes the selected row. Verify which row
 you are changing before removing it, then use Preview Diff to check the result.
 These changes affect review values, not the PDF pages.
+
+In **Preview Diff**, check the values below the count. Replacing **urgent**
+with **standard** leaves one tag on each side. **Tags · Item 1** shows
+what changed. **Not present** indicates a new position and **Empty** means
+a cell or item has no value. When the count changes, check the resulting
+list in order. If the first tag is removed, the second moves up.
+**Position no longer present** refers to the old slot. The tag may still
+appear earlier in the list.
+
+When removing an invoice line, check the **resulting Line items** in
+**Your change**. Two lines may have the same quantity and price. If the
+form shows a read-only SKU, use it to verify which line remains. In this
+example removing ABC leaves XYZ with quantity 2 and unit price 4.50.
+
+![Preview Diff shows XYZ as the remaining line](assets/line-item-result.png)
+
+If you remove ABC and add a line with the same quantity and price, both
+columns still say **2 items**. Compare the numbered lines. XYZ is now
+first, and **SKU: Empty** means the new second line has no identifier.
+Close the preview and correct any unexpected replacement before saving.
+
+![Original lines ABC and XYZ compared with XYZ and a blank SKU](assets/line-replacement.png)
+
+**Add** and **Add Row** move keyboard focus to the first editable field
+in the new entry. **Remove** moves focus to the next entry, the previous
+one at the end, or the add button when the list is empty.
+
+![Removing urgent keeps standard in the first position](assets/tag-removal.png)
+
+![Tags item 1 changed from urgent to standard while the count stayed at one](assets/tag-preview.png)
 
 Check descriptions, quantities, unit prices and any printed distinguishing
 references against the source. Preserve legitimate repeated items even when
@@ -188,8 +291,13 @@ remains in place until released or expired. **Discard and release** drops
 local edits and returns the item to the queue. Previously saved corrections
 remain. While **Releasing review…** is shown, editing and submission are
 disabled. If release fails and you still hold the claim, save or retry.
-If you see **Check claim**, copy your corrections before reloading and
-confirm ownership before editing again.
+If you see **Check claim**, the release may already have succeeded. Use
+Tab or Shift+Tab to reach any corrections under **Your edits · Read only**.
+Press Ctrl+A then Ctrl+C on each value you need and paste it into an
+approved secure location. Reload and confirm ownership before editing
+again. A completed release keeps only the previously saved draft.
+
+![Keyboard instructions when a release cannot be confirmed](assets/release-instructions.png)
 
 ![Releasing review with Release, Save Draft and Complete Review unavailable](assets/review-releasing.png)
 
@@ -297,7 +405,7 @@ See [getting help](troubleshooting.md) for a handoff checklist.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-25 — repository/source review; no live deployment check. Local Chromium checks with synthetic reviews at desktop and mobile widths and 200% zoom. |
+| Last verified | 2027-01-01 — repository/source review; no live deployment check. Queue recovery for both accounts in local Chromium at desktop and mobile widths and 200% zoom. Numeric editing checked 2026-12-28. |
 | Applies to | Current application screens |
 
 </details>

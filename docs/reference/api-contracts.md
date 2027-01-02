@@ -5,7 +5,7 @@
 | Audience | Developers and IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed lookup digests and cleanup preview responses. 2026-11-25: lookup request, error and resume contracts checked in isolated integration tests. |
+| Last verified | 2026-12-27 verified conditional settings updates and fractional rejections in isolated API tests. 2026-12-18 — repository/source review; no live deployment check. Reviewed Reports progress fields. 2026-11-29: Reviewed lookup digests and cleanup preview responses. 2026-11-25: lookup request, error and resume contracts checked in isolated integration tests. |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Discovery, authentication and request safety
@@ -39,6 +39,45 @@ endpoints not expanded below; this page is not a substitute for those models.
 In batch and recent processing-state responses, a document's
 `review_continuation_status` is `queued` or `running` while the worker handles
 an approved extraction review. It is null when no continuation is active.
+
+## Admin settings updates
+
+Admin clients read `GET /api/admin/settings` and retain the typed saved
+values under `settings`. Submit only edited keys to `PUT /api/admin/settings`.
+For each key, include the last compared saved value in `expected`.
+
+The admin settings response includes top-level `active_timeout` (minutes)
+and `timeout_fallback` (boolean) for the serving process. These are read-only.
+An invalid legacy numeric `review.lock_timeout_minutes` is returned as text
+to preserve the stored value exactly. Echo that text in `expected` and send
+a valid integer in `settings` to repair it. An unrelated dashboard or
+review-gate edit cannot silently replace the invalid timeout. A concurrent
+repair to a different value returns 409. Valid saved timeouts remain integers.
+
+```json
+{
+  "settings": {"ui.page_size": 87},
+  "expected": {"ui.page_size": 25}
+}
+```
+
+- **200** returns the settings view. Untouched fields retain their latest
+  values. An already matching update creates no version or audit event.
+- **400** rejects missing expectations, mismatched key sets, incorrectly
+  typed expectations and invalid settings. Send positive integers for
+  `ui.page_size` and `review.lock_timeout_minutes`. Both settings and review-gate updates limit review locks to 1–525600 whole minutes. A changed duration applies to new claims after service restart. The Review Queue caps the saved page-size preference at 100 for display. Fractional numbers
+  and booleans reject the entire patch. The error identifies the field.
+  No settings, versions or audit events change. Older callers sending bare
+  values or just `settings` must read and compare before submitting this
+  new envelope. Reload older browser tabs after preserving pending edits.
+- **409** rejects the entire patch if a submitted field has changed to a
+  third value. `detail.message` describes the conflict and `detail.settings`
+  contains the current allow-listed values. Show the comparison and
+  require an explicit choice and separate save before overwriting.
+
+The server compares and persists under a SQLite writer reservation.
+One effective update records one version and one admin settings event.
+Role checks, cookie CSRF protection and the editable key list are unchanged.
 
 ## Report and admin summary fields
 

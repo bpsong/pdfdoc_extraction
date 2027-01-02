@@ -122,8 +122,9 @@ def _check_settings(tab: Page, base: str, width: int) -> None:
     assert tab.request.get(audit).json()["total"] == count + 1
     size.fill("0")
     save.press("Enter")
-    expect(feedback).to_contain_text("Default Page Size must be a positive integer")
-    expect(save).to_be_focused()
+    expect(feedback).to_contain_text("Default Page Size requires a positive whole number")
+    expect(size).to_be_focused()
+    expect(size).to_have_accessible_description("Enter a positive whole number.")
     expect(size).to_have_value("0")
     assert tab.request.get(audit).json()["total"] == count + 1
     assert tab.request.get(endpoint).json()["settings"] == expected

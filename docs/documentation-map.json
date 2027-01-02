@@ -38,6 +38,11 @@
       "audience": "Application administrators"
     },
     {
+      "path": "admin/quick-start.md",
+      "title": "Update extraction and a shared review form",
+      "audience": "Application administrators"
+    },
+    {
       "path": "admin/managing-pipelines.md",
       "title": "Manage pipelines",
       "audience": "Application administrators"
@@ -230,6 +235,11 @@
     {
       "path": "history/changes/2026-11-25-r3-csv-reference-lookup.md",
       "title": "R3 CSV reference lookup and enrichment, 2026-11-25",
+      "audience": "Operators, administrators, IT support and maintainers"
+    },
+    {
+      "path": "history/changes/2026-12-18-portable-deployment-admin-editors.md",
+      "title": "Portable Windows package and admin editor usability, 2026-12-14 to 2026-12-18",
       "audience": "Operators, administrators, IT support and maintainers"
     },
     {
@@ -2092,5 +2102,5 @@
       }
     ]
   },
-  "last_verified": "2026-11-29"
+  "last_verified": "2026-12-18"
 }

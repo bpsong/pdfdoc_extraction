@@ -5,8 +5,8 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-13 — repository/source review; no live deployment check; offline regressions |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check; offline regressions |
+| Applies to | Production application; SQLite schema 12 |
 
 Use the ownership map to choose a change location, then follow the linked source.
 Operational state belongs in SQLite; runtime directories contain generated
@@ -70,6 +70,13 @@ use case rather than adding it to a route or repository.
   [repositories](../../modules/db/repositories.py) define persistence.
 - [Standard steps](../../standard_step/) implement approved task families.
 - [Config-check](../../tools/config_check/) provides validation tooling.
+- [Portable packaging](../../tools/portable/) builds and supervises the Windows
+  single-EXE distribution and its Windows-account-protected key setup;
+  [`tools/smoke_admin_editors.py`](../../tools/smoke_admin_editors.py) exercises
+  the packaged Pipeline and Review Forms editors in isolated Edge profiles.
+- Shared admin-editor modules are `web/static/js/admin-*.js` and
+  `web/static/css/admin-editors.css`; feature-specific comparison, reuse and
+  preview behavior lives under `pipeline-config/` and `schema-editor/`.
 - [Tests](../../test/) are the authoritative inventory of behaviour coverage.
 - [Task standards](../../tasks/standard_task_creation_guidelines.md) define the
   shared task contract; planning documents in `tasks/` need their status checked

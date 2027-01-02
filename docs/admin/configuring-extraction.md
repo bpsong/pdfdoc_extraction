@@ -72,7 +72,8 @@ pipeline, including cloud splitting, before promising local-only processing.
    boundaries and exceptions. Add **Document instructions** for rules shared by
    fields, such as `Transcribe printed values. Do not calculate missing totals.`
 7. Configure structured fields and provider settings below. Click **Save Draft**,
-   **Validate**, then publish only after resolving blocking findings.
+   **Validate** or **Save and validate**, then publish only after resolving
+   blocking findings.
 
 | Extraction Type | Choose it for | Matching review control |
 | --- | --- | --- |
@@ -142,8 +143,9 @@ line numbers. Click **Done**. Leave line number optional when it is absent on
 valid documents. Set other required fields according to your document policy;
 do not force the model to invent a value that is missing.
 
-**Done** applies the object/row edits to the browser's pipeline draft. You still
-need **Save Draft**, validation and publication for the whole pipeline.
+**Done** applies the object/row edits to the browser's pipeline draft. Choose
+**Save and validate**, or **Save Draft** followed by **Validate**. Resolve
+blocking findings before publishing the pipeline.
 
 ## Configure LiteParse + Ollama
 
@@ -275,7 +277,7 @@ After changing processing settings, follow [Release a tested version](managing-p
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

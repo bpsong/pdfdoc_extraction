@@ -5,7 +5,7 @@
 | Audience | IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — repository/source review; no live deployment check. Reviewed validation modes, exit codes and task diagnostics. 2026-11-25: lookup validation checked against a synthetic deployment and exported bundle. |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check. 2026-12-14: portable setup reviewed. 2026-11-29: Reviewed validation modes, exit codes and task diagnostics. 2026-11-25: lookup validation checked against a synthetic deployment and exported bundle. |
 | Applies to | Production application; SQLite schema 12 |
 
 Run the configuration check against the deployment you are supporting. Use the
@@ -130,9 +130,12 @@ api_key:
   $secret: llamacloud-primary
 ```
 
-The referenced alias must exist under deployment-owned `pipeline_secrets`.
-Config-check accepts the reference object without requiring or exposing the
-resolved value.
+The referenced alias must exist under deployment-owned `pipeline_secrets`,
+unless `use_llamacloud_environment: true` and a nonblank `LLAMA_CLOUD_API_KEY`
+supply `llamacloud-primary`. For that opt-in lookup, an omitted or null
+`pipeline_secrets` setting counts as no aliases; an explicit YAML alias takes
+priority. Config-check accepts the reference object without requiring or
+exposing the resolved value.
 
 ### Portable Definition Findings
 
@@ -295,8 +298,10 @@ a blocking pipeline validation error, not just a performance warning.
     $secret: llamacloud-primary
   ```
 - Define the referenced alias under deployment-owned `pipeline_secrets` in the
-  ignored runtime YAML. Never put the resolved credential in SQLite, exports,
-  committed examples, or validation output.
+  ignored runtime YAML. For `llamacloud-primary` only,
+  `use_llamacloud_environment: true` with a nonblank `LLAMA_CLOUD_API_KEY` can
+  supply it when `pipeline_secrets` is omitted or null. Never put the resolved
+  credential in SQLite, exports, committed examples, or validation output.
 - A legacy YAML pipeline may still contain a non-empty string while being
   migrated, but remove that legacy workflow definition after publishing the
   versioned pipeline.

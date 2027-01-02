@@ -5,7 +5,7 @@
 | Audience | Software architects and technical leads |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check; portable runtime layout reviewed |
 | Applies to | Production application; SQLite schema 12 |
 
 ## Runtime topology
@@ -121,6 +121,23 @@ readiness, durable acceptance and failure shutdown. Expired leases can be
 requeued by a worker after a later runtime launch; the supervisor does not hot
 restart an exited worker. Source-verified on 2026-10-11 at commit `6a67a26`;
 no live deployment check.
+
+### Portable Windows runtime
+
+The portable distribution adds one outer launcher process without changing the
+supervised topology. `DocFlow.exe` extracts the embedded runtime to
+`DocFlowData\runtime-<hash>` beside the EXE, then starts the bundled interpreter
+with `tools.portable.launch`. That launch helper creates or reuses
+`DocFlowData\config.yaml` and `DocFlowData\app_state.sqlite3`, keeps the
+prefect state and generated `watch`, `uploads`, `processing`, `split` and
+`exports` folders under the same data folder, and invokes the normal `main.py`
+parent, which starts the web and worker subprocesses. The launcher holds
+`DocFlowData\launcher.lock` for the lifetime of the run, and the launch helper
+checks that the configured loopback port is free before supervisor startup.
+Upgrading replaces only `DocFlow.exe`; a new content hash
+extracts alongside earlier `runtime-<hash>` directories while the shared data
+remains in place. Rolling back after migrations requires the matching earlier
+EXE and pre-upgrade data together. See [portable deployment](../it-support/deployment-and-upgrades.md#try-a-portable-windows-deployment).
 
 ## Component boundaries
 

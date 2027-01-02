@@ -95,6 +95,7 @@ def build_client(
     production_docs_enabled: bool = False,
     secret_key: str = "synthetic-production-signing-key-long-enough",
     startup_checks: Mock | None = None,
+    queue_db: str | None = None,
 ) -> TestClient:
     config = FakeConfig(
         admin_users=admin_users,
@@ -103,6 +104,13 @@ def build_client(
         production_docs_enabled=production_docs_enabled,
         secret_key=secret_key,
     )
+    if queue_db:
+        from modules.services.startup_migration_service import initialize_database
+        from test.helpers_sqlite import TempConfig
+        from pathlib import Path
+
+        config.values["database"]["path"] = queue_db
+        initialize_database(TempConfig(Path(queue_db)))
     auth = FakeAuth(username)
 
     def fake_get_dependencies():
@@ -410,8 +418,8 @@ def test_removed_page_routes_are_not_registered_for_get(monkeypatch) -> None:
     assert "/upload" not in get_paths
 
 
-def test_operator_app_routes_render_shared_shell_without_admin_navigation(monkeypatch) -> None:
-    client = build_client(monkeypatch, username="operator", admin_users=["admin"])
+def test_operator_app_routes_render_shared_shell_without_admin_navigation(monkeypatch, tmp_path) -> None:
+    client = build_client(monkeypatch, username="operator", admin_users=["admin"], queue_db=str(tmp_path / "queue.sqlite3"))
     authenticate(client)
 
     routes = [
@@ -478,8 +486,8 @@ def test_extraction_results_page_includes_task_18_assets(monkeypatch) -> None:
     assert "/static/js/extraction-results/index.js?v=work-1" in response.text
 
 
-def test_review_pages_include_task_19_assets(monkeypatch) -> None:
-    client = build_client(monkeypatch, username="operator", admin_users=["admin"])
+def test_review_pages_include_task_19_assets(monkeypatch, tmp_path) -> None:
+    client = build_client(monkeypatch, username="operator", admin_users=["admin"], queue_db=str(tmp_path / "queue.sqlite3"))
     authenticate(client)
 
     queue = client.get("/app/review")
@@ -487,11 +495,13 @@ def test_review_pages_include_task_19_assets(monkeypatch) -> None:
 
     assert queue.status_code == 200
     assert 'id="review-queue-workspace"' in queue.text
-    assert "/static/js/review-queue/index.js?v=work-1" in queue.text
+    assert 'data-page-size="25"' in queue.text
+    assert "review.lock_timeout_minutes" not in queue.text
+    assert "/static/js/review-queue/index.js?v=recovery-20" in queue.text
     assert review.status_code == 200
     assert 'id="human-review-workspace"' in review.text
     assert "/static/js/pdf_viewer.js" in review.text
-    assert "/static/js/human-review/index.js?v=recovery-1" in review.text
+    assert "/static/js/human-review/index.js?v=recovery-19" in review.text
 
 
 def test_schema_editor_page_includes_task_17_assets(monkeypatch) -> None:
@@ -570,7 +580,7 @@ def test_reports_page_includes_task_25_assets(monkeypatch) -> None:
     assert 'id="reports-workspace"' in response.text
     assert 'id="batch-detail-modal"' in response.text
     assert 'id="reports-updated"' in response.text
-    assert "/static/js/reports/index.js?v=work-1" in response.text
+    assert "/static/js/reports/index.js?v=recovery-21" in response.text
 
 
 @pytest.mark.parametrize("username", ["operator", "admin"])
@@ -610,7 +620,7 @@ def test_admin_dashboard_audit_and_users_pages_include_assets(monkeypatch) -> No
 
     assert dashboard.status_code == 200
     assert 'id="admin-dashboard-workspace"' in dashboard.text
-    assert "/static/js/admin-dashboard/index.js?v=recovery-1" in dashboard.text
+    assert "/static/js/admin-dashboard/index.js?v=recovery-21" in dashboard.text
     assert audit.status_code == 200
     assert 'id="admin-audit-workspace"' in audit.text
     assert users.status_code == 200

@@ -1340,10 +1340,12 @@ main .badge:not(#failure-notification-badge) {
     overflow-wrap: anywhere;
 }
 
+.admin-setting-control [aria-invalid="true"],
 .review-editor-panel [aria-invalid="true"] {
     border-color: #991b1b;
 }
 
+.admin-setting-control [aria-invalid="true"]:focus,
 .review-editor-panel [aria-invalid="true"]:focus,
 #review-form-error:focus {
     outline: 2px solid #4338ca;
@@ -1473,6 +1475,34 @@ main .badge:not(#failure-notification-badge) {
 
 .review-lock-summary.hidden {
     display: none;
+}
+
+#review-recovery {
+    margin: 0 1rem 1rem;
+    font-size: 0.875rem;
+}
+
+#review-recovery h3 {
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+#review-recovery pre {
+    background: #f1f5f9;
+    color: #1e293b;
+    padding: 0.5rem;
+    margin: 0.25rem 0 0.75rem;
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+#review-recovery pre:focus,
+#review-release-error:focus,
+#review-save-error:focus {
+    outline: 2px solid #4338ca;
+    outline-offset: 2px;
 }
 
 .review-notice {

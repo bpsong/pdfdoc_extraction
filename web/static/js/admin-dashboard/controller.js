@@ -1,5 +1,6 @@
-import { createView } from './view.js?v=recovery-1';
-import { createApi } from './api.js?v=recovery-1';
+import { createView } from './view.js?v=recovery-21';
+import { createApi } from './api.js?v=recovery-21';
+import { integerRangeHint, numberIssue } from "../numeric-input.js?v=lists-1";
 (function () {
     "use strict";
 
@@ -18,12 +19,18 @@ import { createApi } from './api.js?v=recovery-1';
     const save = document.getElementById("admin-save-settings-button");
     const refresh = document.getElementById("admin-refresh-button");
     const feedback = document.getElementById("admin-settings-feedback");
+    const staleSettings = document.getElementById("admin-settings-stale");
     const settings = document.getElementById("admin-settings-groups");
     let settingsRequest = 0;
+    let summaryRequest = 0;
     let savedValues;
-    // A lost reply leaves submitted fields unresolved even if the user
-    // types their previous values again before the next server read.
+    let activeTimeout;
+    let timeoutFallback;
+    // A read of the old value can precede the original PUT's commit.
+    // Keep intent per field until a change is reconciled or explicitly saved.
     const unconfirmed = new Set();
+    // Cancel preserves the need for a choice independently of the latest read.
+    const unresolved = new Set();
     const leave = document.getElementById("settings-leave");
     const conflict = document.getElementById("settings-conflict");
     let exiting = false;
@@ -34,19 +41,87 @@ import { createApi } from './api.js?v=recovery-1';
     }
 
     function hasEdits() {
-        return unconfirmed.size > 0 || Object.keys(changes()).length > 0;
+        return unresolved.size > 0 || unconfirmed.size > 0 || Object.keys(changes()).length > 0;
     }
 
     function showSettings(payload) {
         state.settings = payload;
         renderSettings();
-        savedValues = readSettings();
+        savedValues = {...payload.settings};
+        updateFeedback();
+    }
+
+    function validateNumbers() {
+        let first;
+        for (const input of settings.querySelectorAll('[data-admin-setting-type="positive_int"]')) {
+            const error = document.getElementById("error-" + input.dataset.adminSettingKey);
+            const issue = numberIssue(input);
+            const valid = input.validity.valid && !issue;
+            error.hidden = valid;
+            if (valid) {
+                input.removeAttribute("aria-invalid");
+                input.setAttribute("aria-describedby", "hint-" + input.dataset.adminSettingKey);
+            } else {
+                error.textContent = issue === "range" || input.validity.rangeOverflow ? integerRangeHint(input) + "."
+                    : issue === "unfinished" ? "Finish entering a positive whole number."
+                    : "Enter a positive whole number.";
+                input.setAttribute("aria-invalid", "true");
+                input.setAttribute("aria-describedby", error.id);
+                first ||= input;
+            }
+        }
+        return first;
+    }
+
+    function renderTimeoutStatus() {
+        const saved = savedValues["review.lock_timeout_minutes"];
+        const active = activeTimeout ? `Active ${activeTimeout} min` : "Active timeout unconfirmed";
+        if (!staleSettings.hidden) {
+            document.getElementById("review-timeout-status").textContent =
+                `Review lock timeout · Active timeout unconfirmed · Last known saved value: ${saved} min. Refresh to verify.`;
+            return;
+        }
+        const invalid = typeof saved !== "number";
+        let text = `Review lock timeout · ${active} · ${invalid ? "Invalid saved value" : "Saved"} ${saved} min.`;
+        if (timeoutFallback) text += " Invalid startup timeout. Using the 60-minute default.";
+        if (invalid) {
+            text += " Correct the timeout before saving settings.";
+        } else if (activeTimeout && (activeTimeout !== saved || timeoutFallback)) {
+            text += " Ask IT to restart the service to apply the saved timeout to new claims.";
+        }
+        if (!activeTimeout) text += " Refresh to verify the active timeout.";
+        document.getElementById("review-timeout-status").textContent = text;
+    }
+
+    function updateRuntime(payload) {
+        staleSettings.hidden = Boolean(payload) || !savedValues;
+        activeTimeout = payload?.active_timeout;
+        timeoutFallback = payload?.timeout_fallback;
+        if (savedValues) renderTimeoutStatus();
     }
 
     function updateFeedback() {
-        feedback.textContent = unconfirmed.size
-            ? "Could not confirm the save. Refresh to compare your edits with saved settings."
-            : hasEdits() ? "Unsaved changes" : "";
+        renderTimeoutStatus();
+        const invalid = validateNumbers();
+        let guidance = "";
+        if (invalid) {
+            const label = invalid.labels[0].textContent.trim();
+            const issue = numberIssue(invalid);
+            guidance = issue === "range" || invalid.validity.rangeOverflow || issue === "unfinished"
+                ? label + " — " + document.getElementById(invalid.getAttribute("aria-describedby")).textContent + " "
+                : label + " requires a positive whole number. ";
+        }
+        if (!unconfirmed.size) {
+            feedback.textContent = unresolved.size
+                ? guidance + "Unsaved changes. Refresh or save to resolve the conflict."
+                : guidance || (hasEdits() ? "Unsaved changes" : "");
+            return;
+        }
+        const names = Array.from(settings.querySelectorAll("[data-admin-setting-key]"))
+            .filter(field => unconfirmed.has(field.dataset.adminSettingKey))
+            .map(field => field.labels[0].textContent.trim());
+        feedback.textContent = guidance + "Could not confirm the save for " + names.join(", ")
+            + ". The update may still arrive. Refresh to compare, or discard local edits when leaving.";
     }
 
     function ask(dialog, fallback) {
@@ -89,54 +164,96 @@ import { createApi } from './api.js?v=recovery-1';
         else field.value = value;
     }
 
-    // Compare each live control with its own last acknowledged value. Canceled
-    // conflicts retain that baseline so a second save cannot bypass the choice.
     async function reconcile(latest) {
         const local = readSettings();
         const conflicts = [];
         for (const field of settings.querySelectorAll("[data-admin-setting-key]")) {
             const key = field.dataset.adminSettingKey;
             const remote = latest[key];
-            if (remote === savedValues[key]) {
-                unconfirmed.delete(key);
-                continue;
-            }
-            if ((unconfirmed.has(key) || local[key] !== savedValues[key]) && local[key] !== remote) {
+            const previous = savedValues[key];
+            if (remote === previous && !unresolved.has(key)) continue;
+            savedValues[key] = remote;
+            if ((unresolved.has(key) || unconfirmed.has(key) || local[key] !== previous) && local[key] !== remote) {
+                unresolved.add(key);
                 conflicts.push(field);
                 continue;
             }
+            unresolved.delete(key);
             unconfirmed.delete(key);
             assign(field, remote);
-            savedValues[key] = remote;
         }
+        renderTimeoutStatus();
         for (const field of conflicts) {
             const key = field.dataset.adminSettingKey;
             conflict.querySelector("h2").textContent = field.labels[0].textContent.trim() + " changed";
-            conflict.querySelector("p").textContent = `Your edit is “${local[key]}”. The saved value is “${latest[key]}”. Choose a value, then save any remaining edits separately.`;
+            const edit = field.validity.badInput ? "Your entry is an unfinished number."
+                : local[key] === "" ? "Your field is empty."
+                : `Your edit is “${local[key]}”.`;
+            conflict.querySelector("p").textContent = `${edit} The saved value is “${latest[key]}”. Choose a value, then save any remaining edits separately.`;
             const choice = await ask(conflict, "cancel");
             if (choice !== "remote" && choice !== "local") break;
+            unresolved.delete(key);
             unconfirmed.delete(key);
             if (choice === "remote") assign(field, latest[key]);
-            savedValues[key] = latest[key];
         }
         updateFeedback();
         return conflicts.length === 0;
     }
 
     async function loadSummary() {
-        state.summary = await api.getSummary();
+        const request = ++summaryRequest;
+        const message = document.getElementById("admin-summary-error");
+        let summary;
+        try {
+            summary = await api.getSummary();
+        } catch {
+            if (request !== summaryRequest) return;
+            message.textContent = state.summary
+                ? "Overview could not be updated. The information below may be out of date. Choose Refresh to try again."
+                : "Overview unavailable. Choose Refresh to try again. Application settings load separately.";
+            message.hidden = false;
+            if (!state.summary) {
+                document.getElementById("admin-config-health").textContent = "—";
+                document.getElementById("admin-schema-health").textContent = "—";
+                document.querySelector("#admin-recent-audit-body td").textContent = "Activity unavailable";
+            }
+            return;
+        }
+        if (request !== summaryRequest || !summary) return;
+        state.summary = summary;
+        message.hidden = true;
+        message.textContent = "";
         renderSummary();
     }
 
     async function loadSettings() {
         const request = ++settingsRequest;
-        const payload = await api.getSettings();
+        const retry = document.getElementById("admin-settings-retry");
+        if (retry) retry.setAttribute("aria-disabled", "true");
+        let payload;
+        try {
+            payload = await api.getSettings();
+        } finally {
+            if (request === settingsRequest) {
+                updateRuntime(payload);
+                if (!payload && !savedValues) {
+                    document.getElementById("admin-settings-count").textContent = "Unavailable";
+                    document.getElementById("review-timeout-status").textContent = "Active timeout unconfirmed.";
+                    settings.querySelector(".empty-panel")?.remove();
+                    document.getElementById("admin-settings-error").hidden = false;
+                    retry.removeAttribute("aria-disabled");
+                }
+            }
+        }
         if (!payload || request !== settingsRequest) return;
         if (savedValues) {
             await reconcile(payload.settings);
         } else {
+            const restoreFocus = document.activeElement === retry;
             showSettings(payload);
-            save.disabled = !settings.querySelector("[data-admin-setting-key]");
+            const first = settings.querySelector("[data-admin-setting-key]");
+            save.disabled = !first;
+            if (restoreFocus) (first || document.getElementById("admin-settings")).focus();
         }
     }
 
@@ -152,6 +269,12 @@ import { createApi } from './api.js?v=recovery-1';
     }
 
     async function saveSettings() {
+        const invalid = validateNumbers();
+        if (invalid) {
+            updateFeedback();
+            invalid.focus();
+            return;
+        }
         settingsRequest++;
         const restoreFocus = document.activeElement === save;
         refresh.disabled = true;
@@ -161,20 +284,37 @@ import { createApi } from './api.js?v=recovery-1';
         feedback.textContent = "Checking settings…";
         try {
             const latest = await api.getSettings();
+            updateRuntime(latest);
             if (!latest || !await reconcile(latest.settings)) return;
             const patch = changes();
             if (!Object.keys(patch).length) {
-                feedback.textContent = "No changes to save.";
+                if (!unconfirmed.size) feedback.textContent = "No changes to save.";
                 return;
             }
             feedback.textContent = "Saving settings…";
             submitted = patch;
-            const result = await api.saveSettings(patch);
+            const expected = Object.fromEntries(Object.keys(patch).map(key => [key, savedValues[key]]));
+            const result = await api.saveSettings(patch, expected);
             if (!result) return;
-            showSettings(result);
-            feedback.textContent = "Settings saved.";
+            updateRuntime(result);
+            // An unrelated save may return a late update for another field.
+            // Acknowledge only this patch before comparing the rest.
+            for (const field of settings.querySelectorAll("[data-admin-setting-key]")) {
+                const key = field.dataset.adminSettingKey;
+                if (!Object.hasOwn(patch, key)) continue;
+                unconfirmed.delete(key);
+                savedValues[key] = result.settings[key];
+                assign(field, savedValues[key]);
+            }
+            await reconcile(result.settings);
+            if (!hasEdits()) feedback.textContent = "Settings saved.";
         } catch (error) {
-            if (submitted && !error.status) {
+            if (!submitted) updateRuntime(null);
+            if (submitted && error.status === 409 && error.detail?.settings) {
+                await reconcile(error.detail.settings);
+                return;
+            }
+            if (submitted && window.DocFlow.isUnconfirmedWrite(error)) {
                 Object.keys(submitted).forEach(key => unconfirmed.add(key));
                 updateFeedback();
                 return;
@@ -187,7 +327,9 @@ import { createApi } from './api.js?v=recovery-1';
                     break;
                 }
             }
-            feedback.textContent = `Settings not saved. ${message}`;
+            updateFeedback();
+            const warning = unconfirmed.size ? " " + feedback.textContent : "";
+            feedback.textContent = `Settings not saved. ${message}${warning}`;
             return;
         } finally {
             settings.inert = false;
@@ -202,6 +344,10 @@ import { createApi } from './api.js?v=recovery-1';
         loadDashboard().catch((error) => window.DocFlow.showToast(error.message || "Unable to load admin summary", "error"));
     });
     save.addEventListener("click", saveSettings);
+    document.getElementById("admin-settings-retry").addEventListener("click", event => {
+        if (event.currentTarget.hasAttribute("aria-disabled")) return;
+        loadSettings().catch(error => window.DocFlow.showToast(error.message || "Unable to load settings", "error"));
+    });
 
     loadDashboard().catch((error) => {
         window.DocFlow.showToast(error.message || "Unable to load admin dashboard", "error");

@@ -6,8 +6,9 @@ Use a business check when two values must agree. For example, a delivery can con
 
 Open **Business validation** below the fields.
 
-1. Define the fields the rule will check. A repeated table needs an **Array**
-   with **Object** items. Use numeric fields for amounts, counts, and measurements.
+1. Define the fields the rule will check. A repeated table needs a **Table**
+   field; its columns are the fields in each row. Use numeric fields for
+   amounts, counts, and measurements.
 2. Click **Add rule**, search the approved patterns, and choose one. The picker
    explains missing prerequisites. Choose fields explicitly; adding a rule does
    not silently choose the first repeating group.
@@ -20,8 +21,9 @@ Open **Business validation** below the fields.
    message. Calculation patterns also offer allowed difference and rounding.
 5. Use **Move up/down** to change display order, or **Delete** to remove a rule.
    Disabling a rule keeps its configuration; its field bindings must remain valid.
-6. Save, validate, and publish through the normal draft/version workflow. Bind
-   that exact form version in a published pipeline before processing documents.
+6. Click **Save and validate**, then publish through the normal draft/version
+   workflow. Bind that exact form version in a published pipeline before
+   processing documents.
 
 | Pattern | Configure and example |
 | --- | --- |
@@ -74,7 +76,7 @@ Submit one sample that passes and another that should trigger the check. Open ea
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-28 — repository/source review; no live deployment check |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

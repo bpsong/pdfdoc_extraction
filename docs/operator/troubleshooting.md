@@ -15,7 +15,12 @@ Find your filename and read the message beside it. If an upload stopped unexpect
 | Processing appears stuck | Check Current step, Review Queue, latest history and all children. | The same step remains unchanged beyond the expected time for that pipeline. |
 | Review list empty | Check Needs review versus History, ownership/pipeline/search filters, other pages of results and Refresh. | You know an item should exist but still cannot find it. |
 | Field not editable | Check the claim, review status, read-only marker and scope of permitted edits. | A wrong value cannot be corrected under the configured form. |
-| Save Draft interrupted | Keep the tab open while the app [checks the saved draft](reviewing-extracted-data.md#worked-correction). If verification fails, preserve your corrections securely before reloading. | You cannot verify the amount or who holds the claim. |
+| Enter a whole number | Check the named row and [field type](reviewing-extracted-data.md#enter-the-right-kind-of-value). Correct the quantity before saving. | The source legitimately shows a fractional quantity. Keep the review open and ask about the form. |
+| Finish entering a number | Complete the entry or deliberately clear the field. Check the original control if recovery cannot show the digits. | The source is unclear or a valid value remains blocked. |
+| Too many decimal places | Check the permitted precision and compare the price with the PDF. | The source needs more decimal places than the form allows. |
+| A removed row returns after reload | Compare the saved table with the [row changes you copied](reviewing-extracted-data.md#worked-correction). Check the row contents and claim before editing again. | Duplicate rows or a changed order make the intended row unclear. |
+| Release outcome uncertain | If **Check claim** appears, [copy any corrections you need](reviewing-extracted-data.md#save-progress-complete-or-hand-over) before reloading. Confirm who holds the claim. | You cannot verify ownership or recover a correction. |
+| Save Draft interrupted | Keep the tab open while the app [checks the saved draft](reviewing-extracted-data.md#worked-correction). If verification fails, Tab through **Your edits · Read only**. Use Ctrl+A then Ctrl+C to preserve each correction securely before reloading. | You cannot verify the amount or who holds the claim. |
 | Review cannot complete | Read missing/invalid required-value messages and check claim ownership. | A required fact is absent, a valid choice is missing or the form is unsuitable. |
 | Source PDF/evidence unavailable | Check the source preview and page controls. Lack of a precise highlight alone is not failure. | The PDF itself cannot be read or opened; do not approve unseen values. |
 | Files missing or inaccessible | Check final workflow status and registered filenames; confirm the approved output location. | Required outputs are absent or you cannot access the agreed destination. |
@@ -120,7 +125,7 @@ business context clear.
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-25 verified interrupted saves in local Chromium. 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2026-12-28 verified numeric editing in local Chromium. 2026-12-27 verified interrupted saves in local Chromium. 2026-10-10 — repository/source review; no live deployment check |
 | Applies to | Current application screens |
 
 </details>

@@ -23,7 +23,8 @@
         <button class="btn btn-primary btn-sm" value="local">Keep my edit</button>
     </form>
 </dialog>
-<div class="app-workspace" id="admin-dashboard-workspace">
+<div class="app-workspace" id="admin-dashboard-workspace" data-timeout-limit="{{ timeout_limit }}">
+    <p id="admin-summary-error" class="bg-base-100 p-4" role="alert" hidden></p>
     <div class="page-grid admin-summary-grid">
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
             <div class="stat-title">Global configuration</div>
@@ -42,7 +43,7 @@
         </div>
         <div class="stat bg-base-100 rounded-lg shadow-sm metric-card">
             <div class="stat-title">Admin Events</div>
-            <div class="stat-value text-2xl" id="admin-audit-count">0</div>
+            <div class="stat-value text-2xl" id="admin-audit-count">—</div>
             <div class="stat-desc">Immutable audit events</div>
         </div>
     </div>
@@ -54,18 +55,18 @@
                     <h2 class="font-semibold">Global configuration history</h2>
                     <p class="text-xs text-base-content/50" id="admin-config-source">Active config</p>
                 </div>
-                <span class="badge badge-ghost" id="admin-draft-status">No draft</span>
+                <span class="badge badge-ghost" id="admin-draft-status">—</span>
             </div>
             <div>
                 <table class="table table-sm admin-health-table">
                     <tbody>
                         <tr>
                             <td>Published versions</td>
-                            <td class="text-right font-semibold" id="admin-published-count">0</td>
+                            <td class="text-right font-semibold" id="admin-published-count">—</td>
                         </tr>
                         <tr>
                             <td>Draft versions</td>
-                            <td class="text-right font-semibold" id="admin-draft-count">0</td>
+                            <td class="text-right font-semibold" id="admin-draft-count">—</td>
                         </tr>
                         <tr>
                             <td>Review threshold</td>
@@ -127,14 +128,25 @@
                     <h2 class="font-semibold" id="settings-heading">Application settings</h2>
                     <p class="text-xs text-base-content/50">Applies across the application. Saving leaves published pipelines and forms unchanged.</p>
                 </div>
-                <span class="badge badge-outline" id="admin-settings-count">0 keys</span>
+                <span class="badge badge-outline" id="admin-settings-count">Loading</span>
             </div>
+            <p id="admin-settings-stale" class="px-4 pt-3" role="alert" hidden>
+                Settings could not be refreshed. The values below may be out of date.
+                Your edits are still here. Choose Refresh to check the saved settings.
+            </p>
             <div class="card-body p-4 admin-settings-groups" id="admin-settings-groups">
                 <div class="empty-panel">Loading settings</div>
+                <div id="admin-settings-error" hidden>
+                    <p class="text-error" role="alert">Settings unavailable. Retry or refresh the dashboard to load settings before editing.</p>
+                    <button class="btn btn-outline btn-sm mt-3" type="button" id="admin-settings-retry">Retry</button>
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-3 p-4 border-t border-base-200">
                 <button class="btn btn-primary btn-sm" id="admin-save-settings-button" type="button" disabled>Save Settings</button>
                 <p id="admin-settings-feedback" role="status"></p>
+                <p id="review-timeout-status" role="status" class="text-sm">
+                    {% if timeout_fallback %}Invalid startup timeout. New claims use 60 minutes. Ask IT to correct the configuration and restart the service.{% endif %}
+                </p>
             </div>
         </section>
     </div>
@@ -142,5 +154,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/static/js/admin-dashboard/index.js?v=recovery-1"></script>
+<script type="module" src="/static/js/admin-dashboard/index.js?v=recovery-21"></script>
 {% endblock %}

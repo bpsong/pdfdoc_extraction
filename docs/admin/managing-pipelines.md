@@ -279,7 +279,7 @@ For permanent retirement or removal of finished history, follow
 | Audience | Application administrators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-25 verified publication at 200% zoom in local Chromium. 2026-11-25 — repository/source review; no live deployment check. CSV lookup publication and export verified in synthetic Chromium acceptance |
+| Last verified | 2026-12-25 verified publication at 200% zoom in local Chromium. 2026-12-18 — repository/source review; no live deployment check. CSV lookup publication and export verified in synthetic Chromium acceptance |
 | Applies to | Current application screens |
 
 </details>

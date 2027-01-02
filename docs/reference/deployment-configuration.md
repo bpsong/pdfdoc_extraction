@@ -5,7 +5,7 @@
 | Audience | IT support and developers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-14 portable setup reviewed. 2026-11-25 — repository/source review; no live deployment check. CSV lookup path resolution checked with a temporary deployment YAML |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check. Reviewed opt-in environment key lookup with omitted or null `pipeline_secrets`. 2026-12-14: portable setup reviewed. 2026-11-25: CSV lookup path resolution checked with a temporary deployment YAML |
 | Applies to | Production application; SQLite schema 12 |
 
 This reference describes deployment infrastructure. Pipeline and review-form

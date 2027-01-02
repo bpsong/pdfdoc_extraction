@@ -28,6 +28,19 @@ a minute when all listed batches are finished. Updates pause while the browser
 tab is hidden. Check **Last updated** or click **Refresh** for an immediate
 update. Reopen **Task history** for a fresh snapshot of task history.
 
+Press Enter or Space on **Refresh** to update from the keyboard. Focus
+stays on Refresh unless you move it. **Reports unavailable** means the
+figures have not loaded. A dash is an unknown count. If the warning says
+results may be out of date, you are seeing the last successful report.
+Choose **Refresh** and wait for the warning to clear before relying on
+the counts. Closing **Task history**
+returns you to the same batch or to Refresh if that batch has left the list.
+
+![Unavailable report with dashes for counts and Refresh available](assets/reports-unavailable.png)
+
+Folder-specific report links require administrator access. Choose
+**All reports** to open the ordinary report with your existing permissions.
+
 Batches & Reports also summarises document statuses, submission sources, review activity,
 completed/failed totals and average processing time. Check the required output
 separately. If older work is absent, give your administrator the batch ID.
@@ -188,7 +201,7 @@ See [reviewing information](reviewing-extracted-data.md),
 | Audience | Operators |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-10-10 — repository/source review; no live deployment check |
+| Last verified | 2027-01-01 — repository/source review; no live deployment check. Keyboard refresh and task history in local Chromium with both accounts |
 | Applies to | Current application screens |
 
 </details>

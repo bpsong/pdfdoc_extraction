@@ -5,7 +5,7 @@
 | Audience | Operators, administrators, architects, developers and IT support |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-12-14 portable setup reviewed. 2026-11-29 — documentation index and repository links reviewed |
+| Last verified | 2026-12-18 — documentation index and repository links reviewed. 2026-12-14: portable setup reviewed |
 | Applies to | Production application; SQLite schema 12 |
 
 Choose the reading path that matches your work. **Operator** and **admin** are
@@ -19,6 +19,7 @@ Follow their links to the maintained guides or dated records.
 | --- | --- |
 | Run DocFlow from a single Windows EXE | [Portable setup and upgrades](it-support/deployment-and-upgrades.md#try-a-portable-windows-deployment) |
 | Submit PDFs, check results or complete reviews | [Operator guide](operator/README.md) |
+| Update extraction and a shared form together | [Illustrated admin quick-start and video](admin/quick-start.md) |
 | Configure processing, review forms, folders or passwords | [Application Admin guide](admin/README.md) |
 | Understand boundaries, state and architectural tradeoffs | [Architecture overview](design_architecture.md) |
 | Maintain or extend the source code | [Developer guide](developer/README.md) |
@@ -38,6 +39,11 @@ architecture topics. Each audience guide links its own complete page set.
 - [CSV lookup supplier example](reference/tasks/rules-context-housekeeping.md#synthetic-supplier-example)
 
 ## Maintain the documentation
+
+The [December 2026 change record](history/changes/2026-12-18-portable-deployment-admin-editors.md)
+links the portable Windows package, Pipeline and Review Forms editor
+improvements, Batches & Reports refresh and operator, administrator, support and
+maintainer actions.
 
 The [R3 CSV lookup change record](history/changes/2026-11-25-r3-csv-reference-lookup.md)
 links operator, administrator, support and verification guidance for the feature.

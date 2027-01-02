@@ -344,6 +344,21 @@ def create_app() -> FastAPI:
                 detail="Admin role required",
             )
 
+        if template_name == "review_queue.html":
+            from modules.db.connection import managed_connect
+            from modules.services.admin_settings_service import AdminSettingsService
+
+            with managed_connect(config) as conn:
+                extra_context["review_page_size"] = AdminSettingsService(config, conn).review_page_size()
+        elif template_name == "admin_dashboard.html":
+            from modules.services.review_timeout import MAX_LOCK_MINUTES, valid_lock_minutes
+
+            timeout = config.get("review.lock_timeout_minutes", 60)
+            extra_context.update(
+                timeout_fallback=not valid_lock_minutes(timeout),
+                timeout_limit=MAX_LOCK_MINUTES,
+            )
+
         response = templates.TemplateResponse(
             request,
             template_name,

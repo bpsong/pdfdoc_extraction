@@ -5,8 +5,8 @@
 | Audience | Developers and maintainers |
 | Owner | Application maintainers |
 | Status | Current |
-| Last verified | 2026-11-29 — repository/source review; no live deployment check. Reviewed release verification and deployment guide. 2026-11-13: offline regressions. |
-| Applies to | Production application; SQLite schema 11 |
+| Last verified | 2026-12-18 — repository/source review; no live deployment check. Reviewed shared admin-editor modules, publication reconciliation and asset versions. 2026-11-29: Reviewed release verification and deployment guide. 2026-11-13: offline regressions. |
+| Applies to | Production application; SQLite schema 12 |
 
 ## Frontend and UI architecture
 
@@ -40,7 +40,9 @@ business data from `/api/*`.
 Navigation performs full-page transitions. There is no production client
 router, component framework, or central client store. Processing pages poll
 for state changes; the processing overview currently refreshes about every
-three seconds.
+three seconds. Reports refreshes every five seconds while a listed batch is
+active and once a minute when all listed batches are finished; polling pauses
+while the browser tab is hidden, and in-place cell updates preserve focus.
 
 Review completion redirects to the queue after the API response. Browser tests
 must wait for that navigation before reopening a completed item. For narrow
@@ -74,8 +76,22 @@ The versioned review-form editor uses a native ES-module entry in
 the model owns DOM-independent nested-field changes and client validation;
 the API owns review-schema requests and CSRF-aware imports; and the view owns
 field rendering, outline/search, focus restoration, validation, and lifecycle
-metadata. The editor entry and its imports use one release asset version so a
-deployment cannot combine cached modules from different releases.
+metadata. `reuse.js` compares saved extraction sources and applies only
+previously absent fields without writing, while `preview.js` renders
+structure-only sample values and the narrow review-pane layout.
+
+The Pipeline and Review Forms editors share `web/static/js/admin-field-comparison.js`
+for pure extraction-field projection, gate advisories and reuse additions;
+`admin-publication.js` detects stale validation revisions and reconciles an
+uncertain publication against immutable version history without retrying a
+write; and `admin-editor-navigation.js` hands off identifiers only between the
+editors, which each re-check their authorized lists. The pipeline controller's
+`pipeline-config/gate-advisories.js` summarizes review-form differences, and
+`pipeline-config/preview.js` generates recursively redacted YAML previews.
+Both editors load the shared `web/static/css/admin-editors.css`. Their
+stylesheet, entry points and imported modules currently carry the release
+value `admin-6a` so a deployment cannot combine cached modules from different
+releases.
 
 Operator pages cover upload, processing, split and extraction inspection,
 review, failures, and reports. Admin pages cover the overview with editable

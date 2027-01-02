@@ -75,7 +75,11 @@
 
         <div class="review-editor-scroll">
             <p class="review-notice" id="review-release-error" role="alert" tabindex="-1" hidden></p>
-            <p class="review-notice" id="review-save-error" role="alert" hidden></p>
+            <p class="review-notice" id="review-save-error" role="alert" tabindex="-1" hidden></p>
+            <section id="review-recovery" aria-labelledby="review-recovery-title" hidden>
+                <h3 id="review-recovery-title">Your edits · Read only</h3>
+                <div></div>
+            </section>
             <p class="review-notice" id="review-form-error" role="alert" tabindex="-1" hidden></p>
             <p class="review-notice" id="review-lookup-draft" hidden>
                 Save Draft keeps field edits only. It clears record selections, skip reasons and file adoption proposals.
@@ -104,9 +108,10 @@
             </div>
         </div>
 
-        <div class="review-diff-panel hidden" id="review-diff-panel">
+        <div class="review-diff-panel hidden" id="review-diff-panel"
+             role="region" aria-labelledby="review-diff-heading" tabindex="0">
             <div class="flex items-center justify-between gap-2 mb-2">
-                <h3 class="font-semibold text-sm">Diff Preview</h3>
+                <h3 class="font-semibold text-sm" id="review-diff-heading">Diff Preview</h3>
                 <button class="btn btn-ghost btn-xs" id="review-diff-close-button" type="button">Close</button>
             </div>
             <div id="review-diff-body" class="text-sm"></div>
@@ -117,5 +122,5 @@
 
 {% block scripts %}
 <script src="/static/js/pdf_viewer.js?v=pdf-evidence-4" defer></script>
-<script type="module" src="/static/js/human-review/index.js?v=recovery-1"></script>
+<script type="module" src="/static/js/human-review/index.js?v=recovery-19"></script>
 {% endblock %}

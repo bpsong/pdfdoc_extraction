@@ -50,7 +50,7 @@ fields rather than assume that this document contains every possible code.
 | `binding-folder-unavailable` | Error | Enabled watch binding is not an accessible directory | Provision the exact binding folder or disable/correct the binding |
 | `binding-folder-overlap` | Error | Enabled binding folders are equal or nested | Use distinct, non-overlapping watch folders |
 | `binding-pipeline-inactive` | Error | Enabled binding references an inactive template | Activate an eligible template/version or update the binding |
-| `pipeline-secret-alias-unconfigured` | Error | A stored `$secret` alias is absent from deployment YAML | Add the alias under `pipeline_secrets` without exposing it in the stored definition |
+| `pipeline-secret-alias-unconfigured` | Error | A stored `$secret` alias is absent from deployment YAML | Add the alias under `pipeline_secrets` without exposing it in the stored definition. With `use_llamacloud_environment: true` and a nonblank `LLAMA_CLOUD_API_KEY`, an omitted or null `pipeline_secrets` mapping is sufficient for `llamacloud-primary` |
 | `legacy-runtime-definition-deprecated` | Warning | Deployment YAML still contains top-level `tasks`/`pipeline` | Remove migrated workflow definitions after their versions are published |
 | `legacy-filesystem-schema-deprecated` | Warning | A filesystem review schema remains as migration input | Import and publish the review form, then replace `schema_file` with an exact version dependency |
 
